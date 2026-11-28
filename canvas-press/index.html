@@ -774,6 +774,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <li><b>Test a small corner on a scrap</b> before a real canvas. Scan the printed scrap and load it under <b>Check a printed scrap</b> below: it measures how far the paint is from the crossings and says how many millimeters to move the design in xTool Studio.</li>
             </ol>
             <div class="row" style="align-items:end">
+              <label class="f">Studio shows<select id="xUnit"><option value="in">inches</option><option value="mm">mm</option></select></label>
               <label class="f">Holes per inch across<input type="number" id="xA" value="13" min="5" max="30" step="0.05"></label>
               <label class="f">Holes per inch down<input type="number" id="xD" value="13" min="5" max="30" step="0.05"></label>
             </div>
@@ -789,10 +790,10 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <div class="row"><label class="btn small" style="cursor:pointer">Load my M2 camera picture<input type="file" id="xCam" accept="image/*" hidden></label><button class="btn small" id="xCamOff" hidden>Stop using the camera picture</button></div>
               <div class="status" id="xCamStatus" hidden></div>
               <div id="xRefBox" hidden style="display:grid;gap:6px">
-                <span style="font-size:13px;font-weight:600">Place it on Studio's grid</span>
-                <p class="hint" style="margin:0">Your screenshot shows xTool Studio's grid lines. Pick two places where grid lines cross, far apart (one near the top-left of the canvas, one near the bottom-right). For each: click the button, tap that crossing on the picture in Preview (zoom in first so you hit it exactly), then type its X and Y from Studio's rulers. The app then knows exactly where your canvas sits on the M2 and gives you the X and Y to type for the design.</p>
-                <div class="row" style="align-items:end"><button class="btn small" id="xRef1">Tap grid crossing 1</button><label class="f">X <small>mm</small><input type="number" id="xRef1X" step="0.1" style="width:80px"></label><label class="f">Y <small>mm</small><input type="number" id="xRef1Y" step="0.1" style="width:80px"></label></div>
-                <div class="row" style="align-items:end"><button class="btn small" id="xRef2">Tap grid crossing 2</button><label class="f">X <small>mm</small><input type="number" id="xRef2X" step="0.1" style="width:80px"></label><label class="f">Y <small>mm</small><input type="number" id="xRef2Y" step="0.1" style="width:80px"></label></div>
+                <span style="font-size:13px;font-weight:600">Place it using Studio's rulers</span>
+                <p class="hint" style="margin:0">Take the screenshot with <b>Studio's rulers</b> in it (the numbers along the top and left edge). For each mark: click its button, tap that ruler mark on the picture in Preview (zoom in first so you hit it exactly), then type the number printed there. Use two marks on the <b>top</b> ruler for X and two on the <b>left</b> ruler for Y, as far apart as you can. If you can see Studio's grid, a spot where grid lines cross works too (its X and its Y).</p>
+                <div class="row" style="align-items:end"><button class="btn small" id="xRefX1">Tap X mark 1</button><label class="f">X <small class="uLbl">in</small><input type="number" id="xRefX1v" step="0.01" style="width:80px"></label><button class="btn small" id="xRefX2">Tap X mark 2</button><label class="f">X <small class="uLbl">in</small><input type="number" id="xRefX2v" step="0.01" style="width:80px"></label></div>
+                <div class="row" style="align-items:end"><button class="btn small" id="xRefY1">Tap Y mark 1</button><label class="f">Y <small class="uLbl">in</small><input type="number" id="xRefY1v" step="0.01" style="width:80px"></label><button class="btn small" id="xRefY2">Tap Y mark 2</button><label class="f">Y <small class="uLbl">in</small><input type="number" id="xRefY2v" step="0.01" style="width:80px"></label></div>
                 <div class="status" id="xRefOut" hidden></div>
               </div>
             </div>
@@ -810,8 +811,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <div class="status ok" id="xSizeOut">Export the design to see its exact width and height here.</div>
               <p class="hint" style="margin:0">After lining up with the camera, type the X and Y that xTool Studio shows for the design now. The app adds your correction (from the last scrap test or screenshot check) and any whole-stitch moves, and gives the exact X and Y to type in.</p>
               <div class="row">
-                <label class="f">X in Studio now <small>mm</small><input type="number" id="xCurX" step="0.01" placeholder="e.g. 120.50"></label>
-                <label class="f">Y in Studio now <small>mm</small><input type="number" id="xCurY" step="0.01" placeholder="e.g. 85.25"></label>
+                <label class="f">X in Studio now <small class="uLbl">mm</small><input type="number" id="xCurX" step="0.01" placeholder="e.g. 120.50"></label>
+                <label class="f">Y in Studio now <small class="uLbl">mm</small><input type="number" id="xCurY" step="0.01" placeholder="e.g. 85.25"></label>
               </div>
               <div class="row" style="align-items:center;gap:6px">
                 <span class="hint">Also move by whole stitches:</span>
@@ -1155,7 +1156,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.28-d";
+const APP_VERSION = "2026.11.28-e";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4690,16 +4691,16 @@ const m2Steps = { x: 0, y: 0 };
 function m2Calc() {
   const so = $("xSizeOut"); if (!so) return;
   const sz = store.get("ccp-m2size");
-  so.textContent = sz ? `Size to check in xTool Studio: width ${sz.w.toFixed(2)} mm, height ${sz.h.toFixed(2)} mm (keep the lock on, don't change it).` : "Export the design to see its exact width and height here.";
+  so.textContent = sz ? `Size to check in xTool Studio: width ${fmtU(sz.w)}, height ${fmtU(sz.h)} (keep the lock on, don't change it).` : "Export the design to see its exact width and height here.";
   const m = gridMesh(), stX = 25.4 / m.a, stY = 25.4 / m.d;
   $("xStOut").textContent = m2Steps.x || m2Steps.y ? `${m2Steps.x} across, ${m2Steps.y} down (one stitch = ${stX.toFixed(2)} × ${stY.toFixed(2)} mm)` : `one stitch = ${stX.toFixed(2)} mm across, ${stY.toFixed(2)} mm down`;
   const a = store.get("ccp-m2fix"), b = store.get("ccp-m2shot"), fix = [a, b].filter(Boolean).sort((p, q) => q.at - p.at)[0];
-  const cx = parseFloat($("xCurX").value), cy = parseFloat($("xCurY").value), out = $("xTypeOut");
+  const cx = fromU(parseFloat($("xCurX").value)), cy = fromU(parseFloat($("xCurY").value)), out = $("xTypeOut");
   if (isNaN(cx) || isNaN(cy)) { out.hidden = true; return; }
   const use = $("xUseFix").checked && fix, fx = use ? fix.x : 0, fy = use ? fix.y : 0;
   const nx = cx + fx + m2Steps.x * stX, ny = cy + fy + m2Steps.y * stY;
   out.hidden = false; out.className = "status ok";
-  out.textContent = `Type in xTool Studio:  X = ${nx.toFixed(2)} mm,  Y = ${ny.toFixed(2)} mm.` + (use ? ` (Includes your correction of ${fx >= 0 ? "+" : ""}${fx.toFixed(2)} mm X, ${fy >= 0 ? "+" : ""}${fy.toFixed(2)} mm Y from your ${fix === b ? "screenshot check" : "scrap test"}.)` : "") + " This assumes Studio's X grows to the right and Y grows downward (the usual setup).";
+  out.textContent = `Type in xTool Studio:  X = ${fmtU(nx)},  Y = ${fmtU(ny)}.` + (use ? ` (Includes your correction of ${fx >= 0 ? "+" : "−"}${fmtU(Math.abs(fx))} X, ${fy >= 0 ? "+" : "−"}${fmtU(Math.abs(fy))} Y from your ${fix === b ? "screenshot check" : "scrap test"}.)` : "") + " This assumes Studio's X grows to the right and Y grows downward (the usual setup).";
 }
 // The M2's "nudge": the move the last scrap test asked for, kept so it can be added in xTool Studio every time.
 function m2Memo() {
@@ -4812,25 +4813,29 @@ function cameraScale() {
   return { kx: 1 / (pdx * m.a), ky: 1 / (pdy * m.d) };
 }
 // The two tapped Studio grid crossings: picture pixels and their X/Y in Studio (mm). Null until both are complete.
-S.camPts = [null, null]; S.camPick = 0;
+// Studio's units (inches or mm). Everything inside stays in mm; numbers typed and shown use this unit.
+const xU = () => ($("xUnit") && $("xUnit").value) || "in", toU = mm => xU() === "in" ? mm / 25.4 : mm, fromU = v => xU() === "in" ? v * 25.4 : v;
+const fmtU = mm => xU() === "in" ? `${toU(mm).toFixed(3)} in` : `${mm.toFixed(2)} mm`;
+// Ruler marks tapped on the camera picture: picture pixel + the number typed for it (Studio's X for X marks, Y for Y).
+S.camPts = {}; S.camPick = null;
 function camRef() {
-  const P = S.camPts, v = id => parseFloat($(id).value);
-  if (!P[0] || !P[1]) return null;
-  const X1 = v("xRef1X"), Y1 = v("xRef1Y"), X2 = v("xRef2X"), Y2 = v("xRef2Y");
+  const P = S.camPts, v = id => fromU(parseFloat($(id).value));
+  if (!P.X1 || !P.X2 || !P.Y1 || !P.Y2) return null;
+  const X1 = v("xRefX1v"), X2 = v("xRefX2v"), Y1 = v("xRefY1v"), Y2 = v("xRefY2v");
   if ([X1, Y1, X2, Y2].some(isNaN)) return null;
-  const dpx = P[1][0] - P[0][0], dpy = P[1][1] - P[0][1];
+  const dpx = P.X2[0] - P.X1[0], dpy = P.Y2[1] - P.Y1[1];
   if (Math.abs(dpx) < 20 || Math.abs(dpy) < 20 || Math.abs(X2 - X1) < 1 || Math.abs(Y2 - Y1) < 1) return null;
   const sx = (X2 - X1) / dpx, sy = (Y2 - Y1) / dpy;
   if (sx <= 0 || sy <= 0) return null;
-  return { sx, sy, toX: px => X1 + (px - P[0][0]) * sx, toY: py => Y1 + (py - P[0][1]) * sy };
+  return { sx, sy, toX: px => X1 + (px - P.X1[0]) * sx, toY: py => Y1 + (py - P.Y1[1]) * sy };
 }
 // After an export on the camera picture: where the design's file goes in Studio (top-left corner of the file).
 function camPlaceNote(x0, y0, w, h) {
   const out = $("xRefOut"); if (!out) return "";
   const sc = cameraOn() ? cameraScale() : null;
-  if (!sc || !sc.ref) { out.hidden = !cameraOn(); if (cameraOn()) { out.className = "status"; out.textContent = "Tap two grid crossings and type their X and Y to get the exact spot in Studio."; } return ""; }
+  if (!sc || !sc.ref) { out.hidden = !cameraOn(); if (cameraOn()) { out.className = "status"; out.textContent = "Tap the two X marks and two Y marks on Studio's rulers and type their numbers to get the exact spot in Studio."; } return ""; }
   const X = sc.ref.toX(x0 / sc.kx), Y = sc.ref.toY(y0 / sc.ky);
-  const t = `Type in xTool Studio: X = ${X.toFixed(2)} mm, Y = ${Y.toFixed(2)} mm (the top-left corner of the design), size ${(w * 25.4).toFixed(2)} × ${(h * 25.4).toFixed(2)} mm. Your canvas measures ${sc.meshA.toFixed(2)} holes per inch across and ${sc.meshD.toFixed(2)} down on Studio's grid.`;
+  const t = `Type in xTool Studio: X = ${fmtU(X)}, Y = ${fmtU(Y)} (the top-left corner of the design), size ${fmtU(w * 25.4)} × ${fmtU(h * 25.4)}. Your canvas measures ${sc.meshA.toFixed(2)} holes per inch across and ${sc.meshD.toFixed(2)} down on Studio's rulers.`;
   out.hidden = false; out.className = "status ok"; out.textContent = t; return t;
 }
 // Rectangles on the real crossings of the camera picture: each side sits between the stitch's crossing and its
@@ -6329,7 +6334,7 @@ function drawMain() {
     vctx.restore();
     if (S.view === "map") drawMap(cw, ch);
     if (S.view === "prev" && S.design && S.grid) drawOutline(0.5);
-    if (S.view === "prev" && S.scan && S.scan.camera) S.camPts.forEach((p, k) => { if (!p) return; const [X, Y] = W2S(p[0], p[1]); vctx.save(); vctx.strokeStyle = "#0a8f5a"; vctx.lineWidth = 2; vctx.beginPath(); vctx.arc(X, Y, 9, 0, 7); vctx.moveTo(X - 14, Y); vctx.lineTo(X + 14, Y); vctx.moveTo(X, Y - 14); vctx.lineTo(X, Y + 14); vctx.stroke(); vctx.fillStyle = "#0a8f5a"; vctx.font = "700 13px Figtree, sans-serif"; vctx.fillText(String(k + 1), X + 11, Y - 11); vctx.restore(); });
+    if (S.view === "prev" && S.scan && S.scan.camera) Object.entries(S.camPts).forEach(([k, p]) => { if (!p) return; const [X, Y] = W2S(p[0], p[1]); vctx.save(); vctx.strokeStyle = "#0a8f5a"; vctx.lineWidth = 2; vctx.beginPath(); vctx.arc(X, Y, 9, 0, 7); vctx.moveTo(X - 14, Y); vctx.lineTo(X + 14, Y); vctx.moveTo(X, Y - 14); vctx.lineTo(X, Y + 14); vctx.stroke(); vctx.fillStyle = "#0a8f5a"; vctx.font = "700 13px Figtree, sans-serif"; vctx.fillText(k, X + 11, Y - 11); vctx.restore(); });
     if (S.scan.example) stat.push("EX");
     stat.push(S.scan.name);
     if (S.grid) stat.push(`${S.grid.gx} × ${S.grid.gy} intersections`);
@@ -6458,8 +6463,8 @@ view.addEventListener("pointerdown", e => {
   if (splitOn() && sx < r.width / 2) { drag = { type: "pan", last: [sx, sy], s0: [sx, sy], splitTap: true }; return; }
   const [wx, wy] = toWorld(sx, sy);
   if (S.camPick && S.view === "prev" && S.scan && e.button === 0 && !spaceDown) {
-    const n = S.camPick; S.camPick = 0; S.camPts[n - 1] = [wx, wy]; renderView();
-    toast(`Grid crossing ${n} set. Type its X and Y from Studio's rulers.`, 4000); $("xRef" + n + "X").focus(); return;
+    const k = S.camPick; S.camPick = null; S.camPts[k] = [wx, wy]; renderView();
+    toast(`${k[0]} mark ${k[1]} set. Type the number printed at that mark.`, 4000); $("xRef" + k + "v").focus(); return;
   }
   // Right-click erases in the design, whatever tool is picked (with Fill it erases the whole connected area).
   const rightErase = e.button === 2 && S.view === "design" && !!S.design && !spaceDown;
@@ -7014,18 +7019,27 @@ $("xCam").onchange = async e => {
     $("mesh2").value = opt ? opt.value : "auto";
     await loadScan(c, p * m.a, f.name || "M2 camera picture", false);
     if (!S.grid) throw new Error("I couldn't map the holes in that picture. Zoom in closer and make sure the picture is sharp, then try again.");
-    S.scan.camera = true; S.camPts = [null, null]; $("xRefBox").hidden = false; $("xRefOut").hidden = true; fillGlare(S.grid); computeCorners(); S.center = canvasMiddle(S.grid); S.place = { ox: 0, oy: 0 }; $("ox").value = 0; $("oy").value = 0;
+    S.scan.camera = true; S.camPts = {}; $("xRefBox").hidden = false; $("xRefOut").hidden = true; fillGlare(S.grid); computeCorners(); S.center = canvasMiddle(S.grid); S.place = { ox: 0, oy: 0 }; $("ox").value = 0; $("oy").value = 0;
     setTab(3); setView("prev"); fitView(); renderView();
     const chk = forEachStitch(() => {});
     st.className = chk.off ? "status err" : "status ok"; $("xCamOff").hidden = false;
     st.textContent = `Using your camera picture as the canvas: ${S.grid.gx} × ${S.grid.gy} crossings found. Your design is in the middle of it in Preview. Move it with Move right / Move down, then Export for xTool M2: the SVG follows your canvas's real threads.` + (chk.off ? ` ${chk.off} stitches are off the canvas in the picture (past its edge): move the design or take a picture that shows more canvas.` : "");
   } catch (err) { st.className = "status err"; st.textContent = err.message; }
 };
-[1, 2].forEach(n => {
-  $("xRef" + n).onclick = () => { if (!cameraOn()) { toast("Load your M2 camera picture first."); return; } S.camPick = n; setView("prev"); toast(`Tap grid crossing ${n} on the picture. Zoom in first so you hit it exactly.`, 5000); };
-  $("xRef" + n + "X").oninput = $("xRef" + n + "Y").oninput = () => { const o = $("xRefOut"), r = camRef(); o.hidden = false; o.className = r ? "status ok" : "status"; o.textContent = r ? "Both grid crossings are set. Click Export for xTool M2 to get the exact X and Y to type." : "Tap both grid crossings (far apart, one up-left of the other) and type their X and Y."; };
+["X1", "X2", "Y1", "Y2"].forEach(k => {
+  $("xRef" + k).onclick = () => { if (!cameraOn()) { toast("Load your M2 camera picture first."); return; } S.camPick = k; setView("prev"); toast(`Tap ${k[0]} mark ${k[1]} on ${k[0] === "X" ? "the top ruler" : "the left ruler"} in the picture. Zoom in first so you hit it exactly.`, 5000); };
+  $("xRef" + k + "v").oninput = () => { const o = $("xRefOut"), r = camRef(); o.hidden = false; o.className = r ? "status ok" : "status"; o.textContent = r ? "All four marks are set. Click Export for xTool M2 to get the exact X and Y to type." : "Tap all four marks (two X on the top ruler, two Y on the left ruler, far apart) and type their numbers."; };
 });
-$("xCamOff").onclick = () => { $("xRefBox").hidden = true; S.camPts = [null, null]; if (S.scan && S.scan.camera) { S.scan = null; S.grid = null; S.center = null; S.H = null; } $("xCamOff").hidden = true; $("xCamStatus").hidden = true; previewDirty(); updateUI(); setView("prev"); renderView(); toast("Back to the straight grid from the holes per inch above."); };
+$("xUnit").value = store.get("ccp-xunit") || "in";
+const unitLabels = () => document.querySelectorAll(".uLbl").forEach(e => e.textContent = xU());
+unitLabels();
+$("xUnit").onchange = () => {
+  // Convert what's already typed so it keeps meaning the same spot.
+  const was = store.get("ccp-xunit") || "in", now = xU(), f = was === now ? 1 : now === "in" ? 1 / 25.4 : 25.4;
+  ["xRefX1v", "xRefX2v", "xRefY1v", "xRefY2v", "xCurX", "xCurY"].forEach(id => { const v = parseFloat($(id).value); if (!isNaN(v)) $(id).value = +(v * f).toFixed(now === "in" ? 3 : 2); });
+  store.set("ccp-xunit", now); unitLabels(); m2Calc(); if ($("xRefOut") && !$("xRefOut").hidden) $("xRefOut").textContent = "Units changed. Export again to see the numbers in " + (now === "in" ? "inches." : "mm.");
+};
+$("xCamOff").onclick = () => { $("xRefBox").hidden = true; S.camPts = {}; if (S.scan && S.scan.camera) { S.scan = null; S.grid = null; S.center = null; S.H = null; } $("xCamOff").hidden = true; $("xCamStatus").hidden = true; previewDirty(); updateUI(); setView("prev"); renderView(); toast("Back to the straight grid from the holes per inch above."); };
 $("xtoolSvg").onclick = xtoolSvg; $("xPng").onclick = gridDesignPng;
 m2Memo(); m2Calc();
 $("xCurX").oninput = $("xCurY").oninput = $("xUseFix").onchange = m2Calc;

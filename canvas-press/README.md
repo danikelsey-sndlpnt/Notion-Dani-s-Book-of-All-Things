@@ -162,3 +162,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   type their X/Y from Studio's rulers. The picture's scale then comes from Studio's grid (mm per pixel), not from the holes
   per inch. Exporting gives the exact X/Y (top-left of the file) and size to type in Studio, and the canvas's measured
   holes per inch across and down.
+
+### 2026.11.28-e
+- M2 box: "Studio shows inches / mm" (inches by default, remembered). Studio numbers typed in and shown (ruler marks,
+  X/Y to type, size, the exact-numbers calculator) use it. Switching converts what's already typed.
+- Placing on the camera picture now uses Studio's rulers: tap two marks on the top ruler (X) and two on the left ruler
+  (Y), and type their numbers. A grid crossing still works if the grid is visible.
