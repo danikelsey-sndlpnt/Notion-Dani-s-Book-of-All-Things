@@ -156,3 +156,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.11.28-c
 - M2 camera picture: crossings hidden by glare from the camera light are filled in from their neighbors (only inside the
   canvas). Tested on a real M2 screenshot: before, 40 stitches were dropped at the glare spots; now none are.
+
+### 2026.11.28-d
+- M2 camera picture: "Place it on Studio's grid". Tap two of xTool Studio's grid crossings in the picture (Preview) and
+  type their X/Y from Studio's rulers. The picture's scale then comes from Studio's grid (mm per pixel), not from the holes
+  per inch. Exporting gives the exact X/Y (top-left of the file) and size to type in Studio, and the canvas's measured
+  holes per inch across and down.
