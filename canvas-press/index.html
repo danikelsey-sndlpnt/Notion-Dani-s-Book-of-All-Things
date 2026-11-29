@@ -1162,7 +1162,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-a";
+const APP_VERSION = "2026.11.29-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4874,6 +4874,30 @@ function fillGlare(G) {
     for (const [k, x, y] of set) { G.X[k] = x; G.Y[k] = y; G.ST[k] = 3; }
   }
 }
+// Uneven spots: where the canvas isn't lying flat, the camera sees the holes a little farther apart (closer to the lens)
+// or squeezed. Checks the hole spacing in blocks of 8 × 8 crossings against the whole canvas; blocks off by more than
+// 3% are flagged (picture pixels). Also returns the found canvas size in stitches.
+function unevenCheck(G) {
+  const B = 8, med = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; };
+  const dxAll = [], dyAll = [], blocks = new Map();
+  let i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1;
+  for (let j = 0; j < G.gy; j++) for (let i = 0; i < G.gx; i++) {
+    const k = j * G.gx + i; if (G.ST[k] !== 1) continue;
+    i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+    const key = ((i / B) | 0) + "," + ((j / B) | 0); if (!blocks.has(key)) blocks.set(key, { dx: [], dy: [], x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
+    const b = blocks.get(key); b.x0 = Math.min(b.x0, G.X[k]); b.x1 = Math.max(b.x1, G.X[k]); b.y0 = Math.min(b.y0, G.Y[k]); b.y1 = Math.max(b.y1, G.Y[k]);
+    if (i + 1 < G.gx && G.ST[k + 1] === 1) { const d = Math.hypot(G.X[k + 1] - G.X[k], G.Y[k + 1] - G.Y[k]); dxAll.push(d); b.dx.push(d); }
+    if (j + 1 < G.gy && G.ST[k + G.gx] === 1) { const d = Math.hypot(G.X[k + G.gx] - G.X[k], G.Y[k + G.gx] - G.Y[k]); dyAll.push(d); b.dy.push(d); }
+  }
+  if (!dxAll.length || !dyAll.length) return { spots: [], w: 0, h: 0 };
+  const mx = med(dxAll), my = med(dyAll), spots = [];
+  for (const b of blocks.values()) {
+    if (b.dx.length < 20 || b.dy.length < 20) continue;
+    const ex = med(b.dx) / mx - 1, ey = med(b.dy) / my - 1, e = Math.max(Math.abs(ex), Math.abs(ey));
+    if (e > 0.03) spots.push({ x0: b.x0 - mx / 2, y0: b.y0 - my / 2, x1: b.x1 + mx / 2, y1: b.y1 + my / 2, e });
+  }
+  return { spots, w: i1 - i0 + 1, h: j1 - j0 + 1 };
+}
 const cameraOn = () => !!(S.scan && S.scan.camera && S.grid && !S.grid.synthetic && S.design && S.center);
 // Same-color boxes that touch form one "part" (a leaf, a seed, a letter). Returns lists of boxes, top to bottom.
 function rectParts(rs) {
@@ -6383,6 +6407,7 @@ function drawMain() {
     vctx.restore();
     if (S.view === "map") drawMap(cw, ch);
     if (S.view === "prev" && S.design && S.grid) drawOutline(0.5);
+    if (S.view === "prev" && S.scan && S.scan.camera && S.scan.uneven) for (const u of S.scan.uneven) { const a = W2S(u.x0, u.y0), b = W2S(u.x1, u.y1); vctx.save(); vctx.fillStyle = "rgba(240,140,40,0.28)"; vctx.strokeStyle = "rgba(230,120,20,0.9)"; vctx.lineWidth = 1.5; vctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); vctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); vctx.restore(); }
     if (S.view === "prev" && S.scan && S.scan.camera) Object.entries(S.camPts).forEach(([k, p]) => { if (!p) return; const [X, Y] = W2S(p[0], p[1]); vctx.save(); vctx.strokeStyle = "#0a8f5a"; vctx.lineWidth = 2; vctx.beginPath(); vctx.arc(X, Y, 9, 0, 7); vctx.moveTo(X - 14, Y); vctx.lineTo(X + 14, Y); vctx.moveTo(X, Y - 14); vctx.lineTo(X, Y + 14); vctx.stroke(); vctx.fillStyle = "#0a8f5a"; vctx.font = "700 13px Figtree, sans-serif"; vctx.fillText(k, X + 11, Y - 11); vctx.restore(); });
     if (S.scan.example) stat.push("EX");
     stat.push(S.scan.name);
@@ -7070,9 +7095,9 @@ $("xCam").onchange = async e => {
     if (!S.grid) throw new Error("I couldn't map the holes in that picture. Zoom in closer and make sure the picture is sharp, then try again.");
     S.scan.camera = true; S.camPts = {}; $("xRefBox").hidden = false; $("xRefOut").hidden = true; fillGlare(S.grid); computeCorners(); S.center = canvasMiddle(S.grid); S.place = { ox: 0, oy: 0 }; $("ox").value = 0; $("oy").value = 0;
     setTab(3); setView("prev"); fitView(); renderView();
-    const chk = forEachStitch(() => {});
-    st.className = chk.off ? "status err" : "status ok"; $("xCamOff").hidden = false;
-    st.textContent = `Using your camera picture as the canvas: ${S.grid.gx} × ${S.grid.gy} crossings found. Your design is in the middle of it in Preview. Move it with Move right / Move down, then Export for xTool M2: the SVG follows your canvas's real threads.` + (chk.off ? ` ${chk.off} stitches are off the canvas in the picture (past its edge): move the design or take a picture that shows more canvas.` : "");
+    const chk = forEachStitch(() => {}), un = unevenCheck(S.grid), gm = gridMesh(); S.scan.uneven = un.spots;
+    st.className = chk.off || un.spots.length ? "status err" : "status ok"; $("xCamOff").hidden = false;
+    st.textContent = `Canvas found: ${un.w} × ${un.h} stitches, about ${(un.w / gm.a).toFixed(1)} × ${(un.h / gm.d).toFixed(1)} in at ${gm.a} × ${gm.d} holes per inch.` + (un.spots.length ? ` Uneven spots: ${un.spots.length} (shaded orange in Preview). The canvas isn't lying flat there, so paint can land off the threads: flatten it (tape the edges, no bumps) and take a new picture. No problem if they're outside where you print.` : " It's lying flat (no uneven spots).") + ` Using your camera picture as the canvas. Your design is in the middle of it in Preview. Move it with Move right / Move down, then Export for xTool M2: the SVG follows your canvas's real threads.` + (chk.off ? ` ${chk.off} stitches are off the canvas in the picture (past its edge): move the design or take a picture that shows more canvas.` : "");
   } catch (err) { st.className = "status err"; st.textContent = err.message; }
 };
 ["X1", "X2", "Y1", "Y2"].forEach(k => {

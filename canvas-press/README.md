@@ -177,3 +177,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   Groups are named by DMC number.
 - "One file per color": saves one SVG per color and lists where to put each: X/Y relative to the design's top-left, or
   exact Studio X/Y when the camera picture's ruler marks are set. Each file's size is listed too.
+
+### 2026.11.29-b
+- M2 camera picture: shows the canvas size found (stitches and inches). Uneven spots are found and shaded orange in
+  Preview: blocks of 8 × 8 crossings whose hole spacing is more than 3% off the rest, meaning the canvas isn't lying
+  flat there.
