@@ -188,3 +188,10 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - The canvas size ignores stray "holes" found on the bed mat. It counts only rows and columns with at least a
     quarter of the usual number of crossings.
   - Uneven spots are flagged at 5% (was 3%), because low-resolution camera pictures flagged flat areas.
+
+### 2026.11.29-d
+- M2 camera picture: "Place it using Studio's grid (easiest)". The app finds Studio's grid lines in the picture by
+  itself: light lines on the bed around the canvas, with one spacing for both directions. You tap one grid crossing (it
+  snaps to the nearest one) and type its X/Y. The grid spacing (default 1 in) gives the true scale. The ruler-marks
+  method is still there.
+  On Dani's two pictures, both gave 13.15–13.18 holes per inch.
