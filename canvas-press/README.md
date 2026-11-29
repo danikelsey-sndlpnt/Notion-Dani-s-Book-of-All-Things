@@ -195,3 +195,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   snaps to the nearest one) and type its X/Y. The grid spacing (default 1 in) gives the true scale. The ruler-marks
   method is still there.
   On Dani's two pictures, both gave 13.15–13.18 holes per inch.
+
+### 2026.11.29-e
+- "PNG in parts (one per color)": one 600 dpi PNG per color, each the full design size with a transparent background,
+  named by DMC number. Placed at the same X/Y and size in xTool Studio, they stack into the whole design.

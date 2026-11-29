@@ -808,7 +808,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               </div>
             </div>
             <label class="tog"><input type="checkbox" id="xHoles"> Cut the canvas holes out of the SVG shapes (off = solid shapes with just one outline each, easier in xTool Studio)</label>
-            <div class="row"><button class="btn thread" id="xtoolSvg">Export for xTool M2 (SVG)</button><button class="btn small" id="xPng">Or as a PNG (exact size)</button></div>
+            <div class="row"><button class="btn thread" id="xtoolSvg">Export for xTool M2 (SVG)</button><button class="btn small" id="xPng">Or as a PNG (exact size)</button><button class="btn small" id="xPngParts">PNG in parts (one per color)</button></div>
             <div style="border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px">
               <span style="font-size:13px;font-weight:700;color:var(--ink-2)">Check a printed scrap</span>
               <p class="hint" style="margin:0">After a scrap test, scan the printed scrap flat on your scanner and load it here. The app measures how far the paint is from the thread crossings and says how many millimeters to move the design in xTool Studio. It also measures the canvas's holes per inch.</p>
@@ -1166,7 +1166,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-d";
+const APP_VERSION = "2026.11.29-e";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4695,6 +4695,34 @@ async function gridDesignPng() {
     toast(`PNG saved: ${wIn.toFixed(2)} × ${hIn.toFixed(2)} in at 600 dpi (${c.width} × ${c.height} pixels). Print it at 100% / its own size.` + (sh.off ? ` ${sh.off} stitches didn't fit and were left out.` : ""), 8000);
   } catch (e) { busy(false); toast("The PNG couldn't be made: " + e.message, 6000); }
 }
+// One PNG per color, every one the same size as the whole design with a see-through background: stacked at the same
+// X/Y in xTool Studio they make the full design, so colors can be brought in and printed one at a time.
+async function gridDesignPngParts() {
+  if (!S.design) { toast("Make a design first."); return; }
+  busy(true, "Building the PNGs…", 0.2); await tick();
+  try {
+    const sh = designShapes(); if (!sh) throw new Error("there's nothing to print in this design.");
+    const DPI = 600, wIn = sh.x1 - sh.x0, hIn = sh.y1 - sh.y0, W = Math.round(wIn * DPI), H = Math.round(hIn * DPI);
+    if (W * H > 60e6) throw new Error("that's too big for one PNG. Use the SVG.");
+    const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase(), names = [];
+    let k = 0;
+    for (const [col, polys] of sh.byColor) {
+      k++; busy(true, `Building PNG ${k} of ${sh.byColor.size}…`, k / sh.byColor.size);
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+      x.fillStyle = col; x.beginPath();
+      for (const p of polys) { x.moveTo((p[0][0] - sh.x0) * DPI, (p[0][1] - sh.y0) * DPI); for (let i = 1; i < p.length; i++) x.lineTo((p[i][0] - sh.x0) * DPI, (p[i][1] - sh.y0) * DPI); x.closePath(); }
+      x.fill("nonzero");
+      const blob = await pngWithDpi(c, DPI), nm = colorName(col);
+      names.push(`${k}. ${nm}`);
+      await saveFile(`${name}-part${String(k).padStart(2, "0")}-${nm.replace(/[^A-Za-z0-9]+/g, "")}-${wIn.toFixed(2)}x${hIn.toFixed(2)}in-v${APP_VERSION}.png`, blob);
+      c.width = 1; await new Promise(r => setTimeout(r, 350));
+    }
+    busy(false);
+    store.set("ccp-m2size", { w: wIn * 25.4, h: hIn * 25.4, at: Date.now() }); m2Calc();
+    const out = $("xLayersOut"); out.hidden = false; out.className = "status ok"; out.style.whiteSpace = "pre-line";
+    out.textContent = `Saved ${sh.byColor.size} PNGs, one per color, every one ${fmtU(wIn * 25.4)} × ${fmtU(hIn * 25.4)}:\n${names.join("\n")}\nIn xTool Studio put every one at the same X and Y and the same size, and they fit together into the whole design. The empty parts of each picture are see-through.`;
+  } catch (e) { busy(false); toast("The PNGs couldn't be made: " + e.message, 6000); }
+}
 // Exact numbers to type in xTool Studio: size from the last export, and the new X/Y = what Studio shows now + the
 // latest correction (scrap test or screenshot check, whichever is newer) + whole-stitch moves.
 const m2Steps = { x: 0, y: 0 };
@@ -7182,7 +7210,7 @@ $("xUnit").onchange = () => {
   store.set("ccp-xunit", now); unitLabels(); m2Calc(); if ($("xRefOut") && !$("xRefOut").hidden) $("xRefOut").textContent = "Units changed. Export again to see the numbers in " + (now === "in" ? "inches." : "mm.");
 };
 $("xCamOff").onclick = () => { $("xRefBox").hidden = true; S.camPts = {}; if (S.scan && S.scan.camera) { S.scan = null; S.grid = null; S.center = null; S.H = null; } $("xCamOff").hidden = true; $("xCamStatus").hidden = true; previewDirty(); updateUI(); setView("prev"); renderView(); toast("Back to the straight grid from the holes per inch above."); };
-$("xtoolSvg").onclick = xtoolSvg; $("xPerColor").onclick = () => { if (!$("xRects").checked) $("xRects").checked = true; xtoolPerColor(); };
+$("xtoolSvg").onclick = xtoolSvg; $("xPngParts").onclick = gridDesignPngParts; $("xPerColor").onclick = () => { if (!$("xRects").checked) $("xRects").checked = true; xtoolPerColor(); };
 $("xGroup").value = store.get("ccp-xgroup") || "part"; $("xGroup").onchange = () => store.set("ccp-xgroup", $("xGroup").value); $("xPng").onclick = gridDesignPng;
 m2Memo(); m2Calc();
 $("xCurX").oninput = $("xCurY").oninput = $("xUseFix").onchange = m2Calc;
