@@ -796,7 +796,11 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <div class="row"><label class="btn small" style="cursor:pointer">Load my M2 camera picture<input type="file" id="xCam" accept="image/*" hidden></label><button class="btn small" id="xCamOff" hidden>Stop using the camera picture</button></div>
               <div class="status" id="xCamStatus" hidden></div>
               <div id="xRefBox" hidden style="display:grid;gap:6px">
-                <span style="font-size:13px;font-weight:600">Place it using Studio's grid (easiest)</span>
+                <span style="font-size:13px;font-weight:600">Place it using Studio's rulers (automatic)</span>
+                <div class="status" id="xRulFound" hidden></div>
+                <p class="hint" style="margin:0">Take the screenshot with Studio's <b>rulers</b> showing (the numbers along the top and left edge), zoomed in so the canvas fills most of the window. Then just type the numbers you see printed on the rulers in your screenshot. The app finds where they sit and measures every hole of your canvas against them. Check the green numbers it draws on the picture in Preview match Studio's.</p>
+                <div class="row" style="align-items:end"><label class="f">First number, top ruler <small>(left end)</small><input type="number" id="xRulT1" step="any" placeholder="e.g. 100" style="width:90px"></label><label class="f">Next number, top ruler<input type="number" id="xRulT2" step="any" placeholder="e.g. 150" style="width:90px"></label><label class="f">First number, left ruler <small>(top)</small><input type="number" id="xRulL1" step="any" placeholder="e.g. 50" style="width:90px"></label></div>
+                <span style="font-size:13px;font-weight:600">Or place it using Studio's grid</span>
                 <div class="status" id="xGridFound" hidden></div>
                 <p class="hint" style="margin:0">The app finds Studio's grid lines in your picture by itself. Click the button, tap any spot where two grid lines cross (it snaps to the nearest crossing), and type that crossing's X and Y from Studio's rulers. Grid lines usually fall on whole numbers, like 3 and 2.</p>
                 <div class="row" style="align-items:end"><label class="f">Grid spacing <small class="uLbl">in</small><input type="number" id="xGridStep" value="1" step="0.1" min="0.1" style="width:70px"></label><button class="btn small" id="xGridTap">Tap a grid crossing</button><label class="f">X <small class="uLbl">in</small><input type="number" id="xGridX" step="0.01" style="width:80px"></label><label class="f">Y <small class="uLbl">in</small><input type="number" id="xGridY" step="0.01" style="width:80px"></label></div>
@@ -1172,7 +1176,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-f";
+const APP_VERSION = "2026.11.29-g";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4918,7 +4922,46 @@ function detectStudioGrid(c) {
   if (gx.ratio < 3 || gy.ratio < 3 || Math.abs(gx.P - gy.P) / gx.P > 0.08) return null;
   return { Px: gx.P, Py: gy.P, ox: gx.o, oy: gy.o };
 }
-S.camGrid = null; S.camGridPt = null;
+// Studio's ruler numbers in a screenshot: the light strips along the top and left edge. Finds where each printed number
+// sits (its middle, which is its tick), so with the numbers typed in, picture pixels convert to Studio's mm.
+function readRulerLabels(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const L = (x, y) => { const i = (y * w + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
+  const light = (n, get) => { let k = 0; for (let t = 0; t < n; t++) if (get(t) > 200) k++; return k / n; };
+  let bt = 0; while (bt < h * 0.035 && light(w, x => L(x, bt)) > 0.6) bt++;
+  let bl = 0; while (bl < w * 0.035 && light(h, y => L(bl, y)) > 0.6) bl++;
+  const find = (len, cross, darkAt, from) => {
+    const on = []; for (let a = from; a < len; a++) { let k = 0; for (let b = 0; b < cross; b++) if (darkAt(a, b)) k++; if (k) on.push(a); }
+    const gap = Math.max(3, Math.round(len * 0.006)), G = [];
+    for (const a of on) { const g = G[G.length - 1]; if (g && a - g.b <= gap) g.b = a; else G.push({ a, b: a }); }
+    let gs = G.filter(g => g.a > 2 && g.b < len - 3); if (gs.length < 2) return [];
+    const wd = gs.map(g => g.b - g.a).sort((p, q) => p - q), mw = wd[wd.length >> 1];
+    gs = gs.filter(g => g.b - g.a >= mw * 0.35 && g.b - g.a <= mw * 2.2);
+    let cs = gs.map(g => (g.a + g.b) / 2);
+    // Keep the evenly spaced run (ruler numbers are evenly spaced); drop stray marks.
+    for (let it = 0; it < 4 && cs.length > 2; it++) {
+      const df = cs.slice(1).map((v, i) => v - cs[i]).sort((p, q) => p - q), md = df[df.length >> 1];
+      const keep = cs.filter((v, i) => { const l = i > 0 ? v - cs[i - 1] : null, r = i < cs.length - 1 ? cs[i + 1] - v : null; return (l != null && Math.abs(l / md - Math.round(l / md)) < 0.15) || (r != null && Math.abs(r / md - Math.round(r / md)) < 0.15); });
+      if (keep.length === cs.length) break; cs = keep;
+    }
+    return cs;
+  };
+  if (bt < 4 || bl < 4) return null;
+  const thT = 165, top = find(w, bt, (x, y) => L(x, y) < thT, bl + 2), left = find(h, bl, (y, x) => L(x, y) < thT, bt + 2);
+  if (top.length < 2 || left.length < 2) return null;
+  return { top, left, bt, bl };
+}
+function rulerRef() {
+  const R = S.camRul; if (!R) return null;
+  const t1 = parseFloat($("xRulT1").value), t2 = parseFloat($("xRulT2").value), l1 = parseFloat($("xRulL1").value);
+  if ([t1, t2, l1].some(isNaN) || t2 === t1) return null;
+  const step = t2 - t1, unit = xU() === "in" && Math.abs(step) < 5 ? 25.4 : 1;
+  const fit = (ps, v0) => { const n = ps.length, xs = ps, ys = ps.map((_, i) => (v0 + i * step) * unit); const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; } const k = sxy / sxx; return { k, b: my - k * mx }; };
+  const fx = fit(R.top, t1), fy = fit(R.left, l1);
+  if (!(fx.k > 0) || !(fy.k > 0) || Math.abs(fx.k - fy.k) / fx.k > 0.08) return null;
+  return { sx: fx.k, sy: fy.k, toX: px => fx.b + fx.k * px, toY: py => fy.b + fy.k * py, ruler: true };
+}
+S.camGrid = null; S.camGridPt = null; S.camRul = null;
 function gridRef() {
   const G = S.camGrid, p = S.camGridPt; if (!G || !p) return null;
   const step = fromU(parseFloat($("xGridStep").value)), X = fromU(parseFloat($("xGridX").value)), Y = fromU(parseFloat($("xGridY").value));
@@ -4927,6 +4970,7 @@ function gridRef() {
   return { sx, sy, toX: px => X + (px - p[0]) * sx, toY: py => Y + (py - p[1]) * sy };
 }
 function camRef() {
+  const rr = rulerRef(); if (rr) return rr;
   const gr = gridRef(); if (gr) return gr;
   const P = S.camPts, v = id => fromU(parseFloat($(id).value));
   if (!P.X1 || !P.X2 || !P.Y1 || !P.Y2) return null;
@@ -6517,6 +6561,13 @@ function drawMain() {
     if (S.view === "map") drawMap(cw, ch);
     if (S.view === "prev" && S.design && S.grid) drawOutline(0.5);
     if (S.view === "prev" && S.scan && S.scan.camera && S.scan.uneven) for (const u of S.scan.uneven) { const a = W2S(u.x0, u.y0), b = W2S(u.x1, u.y1); vctx.save(); vctx.fillStyle = "rgba(240,140,40,0.28)"; vctx.strokeStyle = "rgba(230,120,20,0.9)"; vctx.lineWidth = 1.5; vctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); vctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); vctx.restore(); }
+    if (S.view === "prev" && S.scan && S.scan.camera && S.camRul) {
+      const R = S.camRul, t1 = parseFloat($("xRulT1").value), t2 = parseFloat($("xRulT2").value), l1 = parseFloat($("xRulL1").value), st = t2 - t1;
+      vctx.save(); vctx.font = "700 12px Figtree, sans-serif"; vctx.lineWidth = 2;
+      R.top.forEach((x, i) => { const a = W2S(x, 0), b = W2S(x, R.bt); vctx.strokeStyle = "#0a8f5a"; vctx.beginPath(); vctx.moveTo(a[0], b[1]); vctx.lineTo(a[0], b[1] + 14); vctx.stroke(); if (!isNaN(t1) && !isNaN(st) && st) { const txt = String(+(t1 + i * st).toFixed(2)); vctx.fillStyle = "#fff"; vctx.fillRect(a[0] + 2, b[1] + 2, vctx.measureText(txt).width + 6, 15); vctx.fillStyle = "#0a8f5a"; vctx.fillText(txt, a[0] + 5, b[1] + 14); } });
+      R.left.forEach((y, i) => { const a = W2S(0, y), b = W2S(R.bl, y); vctx.strokeStyle = "#0a8f5a"; vctx.beginPath(); vctx.moveTo(b[0], a[1]); vctx.lineTo(b[0] + 14, a[1]); vctx.stroke(); if (!isNaN(l1) && !isNaN(st) && st) { const txt = String(+(l1 + i * st).toFixed(2)); vctx.fillStyle = "#fff"; vctx.fillRect(b[0] + 16, a[1] - 8, vctx.measureText(txt).width + 6, 15); vctx.fillStyle = "#0a8f5a"; vctx.fillText(txt, b[0] + 19, a[1] + 4); } });
+      vctx.restore();
+    }
     if (S.view === "prev" && S.scan && S.scan.camera && S.camGridPt) { const [X, Y] = W2S(S.camGridPt[0], S.camGridPt[1]); vctx.save(); vctx.strokeStyle = "#1565c0"; vctx.lineWidth = 2.5; vctx.beginPath(); vctx.arc(X, Y, 10, 0, 7); vctx.moveTo(X - 16, Y); vctx.lineTo(X + 16, Y); vctx.moveTo(X, Y - 16); vctx.lineTo(X, Y + 16); vctx.stroke(); vctx.restore(); }
     if (S.view === "prev" && S.scan && S.scan.camera) Object.entries(S.camPts).forEach(([k, p]) => { if (!p) return; const [X, Y] = W2S(p[0], p[1]); vctx.save(); vctx.strokeStyle = "#0a8f5a"; vctx.lineWidth = 2; vctx.beginPath(); vctx.arc(X, Y, 9, 0, 7); vctx.moveTo(X - 14, Y); vctx.lineTo(X + 14, Y); vctx.moveTo(X, Y - 14); vctx.lineTo(X, Y + 14); vctx.stroke(); vctx.fillStyle = "#0a8f5a"; vctx.font = "700 13px Figtree, sans-serif"; vctx.fillText(k, X + 11, Y - 11); vctx.restore(); });
     if (S.scan.example) stat.push("EX");
@@ -7209,7 +7260,8 @@ $("xCam").onchange = async e => {
     $("mesh2").value = opt ? opt.value : "auto";
     await loadScan(c, p * m.a, f.name || "M2 camera picture", false);
     if (!S.grid) throw new Error("I couldn't map the holes in that picture. Zoom in closer and make sure the picture is sharp, then try again.");
-    S.scan.camera = true; S.camPts = {}; S.camGridPt = null; S.camGrid = detectStudioGrid(S.scan.canvas);
+    S.scan.camera = true; S.camPts = {}; S.camGridPt = null; S.camGrid = detectStudioGrid(S.scan.canvas); S.camRul = readRulerLabels(S.scan.canvas);
+    { const rf = $("xRulFound"); rf.hidden = false; rf.className = S.camRul ? "status ok" : "status"; rf.textContent = S.camRul ? `Found Studio's rulers: ${S.camRul.top.length} numbers along the top, ${S.camRul.left.length} down the left. Type the first two top numbers and the first left number below.` : "Studio's rulers weren't found in this picture. Take the screenshot with the rulers showing (top and left edge of the workspace), or use the grid or ruler marks below."; }
     { const gf = $("xGridFound"); gf.hidden = false; gf.className = S.camGrid ? "status ok" : "status"; gf.textContent = S.camGrid ? `Found Studio's grid: lines every ${S.camGrid.Px.toFixed(1)} pixels across, ${S.camGrid.Py.toFixed(1)} down (about ${(S.camGrid.Px / S.grid.pitch).toFixed(2)} stitches).` : "Studio's grid wasn't found in this picture. Turn on the grid in Studio and take the picture with some bed showing around the canvas, or use the rulers below."; } $("xRefBox").hidden = false; $("xRefOut").hidden = true; fillGlare(S.grid); computeCorners(); S.center = canvasMiddle(S.grid); S.place = { ox: 0, oy: 0 }; $("ox").value = 0; $("oy").value = 0;
     setTab(3); setView("prev"); fitView(); renderView();
     const chk = forEachStitch(() => {}), un = unevenCheck(S.grid), gm = gridMesh(); S.scan.uneven = un.spots;
@@ -7218,6 +7270,7 @@ $("xCam").onchange = async e => {
   } catch (err) { st.className = "status err"; st.textContent = err.message; }
 };
 $("xGridTap").onclick = () => { if (!cameraOn()) { toast("Load your M2 camera picture first."); return; } if (!S.camGrid) toast("Studio's grid wasn't found, so the spacing can't be measured. Use the rulers instead.", 5000); S.camPick = "grid"; setView("prev"); toast("Tap a spot where two of Studio's grid lines cross. It snaps to the nearest crossing.", 5000); };
+["xRulT1", "xRulT2", "xRulL1"].forEach(id => $(id).oninput = () => { const o = $("xRefOut"), r = rulerRef(); o.hidden = false; o.className = r ? "status ok" : "status"; o.textContent = r ? `Rulers read: ${(1 / r.sx).toFixed(2)} pixels per mm. Check the green numbers on the picture match Studio's, then click Export for xTool M2 to get the exact X and Y.` : "Type the first two numbers on the top ruler and the first number on the left ruler, as they appear in your screenshot."; renderView(); });
 ["xGridStep", "xGridX", "xGridY"].forEach(id => $(id).oninput = () => { const o = $("xRefOut"), r = gridRef(); o.hidden = false; o.className = r ? "status ok" : "status"; o.textContent = r ? "Grid crossing set. Click Export for xTool M2 to get the exact X and Y to type." : "Tap a grid crossing and type its X and Y."; });
 ["X1", "X2", "Y1", "Y2"].forEach(k => {
   $("xRef" + k).onclick = () => { if (!cameraOn()) { toast("Load your M2 camera picture first."); return; } S.camPick = k; setView("prev"); toast(`Tap ${k[0]} mark ${k[1]} on ${k[0] === "X" ? "the top ruler" : "the left ruler"} in the picture. Zoom in first so you hit it exactly.`, 5000); };

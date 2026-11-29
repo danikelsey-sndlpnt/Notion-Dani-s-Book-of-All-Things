@@ -205,3 +205,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   corner should go and type the Start point x/y (mm). The app gives the X/Y to type for the design, in mm and inches.
   It uses where that corner hole sits inside the last exported file, which every export now records (SVG, PNG, PNG
   parts, camera picture).
+
+### 2026.11.29-g
+- M2 camera picture: "Place it using Studio's rulers (automatic)". The app finds the numbers printed on Studio's top
+  and left rulers in the screenshot. You type the first two top numbers and the first left number. It fits picture
+  pixels to Studio mm and shows the numbers it assigned in green on Preview so they can be checked. Export then gives
+  X/Y on the canvas's real holes, plus the measured holes per inch.
+  On Dani's zoomed screenshot it put the canvas's left edge at 152.2 mm (152.3 by hand). Zoomed-out screenshots
+  (4–7 px per stitch with lots of bed around) don't map; zoom in.
