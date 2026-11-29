@@ -621,6 +621,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <h3>Save the design</h3>
           <div class="row">
             <button class="btn small primary" id="saveDesignFile">Design file (opens to edit)</button>
+            <button class="btn small thread" id="saveStitchly" title="For StitchAlign, Stitchly and other stitch apps">Stitchly file (.stitchly)</button>
+            <button class="btn small thread" id="saveOxs" title="Open Cross Stitch format, for StitchAlign, Pattern Keeper, KG-Chart and other stitch apps">OXS file (.oxs)</button>
             <button class="btn small" id="saveStitchPng">Stitch image (PNG)</button>
             <button class="btn small" id="saveChart">Chart (PNG)</button>
             <button class="btn small" id="saveKey">Color key (PDF)</button>
@@ -1176,7 +1178,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-g";
+const APP_VERSION = "2026.11.29-h";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2154,6 +2156,87 @@ async function parseStitchly(file) {
   }
   return { w: w2, h: h2, ...compactPalette({ pal, px: px2 }), mesh: root.fabricCount, name: R(root.patternName), unknown: [...unknown], original, stated: [root.width, root.height], board };
 }
+
+
+/* ---------------- Saving .stitchly and .oxs (for StitchAlign and other stitch apps) ---------------- */
+// A binary property list writer. Values: strings, booleans, whole numbers, {$r: real}, {$i: "big int"}, {$b: base64}
+// or Uint8Array (data), {$u: n} (archiver reference), arrays and plain objects (dictionaries).
+function writeBplist(rootVal) {
+  const objs = [], memo = new Map(), enc = new TextEncoder();
+  const keyOf = v => typeof v === "string" ? "s" + v : typeof v === "boolean" ? "b" + v : typeof v === "number" ? "n" + v : v && "$u" in v ? "u" + v.$u : v && "$r" in v ? "r" + v.$r : v && "$i" in v ? "i" + v.$i : null;
+  const add = v => {
+    const k = keyOf(v); if (k != null && memo.has(k)) return memo.get(k);
+    const id = objs.length; objs.push(null); if (k != null) memo.set(k, id);
+    if (Array.isArray(v)) objs[id] = { a: v.map(add) };
+    else if (v && typeof v === "object" && !(v instanceof Uint8Array) && !("$u" in v) && !("$r" in v) && !("$i" in v) && !("$b" in v)) { const ks = Object.keys(v); objs[id] = { d: [ks.map(add), ks.map(x => add(v[x]))] }; }
+    else objs[id] = { v };
+    return id;
+  };
+  add(rootVal);
+  const n = objs.length, refSize = n < 256 ? 1 : n < 65536 ? 2 : 4, out = []; let len = 0;
+  const push = arr => { out.push(arr instanceof Uint8Array ? arr : Uint8Array.from(arr)); len += arr.length; };
+  const be = (v, b) => { const a = []; for (let i = b - 1; i >= 0; i--) a.push(Number((BigInt(v) >> BigInt(8 * i)) & 255n)); return a; };
+  const intBytes = v => v >= 0 && v < 256 ? [0x10, v] : v >= 0 && v < 65536 ? [0x11, ...be(v, 2)] : v >= 0 && v < 2 ** 32 ? [0x12, ...be(v, 4)] : [0x13, ...be(BigInt.asUintN(64, BigInt(v)), 8)];
+  const head = (t, c) => c < 15 ? [(t << 4) | c] : [(t << 4) | 15, ...intBytes(c)];
+  const offsets = [];
+  for (const o of objs) {
+    offsets.push(len);
+    if (o.a) { push([...head(10, o.a.length), ...o.a.flatMap(r => be(r, refSize))]); continue; }
+    if (o.d) { const [ks, vs] = o.d; push([...head(13, ks.length), ...ks.flatMap(r => be(r, refSize)), ...vs.flatMap(r => be(r, refSize))]); continue; }
+    const v = o.v;
+    if (typeof v === "boolean") push([v ? 0x09 : 0x08]);
+    else if (typeof v === "number") push(intBytes(v));
+    else if (typeof v === "string") {
+      if (/^[\x00-\x7f]*$/.test(v)) push([...head(5, v.length), ...enc.encode(v)]);
+      else { const a = []; for (let i = 0; i < v.length; i++) { const c = v.charCodeAt(i); a.push(c >> 8, c & 255); } push([...head(6, v.length), ...a]); }
+    }
+    else if ("$u" in v) { const u = v.$u, b = u < 256 ? 1 : u < 65536 ? 2 : 4; push([0x80 | (b - 1), ...be(u, b)]); }
+    else if ("$r" in v) { const dv = new DataView(new ArrayBuffer(8)); dv.setFloat64(0, v.$r); push([0x23, ...new Uint8Array(dv.buffer)]); }
+    else if ("$i" in v) push([0x13, ...be(BigInt.asUintN(64, BigInt(v.$i)), 8)]);
+    else { const b = v instanceof Uint8Array ? v : Uint8Array.from(atob(v.$b), c => c.charCodeAt(0)); push([...head(4, b.length)]); push(b); }
+  }
+  const tableOff = len + 8, offSize = tableOff + n * 8 < 256 ? 1 : tableOff + n * 8 < 65536 ? 2 : 4;
+  const headB = enc.encode("bplist00"), body = new Uint8Array(len); let o = 0; for (const a of out) { body.set(a, o); o += a.length; }
+  const table = offsets.flatMap(x => be(x + 8, offSize));
+  const trailer = [0, 0, 0, 0, 0, 0, offSize, refSize, ...be(n, 8), ...be(0, 8), ...be(8 + len, 8)];
+  const res = new Uint8Array(8 + len + table.length + 32); res.set(headB, 0); res.set(body, 8); res.set(table, 8 + len); res.set(trailer, 8 + len + table.length);
+  return res;
+}
+const STITCHLY_TEMPLATE = {"objects":["$null",{"highlightedLayerCode":{"$u":0},"currentSectionIndex":{"$i":"9223372036854775807"},"initialDropCount":0,"inputZoomScale":{"$r":0.0},"imageBrightness":{"$r":0.0},"customDiamondSizeSquare":{"$r":0.0},"diyKitHighlightSymbols":false,"boardSize":30,"diyKitCentralise":false,"imageExportSliderValue":{"$r":1.0},"patternID":{"$u":2},"wordChartBottomTop":false,"exportInEnglish":false,"workModeSectionSize":30,"showStoreDetails":true,"imageData":{"$u":0},"yarnGaugeStitchCount":{"$r":16.0},"offsetIndexes":{"$u":0},"completedSectionIndexes":{"$u":0},"hasSelectedLettersForCodes":false,"createdAppVersion":{"$u":7},"hasResetSymbolsForCodes":false,"originalImageType":0,"boardConfig":3,"traceImagePosition":0,"workModeCurrentRow":0,"workModeCurrentColumn":0,"traceTilesLeft":{"$r":-3.6340909004211426},"imageSharpness":{"$r":0.0},"diyKitSingleBoardLayout":false,"isCustomBrickStitchDrop":false,"pdfScaleType":0,"traceOffsetY":{"$r":0.0},"pdfName":{"$u":0},"highlightedLayerIndex":{"$i":"9223372036854775807"},"imageExportShowBoards":false,"editPalette":5,"symbolsForCodes":{"$u":0},"wordChartDirectionSymbolType":0,"hasAddedText":false,"canvasCode":{"$u":18},"outputZoomScale":{"$r":1.0},"patternName":{"$u":3},"hasPromptedFitToContents":false,"orientation":0,"workMode":false,"thickGridLineColour":0,"sectionMiddleCol":0,"detailLevel":2,"generatedColourCodes":{"$u":0},"originalFringe":0,"customSizeIsWidth":false,"patternSubtype":0,"completedShapeStitches":{"$u":0},"hideCoverImage":false,"pdfBlackWhiteBackstitches":false,"pdfPageIndex":0,"pdfColourListStyle":0,"imageSymbolType":3,"notes":{"$u":0},"hasPromptedAspectRatio":false,"appearanceVisibility":1,"sectionStartCol":0,"singleCellStitchType":0,"shouldPromptCrop":false,"pdfSymbolType":2,"completedTileColour":0,"diyKitShowFooter":false,"editFilterActive":false,"workModeCurrentIsActive":false,"fringeHeight":0,"sectionEndCol":0,"hasEdits":true,"needsPointStitchCheck":1,"lineStitches":{"$u":20},"imageCropRect":{"$u":19},"customPaperSize":{"$u":24},"isLandscapeSplitImagePattern":false,"gridSectionSize":5,"viewSize":{"$u":17},"clipboardInsertRect":{"$u":27},"selectedRows":{"$u":0},"wordChartStartBead":0,"outputOffsetX":{"$r":0.0},"gridStartPosition":0,"inputOffsetY":{"$r":0.0},"pdfAnnotations":{"$u":0},"sectionStartRow":0,"cornerStitches":{"$u":20},"hasPromptedRemoveBackground":false,"imageBackgroundRemoved":false,"imageExportDefaultsSet":true,"fabricCount":13,"autoSizeLevel":0,"dither":false,"boardType":1,"svgVersion":0,"traceOffsetX":{"$r":0.0},"splitImageProcess":false,"diyKitShowGridLines":false,"textPositions":{"$u":0},"thumbImageName":{"$u":0},"strandCount":1,"hasBeenExported":false,"traceZoomScale":{"$r":0.9495494365692139},"pdfExportAppearance":2,"selectedColourCodes":{"$u":0},"lassoCutCopy":false,"fitToPaperSize":0,"traceImageData":{"$u":0},"mirrorImageExport":false,"pdfPrinterType":1,"createdAppName":{"$u":6},"blendingLevel":2,"pdfPaperSize":1,"sectionSpecialCodes":{"$u":0},"originalOrientation":0,"keepCurrentSymbols":false,"originalBoardLayout":0,"createdDate":{"$u":4},"width":39,"traceAngle":{"$r":0.0},"startWithDrop":false,"numberOfColours":{"$i":"9223372036854775807"},"pdfData":{"$u":0},"wordChartShowEmptyBeads":0,"mediumBoardSize":0,"sectionMiddleRow":0,"fullScreenEditing":true,"isSavedExamplePattern":false,"traceTilesAbove":{"$r":3.4272727966308594},"eraserSize":2,"imageContrast":{"$r":1.0},"diamondSize":0,"imageExportAddBorder":false,"completedTileIndexes":{"$u":0},"symbolType":2,"diyKitPaperSize":1,"diamondSizeSquare":0,"boardLayout":1,"pdfPageType":1,"imageExportAppearance":2,"pdfPageMargin":0,"pdfBlackWhiteCoverImage":false,"wordChartChangeDirection":false,"customDiamondSizeRound":{"$r":0.0},"highlightedPointStitchID":{"$u":0},"hideGrid":false,"hasResizedImage":false,"inputOffsetX":{"$r":0.0},"shapeStitches":{"$u":20},"showHoop":false,"brushSize":2,"tileType":1,"brushMode":0,"workModeViewType":1,"backstitches":{"$u":22},"highlightedBackstitchID":{"$u":0},"clipboardLassoSelection":false,"wordChartCombineRows":false,"yarnTechnique":1,"lineStitchesOrder":{"$u":22},"layerCodes":{"$u":9},"processStage":4,"thickDiagonalStitches":false,"pointStitches":{"$u":22},"createdOnPlatform":{"$u":8},"outputOffsetY":{"$r":0.0},"originalHeight":0,"imageCropCircular":false,"pdfBackgroundColour":0,"thickLineStitches":false,"originalWidth":0,"sectionCrossIndex":0,"pdfHideTopLayers":false,"measuredLayerIndex":{"$i":"9223372036854775807"},"smallBoardSize":0,"showNotes":false,"dropCount":0,"imageName":{"$u":0},"selectedColumns":{"$u":0},"traceMode":false,"traceImageName":{"$u":0},"pdfFooterVisibility":0,"hasPromptedPDFFile":false,"hasEnteredName":true,"hasBeenPrinted":false,"autoSize":false,"automaticStitchPosition":false,"showWordChart":false,"pdfHighlightSymbols":false,"height":39,"clipboardShowTopLayers":true,"patternType":2,"symbolsVisibility":2,"pdfTilesPerPage":1,"sectionTileIndexes":{"$u":0},"pdfAnnotationsUsePageSpace":false,"generatePalette":5,"freehandBackstitch":false,"$class":{"$u":28},"workModeMatchWordChart":false,"customSize":0,"yarnGaugeRowCount":{"$r":16.0},"needsBackstitchCheck":1,"replacedColourCodes":{"$u":0},"pdfTilesPerPageCustom":{"$u":24},"lettersForCodes":{"$u":0},"imageSaturation":{"$r":1.0},"sectionEndRow":0,"currentSectionPattern":{"$u":0},"colourLimit":30,"imageCropAngle":0,"userColourData":{"$u":0},"traceAlpha":{"$r":0.0},"wordChartLeftRight":false,"normalIndexes":{"$u":0},"largeBoardSize":0,"pdfShowBackstitchSymbols":false},"A226BFAD-BC1A-4E35-8500-32A2C4D1AE36","Pattern",{"NS.time":{"$r":816465935.634313},"$class":{"$u":5}},{"$classname":"NSDate","$classes":["NSDate","NSObject"]},"stitchly","3.17","ios",{"NS.objects":[],"$class":{"$u":16}},"empty","$null","$null","$null","$null","$null",{"$classname":"NSMutableArray","$classes":["NSMutableArray","NSArray","NSObject"]},"{440, 956}","100","{{0, 0}, {0, 0}}",{"NS.keys":[],"NS.objects":[],"$class":{"$u":21}},{"$classname":"NSDictionary","$classes":["NSDictionary","NSObject"]},{"NS.objects":[],"$class":{"$u":23}},{"$classname":"NSArray","$classes":["NSArray","NSObject"]},"{0, 0}","$null",{"$classname":"NSMutableData","$classes":["NSMutableData","NSData","NSObject"]},"{{0, 0}, {0, 0}}",{"$classname":"SLPattern","$classes":["SLPattern","NSObject"]}]};
+// The design's threads as DMC codes (Stitchly writes "D" + the DMC number, e.g. D321, DBLANC, DECRU).
+function designDmc(d) { return d.pal.map(c => nearestDmc(c)); }
+function designStitchly(d, mesh, name) {
+  const objs = JSON.parse(JSON.stringify(STITCHLY_TEMPLATE.objects)), root = objs[1], ref = v => { objs.push(v); return { $u: objs.length - 1 }; };
+  root.width = d.w; root.height = d.h; root.fabricCount = Math.round(mesh) || 13;
+  root.patternName = ref(String(name || "Pattern").slice(0, 60));
+  root.patternID = ref((crypto.randomUUID ? crypto.randomUUID() : "A226BFAD-BC1A-4E35-8500-" + Date.now().toString(16).padStart(12, "0").slice(-12)).toUpperCase());
+  root.createdDate = ref({ "NS.time": { $r: Date.now() / 1000 - 978307200 }, $class: { $u: 5 } });
+  const dm = designDmc(d), codeRef = new Map(), list = [];
+  for (let i = 0; i < d.w * d.h; i++) {
+    const v = d.px[i]; if (v < 0) { list.push({ $u: 10 }); continue; }
+    const c = "D" + String(dm[v][0]).toUpperCase(); if (!codeRef.has(c)) codeRef.set(c, ref(c)); list.push(codeRef.get(c));
+  }
+  objs[root.layerCodes.$u]["NS.objects"] = list;
+  const bin = writeBplist({ $version: 100000, $archiver: "NSKeyedArchiver", $top: { root: { $u: 1 } }, $objects: objs });
+  let b64 = ""; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode(...bin.subarray(i, i + 0x8000)); b64 = btoa(b64).replace(/.{1,68}/g, "\t$&\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>PatternData</key>\n\t<data>\n${b64}\t</data>\n</dict>\n</plist>\n`;
+  return new Blob([xml], { type: "application/octet-stream" });
+}
+// OXS (Open Cross Stitch, the KG-Chart / Pattern Keeper XML format): palette of DMC threads plus one full stitch per cell.
+function designOxs(d, mesh, name) {
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const dm = designDmc(d), used = new Map(), syms = "XO/\\-*#@+=%&$~^<>[]{}()?!ABCDEFGHJKLMNPQRSTUVWYZ";
+  d.px.forEach(v => { if (v >= 0 && !used.has(v)) used.set(v, used.size + 1); });
+  let pal = `  <palette_item index="0" number="cloth" name="cloth" color="FFFFFF" printcolor="FFFFFF" blendcolor="nil" comments="" strands="2" symbol="0" dashpattern="" bsstrands="2" bscolor="000000" />\n`;
+  for (const [v, k] of used) { const t = dm[v], hx = String(t[2] || hex(d.pal[v]).slice(1)).toUpperCase(); pal += `  <palette_item index="${k}" number="DMC ${esc(t[0])}" name="${esc(t[1] || t[0])}" color="${hx}" printcolor="${hx}" blendcolor="nil" comments="" strands="2" symbol="${esc(syms[(k - 1) % syms.length])}" dashpattern="" bsstrands="1" bscolor="${hx}" />\n`; }
+  let st = ""; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { const v = d.px[y * d.w + x]; if (v >= 0) st += `  <stitch x="${x}" y="${y}" palindex="${used.get(v)}" />\n`; }
+  const m = Math.round(mesh) || 13;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<chart>\n<format comments01="Designed to allow interchange of basic pattern data between any cross stitch style software" comments02="the 'properties' section establishes size, copyright, authorship and software used" comments03="The features of each software package varies, but using XML each can pick out the things it can deal with, while ignoring others" comments04="The basic items are :" comments05="'palette'..a set of colors used in the design: palettecount excludes cloth color, which is item 0" comments06="'fullstitches'.. simple crosses" comments07="'backstitches'.. lines/objects with a start and end point" comments08="(There is a wide variety of ways of treating part stitches, knots, beads and so on.)" comments09="Colors are expressed in hex RGB format." comments10="Decimal numbers use US/UK format where '.' is the indicator - eg 0.5 is 'half'" comments11="For readability, please use words not enumerations" comments12="The properties, fullstitches, and backstitches elements should be considered mandatory, even if empty" comments13="element and attribute names are always lowercase" />\n<properties oxsversion="1.0" software="Sookie's Canvas Press" software_version="${APP_VERSION}" chartheight="${d.h}" chartwidth="${d.w}" charttitle="${esc(name || "Pattern")}" author="" copyright="" instructions="" stitchesperinch="${m}" stitchesperinch_y="${m}" palettecount="${used.size}" />\n<palette>\n${pal}</palette>\n<fullstitches>\n${st}</fullstitches>\n<partstitches>\n</partstitches>\n<backstitches>\n</backstitches>\n<ornaments_inc_knots_and_beads>\n</ornaments_inc_knots_and_beads>\n<commentboxes>\n</commentboxes>\n</chart>\n`;
+  return new Blob([xml], { type: "application/xml" });
+}
+function stitchFileName(ext) { return ((S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "design") + `-${S.design.w}x${S.design.h}.${ext}`; }
+async function saveStitchly() { if (!S.design) { toast("Make a design first."); return; } await saveFile(stitchFileName("stitchly"), designStitchly(S.design, S.mesh || 13, (S.designName || "Pattern").replace(/\.[a-z0-9]+$/i, ""))); }
+async function saveOxs() { if (!S.design) { toast("Make a design first."); return; } await saveFile(stitchFileName("oxs"), designOxs(S.design, S.mesh || 13, (S.designName || "Pattern").replace(/\.[a-z0-9]+$/i, ""))); }
 
 /* ---------------- image processing ---------------- */
 function filt1d(inp, out, n, r, mode, dq) {
@@ -7451,7 +7534,7 @@ $("startOver").onclick = () => {
 };
 $("libSave").onclick = () => saveToLibrary(false); $("libSaveNew").onclick = () => saveToLibrary(true);
 $("libBackup").onclick = backupLibrary;
-$("libFile").onclick = saveDesignFile; $("saveDesignFile").onclick = saveDesignFile;
+$("libFile").onclick = saveDesignFile; $("saveDesignFile").onclick = saveDesignFile; $("saveStitchly").onclick = saveStitchly; $("saveOxs").onclick = saveOxs;
 $("libOpenFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreLibrary(f); };
 $("libRestore").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreLibrary(f); };
 let toolBeforeMove = "paint";

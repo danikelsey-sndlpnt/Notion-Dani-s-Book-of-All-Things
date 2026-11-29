@@ -213,3 +213,13 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   X/Y on the canvas's real holes, plus the measured holes per inch.
   On Dani's zoomed screenshot it put the canvas's left edge at 152.2 mm (152.3 by hand). Zoomed-out screenshots
   (4–7 px per stitch with lots of bed around) don't map; zoom in.
+
+### 2026.11.29-h
+- Save the design as **.stitchly** (Stitchly, StitchAlign) or **.oxs** (Open Cross Stitch: StitchAlign, Pattern
+  Keeper, KG-Chart). Both are under "Save the design". Colors are written as their closest DMC threads, with the mesh
+  and the design name. Bare canvas stays empty.
+  - .stitchly: an NSKeyedArchiver binary plist built from a real Stitchly 3.17 file (template inside the app),
+    wrapped in the XML plist Stitchly uses. Python's plistlib reads it back correctly.
+  - Saving the 54 × 54 Christmas Tree chart and opening it again gives every stitch back unchanged.
+- **Sookie's Stitch Editor** (`editor/index.html`, built by `python3 make-editor.py`): the same app with only the
+  Design step, plus a "Save for StitchAlign" box at the top. Rebuild it after changing index.html.
