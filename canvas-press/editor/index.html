@@ -377,7 +377,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <div class="sec" id="pane1">
         <div class="group" style="border:2px solid var(--accent, #c2185b);border-radius:12px;padding:12px">
           <h3>Save for StitchAlign</h3>
-          <p class="hint" style="margin:0 0 8px">Saves the design below, stitch for stitch with its DMC colors and mesh, ready to upload to StitchAlign. Bare canvas stays empty.</p>
+          <p class="hint" style="margin:0 0 8px">Saves the design below, stitch for stitch with its DMC colors and mesh, ready to upload to StitchAlign. Bare canvas stays empty. <b>It downloads as a .zip</b> (claude.ai only lets pages save certain file types): double-click the zip in your Downloads folder and the .stitchly or .oxs file appears next to it.</p>
           <div class="row">
             <button class="btn primary" id="saStitchly">Save Stitchly file (.stitchly)</button>
             <button class="btn" id="saOxs">Save OXS file (.oxs)</button>
@@ -1188,14 +1188,37 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-h";
+const APP_VERSION = "2026.11.29-i";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
+// Inside claude.ai a page may only save some kinds of files. Others (.oxs, .stitchly, .sookie…) go inside a .zip,
+// which is allowed: double-clicking it gives back the file exactly as made.
+const SAVE_OK = new Set("gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig".split(" "));
+function zipOne(name, u8) {
+  const enc = new TextEncoder(), fn = enc.encode(name), crc = crc32(u8), n = u8.length, d = new Date();
+  const dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+  const le = (v, b) => { const a = []; for (let i = 0; i < b; i++) a.push((v >>> (8 * i)) & 255); return a; };
+  const local = [...le(0x04034b50, 4), ...le(20, 2), ...le(0, 2), ...le(0, 2), ...le(dt, 2), ...le(dd, 2), ...le(crc, 4), ...le(n, 4), ...le(n, 4), ...le(fn.length, 2), ...le(0, 2)];
+  const cen = [...le(0x02014b50, 4), ...le(20, 2), ...le(20, 2), ...le(0, 2), ...le(0, 2), ...le(dt, 2), ...le(dd, 2), ...le(crc, 4), ...le(n, 4), ...le(n, 4), ...le(fn.length, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0, 2), ...le(0, 4), ...le(0, 4)];
+  const cenOff = local.length + fn.length + n, cenLen = cen.length + fn.length;
+  const end = [...le(0x06054b50, 4), ...le(0, 2), ...le(0, 2), ...le(1, 2), ...le(1, 2), ...le(cenLen, 4), ...le(cenOff, 4), ...le(0, 2)];
+  return new Blob([new Uint8Array(local), fn, u8, new Uint8Array(cen), fn, new Uint8Array(end)], { type: "application/zip" });
+}
 async function saveFile(name, blob) {
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1] || "";
+  let saveName = name, data = blob, zipped = false;
+  if (downloadsCap && !SAVE_OK.has(ext.toLowerCase())) { data = zipOne(name, new Uint8Array(await blob.arrayBuffer())); saveName = name + ".zip"; zipped = true; }
   if (downloadsCap) {
-    try { await downloadsCap.save({ filename: name, data: blob }); toast("Saved " + name); return; }
-    catch (e) { if (e && e.code === "declined") { toast("Save cancelled."); return; } }
+    try {
+      await downloadsCap.save({ filename: saveName, data });
+      toast(zipped ? `Saved ${saveName}. Double-click it in your Downloads folder to get ${name}.` : "Saved " + name, zipped ? 9000 : 3000);
+      return;
+    } catch (e) {
+      if (e && e.code === "declined") { toast("Save cancelled."); return; }
+      if (e && e.code === "rate_limited") { toast("Another save is still waiting for your OK. Finish that one, then try again.", 6000); return; }
+      toast(`This file couldn't be saved here (${(e && e.code) || "unavailable"}). Try opening the app in a new tab from its menu, then save again.`, 8000); return;
+    }
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

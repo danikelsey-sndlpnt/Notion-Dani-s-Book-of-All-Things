@@ -223,3 +223,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - Saving the 54 × 54 Christmas Tree chart and opening it again gives every stitch back unchanged.
 - **Sookie's Stitch Editor** (`editor/index.html`, built by `python3 make-editor.py`): the same app with only the
   Design step, plus a "Save for StitchAlign" box at the top. Rebuild it after changing index.html.
+
+### 2026.11.29-i
+- Saving inside claude.ai: the page may only save certain file types (gif, png, jpg, webp, mp4, webm, mov, txt, json,
+  md, docx, pptx, epub, csv, ttf, html, svg, pdf, xlsx, zip, fig). Before, .oxs and .stitchly saves were refused
+  quietly but still said "Saved". Any other type is now put inside a .zip (stored, one file) named `<file>.zip`;
+  double-clicking it gives the file back. A failed save now says so instead of claiming success.

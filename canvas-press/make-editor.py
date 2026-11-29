@@ -26,7 +26,7 @@ rep(
       <div class="sec" id="pane1">
         <div class="group" style="border:2px solid var(--accent, #c2185b);border-radius:12px;padding:12px">
           <h3>Save for StitchAlign</h3>
-          <p class="hint" style="margin:0 0 8px">Saves the design below, stitch for stitch with its DMC colors and mesh, ready to upload to StitchAlign. Bare canvas stays empty.</p>
+          <p class="hint" style="margin:0 0 8px">Saves the design below, stitch for stitch with its DMC colors and mesh, ready to upload to StitchAlign. Bare canvas stays empty. <b>It downloads as a .zip</b> (claude.ai only lets pages save certain file types): double-click the zip in your Downloads folder and the .stitchly or .oxs file appears next to it.</p>
           <div class="row">
             <button class="btn primary" id="saStitchly">Save Stitchly file (.stitchly)</button>
             <button class="btn" id="saOxs">Save OXS file (.oxs)</button>
