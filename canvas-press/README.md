@@ -168,3 +168,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   X/Y to type, size, the exact-numbers calculator) use it. Switching converts what's already typed.
 - Placing on the camera picture now uses Studio's rulers: tap two marks on the top ruler (X) and two on the left ruler
   (Y), and type their numbers. A grid crossing still works if the grid is visible.
+
+### 2026.11.29-a
+- xTool SVG: "Group the boxes" choice (remembered):
+  - each box on its own
+  - in parts (default): touching boxes of one color are one group, e.g. a leaf or a seed
+  - color layers, then parts
+  Groups are named by DMC number.
+- "One file per color": saves one SVG per color and lists where to put each: X/Y relative to the design's top-left, or
+  exact Studio X/Y when the camera picture's ruler marks are set. Each file's size is listed too.

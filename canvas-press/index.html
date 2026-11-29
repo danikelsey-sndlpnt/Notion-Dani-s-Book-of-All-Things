@@ -783,6 +783,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <button class="btn small" id="xGauge">Mesh gauge (PDF)</button>
             </div>
             <label class="tog"><input type="checkbox" id="xRects" checked> <b>Plain rectangles</b>: every piece is a clean box (each run of same-color stitches, stretched down over the rows that match), no bumps or notches</label>
+            <div class="row" style="align-items:end">
+              <label class="f">Group the boxes<select id="xGroup"><option value="box">Each box on its own</option><option value="part" selected>In parts (touching boxes of one color)</option><option value="color">Color layers, then parts</option></select></label>
+              <button class="btn small" id="xPerColor">One file per color</button>
+            </div>
+            <p class="hint" style="margin:0"><b>Parts</b> let you build it like a model: the strawberry's leaves move as one piece, each seed as its own. Ungroup a part in Studio to adjust single boxes in it. <b>One file per color</b> saves each color separately so you can bring them in and place them one at a time; the app lists the exact X and Y for each so they fit back together.</p>
+            <div class="status" id="xLayersOut" hidden></div>
             <p class="hint">Every piece is saved as its own group. xTool Studio brings a whole file in as one group, so select it and <b>Ungroup</b> (right-click → Ungroup, or ⌘ Shift G on a Mac / Ctrl Shift G on Windows). If one color still moves together, ungroup once more. After that you can grab each box by itself.</p>
             <div style="border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px">
               <span style="font-size:13px;font-weight:700;color:var(--ink-2)">Design on my real canvas (M2 camera picture)</span>
@@ -1156,7 +1162,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.28-e";
+const APP_VERSION = "2026.11.29-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4869,20 +4875,63 @@ function fillGlare(G) {
   }
 }
 const cameraOn = () => !!(S.scan && S.scan.camera && S.grid && !S.grid.synthetic && S.design && S.center);
+// Same-color boxes that touch form one "part" (a leaf, a seed, a letter). Returns lists of boxes, top to bottom.
+function rectParts(rs) {
+  const n = rs.length, up = rs.map((_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, e = 1e-6;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const p = rs[a], q = rs[b]; if (p[0] <= q[2] + e && q[0] <= p[2] + e && p[1] <= q[3] + e && q[1] <= p[3] + e) up[find(a)] = find(b); }
+  const by = new Map(); rs.forEach((r, i) => { const k = find(i); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+  return [...by.values()].sort((A, B) => Math.min(...A.map(r => r[1])) - Math.min(...B.map(r => r[1])) || Math.min(...A.map(r => r[0])) - Math.min(...B.map(r => r[0])));
+}
+const colorName = col => { try { return "DMC " + nearestDmc(unhex(col))[0]; } catch (e) { return col; } };
+// The SVG body for the rectangles (inches, file's top-left at x0, y0), grouped as chosen.
+function rectSvgBody(rects, x0, y0, group) {
+  const mm = v => (v * 25.4).toFixed(3), box = (r, col) => `<rect x="${mm(r[0] - x0)}" y="${mm(r[1] - y0)}" width="${mm(r[2] - r[0])}" height="${mm(r[3] - r[1])}" fill="${col}"/>`;
+  const id = t => t.replace(/[^A-Za-z0-9]+/g, "-");
+  let body = "", n = 0, parts = 0;
+  for (const [col, rs] of rects) {
+    const nm = colorName(col);
+    if (group === "box") { for (const r of rs) { body += `<g id="piece-${++n}">${box(r, col)}</g>\n`; } continue; }
+    const ps = rectParts(rs); let inner = "";
+    ps.forEach((P, k) => { parts++; n += P.length; inner += `<g id="${id(nm)}-part-${k + 1}">${P.map(r => box(r, col)).join("")}</g>\n`; });
+    body += group === "color" ? `<g id="${id(nm)}-layer">\n${inner}</g>\n` : inner;
+  }
+  return { body, n, parts };
+}
+async function xtoolPerColor() {
+  if (!S.design) { toast("Make a design first."); return; }
+  const cam = cameraOn(), rects = cam ? cameraRects() : designRects(); if (!rects) { toast("Nothing to print in this design."); return; }
+  let X0 = 1e9, Y0 = 1e9; for (const rs of rects.values()) for (const r of rs) { X0 = Math.min(X0, r[0]); Y0 = Math.min(Y0, r[1]); }
+  const m = gridMesh(), pad = 0.5 / Math.min(m.a, m.d); X0 -= pad; Y0 -= pad;
+  const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase(), mm = v => (v * 25.4).toFixed(3);
+  const sc = cam ? cameraScale() : null, ref = sc && sc.ref ? sc : null, lines = [];
+  let k = 0;
+  for (const [col, rs] of rects) {
+    k++;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const r of rs) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
+    const one = new Map([[col, rs]]), b = rectSvgBody(one, x0, y0, $("xGroup").value === "box" ? "box" : "part");
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${mm(x1 - x0)}mm" height="${mm(y1 - y0)}mm" viewBox="0 0 ${mm(x1 - x0)} ${mm(y1 - y0)}">\n${b.body}</svg>\n`;
+    const nm = colorName(col);
+    const where = ref ? `X = ${fmtU(ref.ref.toX(x0 / ref.kx))}, Y = ${fmtU(ref.ref.toY(y0 / ref.ky))}` : `X = design X + ${fmtU((x0 - X0) * 25.4)}, Y = design Y + ${fmtU((y0 - Y0) * 25.4)}`;
+    lines.push(`${k}. ${nm} (${b.parts} part${b.parts === 1 ? "" : "s"}): ${where}, size ${fmtU((x1 - x0) * 25.4)} × ${fmtU((y1 - y0) * 25.4)}`);
+    await saveFile(`${name}-${String(k).padStart(2, "0")}-${nm.replace(/[^A-Za-z0-9]+/g, "")}-xtool-v${APP_VERSION}.svg`, new Blob([svg], { type: "image/svg+xml" }));
+    await new Promise(r => setTimeout(r, 350));
+  }
+  const out = $("xLayersOut"); out.hidden = false; out.className = "status ok"; out.style.whiteSpace = "pre-line";
+  out.textContent = `Saved ${rects.size} files, one per color. Place each at:\n` + lines.join("\n") + (ref ? "" : `\n"Design X / Y" is where the whole design would go (from Exact numbers below, or your camera line-up). Each file is positioned by its own top-left corner.`);
+}
 async function xtoolSvg() {
   if (!S.design) { toast("Make a design first."); return; }
   if ($("xRects").checked && S.printMode !== "dots") {
     const cam = cameraOn(), rects = cam ? cameraRects() : designRects(); if (!rects) { toast("Nothing to print in this design."); return; }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const rs of rects.values()) for (const r of rs) { x0 = Math.min(x0, r[0]); y0 = Math.min(y0, r[1]); x1 = Math.max(x1, r[2]); y1 = Math.max(y1, r[3]); }
     const m = gridMesh(), pad = 0.5 / Math.min(m.a, m.d); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    const mm = v => (v * 25.4).toFixed(3); let body = "", n = 0;
-    for (const [col, rs] of rects) for (const r of rs) { body += `<g id="piece-${n + 1}"><rect x="${mm(r[0] - x0)}" y="${mm(r[1] - y0)}" width="${mm(r[2] - r[0])}" height="${mm(r[3] - r[1])}" fill="${col}"/></g>\n`; n++; }
+    const mm = v => (v * 25.4).toFixed(3), built = rectSvgBody(rects, x0, y0, $("xGroup").value), body = built.body, n = built.n;
     const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${mm(x1 - x0)}mm" height="${mm(y1 - y0)}mm" viewBox="0 0 ${mm(x1 - x0)} ${mm(y1 - y0)}">\n${body}</svg>\n`;
     const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
     store.set("ccp-m2size", { w: (x1 - x0) * 25.4, h: (y1 - y0) * 25.4, at: Date.now() }); m2Calc();
     const place = cam ? camPlaceNote(x0, y0, x1 - x0, y1 - y0) : "";
     await saveFile(`${name}-xtool-${cam ? "my-canvas-" : ""}${(x1 - x0).toFixed(2)}x${(y1 - y0).toFixed(2)}in-${m.a}x${m.d}-v${APP_VERSION}.svg`, new Blob([svg], { type: "image/svg+xml" }));
-    toast((place ? place + " " : cam ? "Made on your camera picture. " : "") + `Saved for xTool: ${n} plain rectangles, ${((x1 - x0) * 25.4).toFixed(1)} × ${((y1 - y0) * 25.4).toFixed(1)} mm. In xTool Studio keep that exact size.`, 8000);
+    toast((place ? place + " " : cam ? "Made on your camera picture. " : "") + `Saved for xTool: ${n} plain rectangles${built.parts ? ` in ${built.parts} parts` : ""}, ${((x1 - x0) * 25.4).toFixed(1)} × ${((y1 - y0) * 25.4).toFixed(1)} mm. In xTool Studio keep that exact size.`, 8000);
     return;
   }
   let rec = shapeRecorder(), r;
@@ -7040,7 +7089,8 @@ $("xUnit").onchange = () => {
   store.set("ccp-xunit", now); unitLabels(); m2Calc(); if ($("xRefOut") && !$("xRefOut").hidden) $("xRefOut").textContent = "Units changed. Export again to see the numbers in " + (now === "in" ? "inches." : "mm.");
 };
 $("xCamOff").onclick = () => { $("xRefBox").hidden = true; S.camPts = {}; if (S.scan && S.scan.camera) { S.scan = null; S.grid = null; S.center = null; S.H = null; } $("xCamOff").hidden = true; $("xCamStatus").hidden = true; previewDirty(); updateUI(); setView("prev"); renderView(); toast("Back to the straight grid from the holes per inch above."); };
-$("xtoolSvg").onclick = xtoolSvg; $("xPng").onclick = gridDesignPng;
+$("xtoolSvg").onclick = xtoolSvg; $("xPerColor").onclick = () => { if (!$("xRects").checked) $("xRects").checked = true; xtoolPerColor(); };
+$("xGroup").value = store.get("ccp-xgroup") || "part"; $("xGroup").onchange = () => store.set("ccp-xgroup", $("xGroup").value); $("xPng").onclick = gridDesignPng;
 m2Memo(); m2Calc();
 $("xCurX").oninput = $("xCurY").oninput = $("xUseFix").onchange = m2Calc;
 [["xStL", -1, 0], ["xStR", 1, 0], ["xStU", 0, -1], ["xStD", 0, 1]].forEach(([id, dx, dy]) => $(id).onclick = () => { m2Steps.x += dx; m2Steps.y += dy; m2Calc(); });
