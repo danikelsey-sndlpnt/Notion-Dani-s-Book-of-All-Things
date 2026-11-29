@@ -1162,7 +1162,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-b";
+const APP_VERSION = "2026.11.29-c";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4876,7 +4876,9 @@ function fillGlare(G) {
 }
 // Uneven spots: where the canvas isn't lying flat, the camera sees the holes a little farther apart (closer to the lens)
 // or squeezed. Checks the hole spacing in blocks of 8 × 8 crossings against the whole canvas; blocks off by more than
-// 3% are flagged (picture pixels). Also returns the found canvas size in stitches.
+// 5% are flagged (picture pixels); smaller differences are within what a camera picture can measure. Also returns the
+// found canvas size in stitches: rows and columns where at least a quarter of the usual number of crossings was found
+// (so stray "holes" found on the bed mat around the canvas don't count).
 function unevenCheck(G) {
   const B = 8, med = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; };
   const dxAll = [], dyAll = [], blocks = new Map();
@@ -4890,11 +4892,15 @@ function unevenCheck(G) {
     if (j + 1 < G.gy && G.ST[k + G.gx] === 1) { const d = Math.hypot(G.X[k + G.gx] - G.X[k], G.Y[k + G.gx] - G.Y[k]); dyAll.push(d); b.dy.push(d); }
   }
   if (!dxAll.length || !dyAll.length) return { spots: [], w: 0, h: 0 };
+  { const cols = new Int32Array(G.gx), rows = new Int32Array(G.gy);
+    for (let j = 0; j < G.gy; j++) for (let i = 0; i < G.gx; i++) if (G.ST[j * G.gx + i] === 1) { cols[i]++; rows[j]++; }
+    const span = a => { const top = Array.from(a).sort((p, q) => q - p), full = top[Math.min(top.length - 1, Math.floor(top.length * 0.1))], th = full * 0.25; let lo = 0, hi = a.length - 1; while (lo < hi && a[lo] < th) lo++; while (hi > lo && a[hi] < th) hi--; return [lo, hi]; };
+    [i0, i1] = span(cols); [j0, j1] = span(rows); }
   const mx = med(dxAll), my = med(dyAll), spots = [];
   for (const b of blocks.values()) {
     if (b.dx.length < 20 || b.dy.length < 20) continue;
     const ex = med(b.dx) / mx - 1, ey = med(b.dy) / my - 1, e = Math.max(Math.abs(ex), Math.abs(ey));
-    if (e > 0.03) spots.push({ x0: b.x0 - mx / 2, y0: b.y0 - my / 2, x1: b.x1 + mx / 2, y1: b.y1 + my / 2, e });
+    if (e > 0.05) spots.push({ x0: b.x0 - mx / 2, y0: b.y0 - my / 2, x1: b.x1 + mx / 2, y1: b.y1 + my / 2, e });
   }
   return { spots, w: i1 - i0 + 1, h: j1 - j0 + 1 };
 }

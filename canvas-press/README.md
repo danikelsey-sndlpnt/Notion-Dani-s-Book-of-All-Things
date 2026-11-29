@@ -182,3 +182,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - M2 camera picture: shows the canvas size found (stitches and inches). Uneven spots are found and shaded orange in
   Preview: blocks of 8 × 8 crossings whose hole spacing is more than 3% off the rest, meaning the canvas isn't lying
   flat there.
+
+### 2026.11.29-c
+- M2 camera picture:
+  - The canvas size ignores stray "holes" found on the bed mat. It counts only rows and columns with at least a
+    quarter of the usual number of crossings.
+  - Uneven spots are flagged at 5% (was 3%), because low-resolution camera pictures flagged flat areas.
