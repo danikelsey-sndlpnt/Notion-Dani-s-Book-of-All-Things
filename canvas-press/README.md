@@ -199,3 +199,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.11.29-e
 - "PNG in parts (one per color)": one 600 dpi PNG per color, each the full design size with a transparent background,
   named by DMC number. Placed at the same X/Y and size in xTool Studio, they stack into the whole design.
+
+### 2026.11.29-f
+- M2 box: "Place it with Studio's Measurement tool (simplest)". In Studio, measure the hole where the design's top-left
+  corner should go and type the Start point x/y (mm). The app gives the X/Y to type for the design, in mm and inches.
+  It uses where that corner hole sits inside the last exported file, which every export now records (SVG, PNG, PNG
+  parts, camera picture).

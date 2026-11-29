@@ -817,6 +817,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <div class="status" id="xNudgeMemo" hidden></div>
             </div>
             <div style="border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px">
+              <span style="font-size:13px;font-weight:700;color:var(--ink-2)">Place it with Studio's Measurement tool (simplest)</span>
+              <p class="hint" style="margin:0">1. Export the design (above). 2. In xTool Studio, open the <b>Measurement</b> tool and click the canvas <b>hole</b> where you want the <b>top-left corner</b> of your design. 3. Type the <b>Start point</b> x and y it shows (in mm) here. The app tells you the X and Y to type for the design.</p>
+              <div class="row"><label class="f">Start point x <small>mm</small><input type="number" id="xHoleX" step="0.01" placeholder="e.g. 272.80"></label><label class="f">Start point y <small>mm</small><input type="number" id="xHoleY" step="0.01" placeholder="e.g. 104.42"></label></div>
+              <div class="status" id="xHoleOut" hidden></div>
+            </div>
+            <div style="border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px">
               <span style="font-size:13px;font-weight:700;color:var(--ink-2)">Exact numbers for xTool Studio</span>
               <div class="status ok" id="xSizeOut">Export the design to see its exact width and height here.</div>
               <p class="hint" style="margin:0">After lining up with the camera, type the X and Y that xTool Studio shows for the design now. The app adds your correction (from the last scrap test or screenshot check) and any whole-stitch moves, and gives the exact X and Y to type in.</p>
@@ -1166,7 +1172,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-e";
+const APP_VERSION = "2026.11.29-f";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4689,7 +4695,7 @@ async function gridDesignPng() {
     const x = c.getContext("2d");
     for (const [col, polys] of sh.byColor) { x.fillStyle = col; x.beginPath(); for (const p of polys) { x.moveTo((p[0][0] - sh.x0) * DPI, (p[0][1] - sh.y0) * DPI); for (let k = 1; k < p.length; k++) x.lineTo((p[k][0] - sh.x0) * DPI, (p[k][1] - sh.y0) * DPI); x.closePath(); } x.fill(); }
     const blob = await pngWithDpi(c, DPI); busy(false);
-    store.set("ccp-m2size", { w: wIn * 25.4, h: hIn * 25.4, at: Date.now() }); m2Calc();
+    store.set("ccp-m2size", { w: wIn * 25.4, h: hIn * 25.4, ...holeOff(sh.x0, sh.y0, false), at: Date.now() }); m2Calc();
     const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
     await saveFile(`${name}-${wIn.toFixed(2)}x${hIn.toFixed(2)}in-${sh.m.a}x${sh.m.d}-600dpi-v${APP_VERSION}.png`, blob);
     toast(`PNG saved: ${wIn.toFixed(2)} × ${hIn.toFixed(2)} in at 600 dpi (${c.width} × ${c.height} pixels). Print it at 100% / its own size.` + (sh.off ? ` ${sh.off} stitches didn't fit and were left out.` : ""), 8000);
@@ -4718,16 +4724,34 @@ async function gridDesignPngParts() {
       c.width = 1; await new Promise(r => setTimeout(r, 350));
     }
     busy(false);
-    store.set("ccp-m2size", { w: wIn * 25.4, h: hIn * 25.4, at: Date.now() }); m2Calc();
+    store.set("ccp-m2size", { w: wIn * 25.4, h: hIn * 25.4, ...holeOff(sh.x0, sh.y0, false), at: Date.now() }); m2Calc();
     const out = $("xLayersOut"); out.hidden = false; out.className = "status ok"; out.style.whiteSpace = "pre-line";
     out.textContent = `Saved ${sh.byColor.size} PNGs, one per color, every one ${fmtU(wIn * 25.4)} × ${fmtU(hIn * 25.4)}:\n${names.join("\n")}\nIn xTool Studio put every one at the same X and Y and the same size, and they fit together into the whole design. The empty parts of each picture are see-through.`;
   } catch (e) { busy(false); toast("The PNGs couldn't be made: " + e.message, 6000); }
+}
+// Where the hole at the design's top-left corner sits inside the exported file (mm from the file's top-left), so a
+// point measured in xTool Studio (Measurement tool) can be turned into the file's X/Y.
+function holeOff(x0, y0, cam) {
+  let h = null;
+  if (cam) { const pl = placement(), c = pl && corner(pl.i0 - 1, pl.j0 - 1), sc = cameraScale(); if (c) h = [c[0] * sc.kx, c[1] * sc.ky]; }
+  else withGridLatticeSync(L => { const pl = placement(); if (pl) h = [L.sx(pl.i0) - 0.5 / L.m.a, L.sy(pl.j0) - 0.5 / L.m.d]; });
+  return h ? { hx: (h[0] - x0) * 25.4, hy: (h[1] - y0) * 25.4 } : {};
+}
+function holeCalc() {
+  const out = $("xHoleOut"); if (!out) return;
+  const sz = store.get("ccp-m2size"), x = parseFloat($("xHoleX").value), y = parseFloat($("xHoleY").value);
+  if (isNaN(x) || isNaN(y)) { out.hidden = true; return; }
+  out.hidden = false;
+  if (!sz || sz.hx == null) { out.className = "status"; out.textContent = "Export the design first (any of the Export buttons), then the X and Y show here."; return; }
+  const X = x - sz.hx, Y = y - sz.hy, inch = v => (v / 25.4).toFixed(3);
+  out.className = "status ok";
+  out.textContent = `Type in xTool Studio for the design: X = ${X.toFixed(2)} mm (${inch(X)} in), Y = ${Y.toFixed(2)} mm (${inch(Y)} in). Size ${sz.w.toFixed(2)} × ${sz.h.toFixed(2)} mm. That puts the design's top-left corner on the hole you measured.`;
 }
 // Exact numbers to type in xTool Studio: size from the last export, and the new X/Y = what Studio shows now + the
 // latest correction (scrap test or screenshot check, whichever is newer) + whole-stitch moves.
 const m2Steps = { x: 0, y: 0 };
 function m2Calc() {
-  const so = $("xSizeOut"); if (!so) return;
+  const so = $("xSizeOut"); if (!so) return; if (typeof holeCalc === "function") holeCalc();
   const sz = store.get("ccp-m2size");
   so.textContent = sz ? `Size to check in xTool Studio: width ${fmtU(sz.w)}, height ${fmtU(sz.h)} (keep the lock on, don't change it).` : "Export the design to see its exact width and height here.";
   const m = gridMesh(), stX = 25.4 / m.a, stY = 25.4 / m.d;
@@ -5037,7 +5061,7 @@ async function xtoolSvg() {
     const mm = v => (v * 25.4).toFixed(3), built = rectSvgBody(rects, x0, y0, $("xGroup").value), body = built.body, n = built.n;
     const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${mm(x1 - x0)}mm" height="${mm(y1 - y0)}mm" viewBox="0 0 ${mm(x1 - x0)} ${mm(y1 - y0)}">\n${body}</svg>\n`;
     const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-    store.set("ccp-m2size", { w: (x1 - x0) * 25.4, h: (y1 - y0) * 25.4, at: Date.now() }); m2Calc();
+    store.set("ccp-m2size", { w: (x1 - x0) * 25.4, h: (y1 - y0) * 25.4, ...holeOff(x0, y0, cam), at: Date.now() }); m2Calc();
     const place = cam ? camPlaceNote(x0, y0, x1 - x0, y1 - y0) : "";
     await saveFile(`${name}-xtool-${cam ? "my-canvas-" : ""}${(x1 - x0).toFixed(2)}x${(y1 - y0).toFixed(2)}in-${m.a}x${m.d}-v${APP_VERSION}.svg`, new Blob([svg], { type: "image/svg+xml" }));
     toast((place ? place + " " : cam ? "Made on your camera picture. " : "") + `Saved for xTool: ${n} plain rectangles${built.parts ? ` in ${built.parts} parts` : ""}, ${((x1 - x0) * 25.4).toFixed(1)} × ${((y1 - y0) * 25.4).toFixed(1)} mm. In xTool Studio keep that exact size.`, 8000);
@@ -5058,7 +5082,7 @@ async function xtoolSvg() {
   const m = gridMesh(), pad = 0.5 / Math.min(m.a, m.d); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
   const svg = svgFromPolys(rec.out, x0, y0, x1 - x0, y1 - y0);
   const name = (S.designName || "design").replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  store.set("ccp-m2size", { w: (x1 - x0) * 25.4, h: (y1 - y0) * 25.4, at: Date.now() }); m2Calc();
+  store.set("ccp-m2size", { w: (x1 - x0) * 25.4, h: (y1 - y0) * 25.4, ...holeOff(x0, y0, cameraOn()), at: Date.now() }); m2Calc();
   if (cameraOn()) camPlaceNote(x0, y0, x1 - x0, y1 - y0);
   await saveFile(`${name}-xtool-${cameraOn() ? "my-canvas-" : ""}${(x1 - x0).toFixed(2)}x${(y1 - y0).toFixed(2)}in-${m.a}x${m.d}-v${APP_VERSION}.svg`, new Blob([svg], { type: "image/svg+xml" }));
   toast(`Saved for xTool: ${((x1 - x0) * 25.4).toFixed(1)} × ${((y1 - y0) * 25.4).toFixed(1)} mm (${(x1 - x0).toFixed(2)} × ${(y1 - y0).toFixed(2)} in) on a ${m.a} × ${m.d} canvas. In xTool Studio keep that exact size.`, 8000);
@@ -7213,6 +7237,7 @@ $("xCamOff").onclick = () => { $("xRefBox").hidden = true; S.camPts = {}; if (S.
 $("xtoolSvg").onclick = xtoolSvg; $("xPngParts").onclick = gridDesignPngParts; $("xPerColor").onclick = () => { if (!$("xRects").checked) $("xRects").checked = true; xtoolPerColor(); };
 $("xGroup").value = store.get("ccp-xgroup") || "part"; $("xGroup").onchange = () => store.set("ccp-xgroup", $("xGroup").value); $("xPng").onclick = gridDesignPng;
 m2Memo(); m2Calc();
+$("xHoleX").oninput = $("xHoleY").oninput = holeCalc;
 $("xCurX").oninput = $("xCurY").oninput = $("xUseFix").onchange = m2Calc;
 [["xStL", -1, 0], ["xStR", 1, 0], ["xStU", 0, -1], ["xStD", 0, 1]].forEach(([id, dx, dy]) => $(id).onclick = () => { m2Steps.x += dx; m2Steps.y += dy; m2Calc(); });
 $("xScrap").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) checkGridPrint(f, "xScrapStatus", null, true); }; $("xShot").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) checkShot(f); }; $("gmPng").onclick = gridDesignPng; $("picXtool").onclick = picXtoolSvg;
