@@ -229,3 +229,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   md, docx, pptx, epub, csv, ttf, html, svg, pdf, xlsx, zip, fig). Before, .oxs and .stitchly saves were refused
   quietly but still said "Saved". Any other type is now put inside a .zip (stored, one file) named `<file>.zip`;
   double-clicking it gives the file back. A failed save now says so instead of claiming success.
+
+### 2026.12.04-a
+- The Circle guide is now the **Shape guide**: Circle, **Box** or **Oval**. Box and Oval take a width and height in
+  inches.
+  - Box: every stitch of the rectangle's edge.
+  - Oval: the circle's rule on an ellipse.
+  The guide still shows on screen only, marks design stitches outside the shape, moves with the arrows, and can be
+  stitched in. The circle is unchanged (52 across = the 13-4 chart, 144 stitches around).

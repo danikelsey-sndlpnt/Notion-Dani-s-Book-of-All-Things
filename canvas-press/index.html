@@ -580,10 +580,13 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <p class="hint"><b>Crop</b>: drag a box over the part you want to keep. <b>Remove background</b> clears every color that runs along the outside edge, plus the blurry fringe and loose specks, so those stitches print as bare canvas. Raise <b>Background strength</b> to clear more shades, lower it to protect colors close to the background. <b>Magic erase</b>: tap any leftover patch to clear it and everything touching it in a similar color. Undo brings any of these back.</p>
           <p class="hint"><b>Move stitches</b>: drag the design to shift it. The original picture moves with it, so you can see what you moved. The frame grows if stitches go past the edge.</p>
           <div class="guidebox">
-            <label class="tog"><input type="checkbox" id="guideOn"> <b>Circle guide</b>: an outline to check your ornament is round (on screen only, never prints)</label>
+            <label class="tog"><input type="checkbox" id="guideOn"> <b>Shape guide</b>: a circle, box or oval outline to check your ornament's shape (on screen only, never prints)</label>
             <div id="guideCtl" hidden>
               <div class="row">
-                <label class="f">Size<select id="guideSize">
+                <label class="f">Shape<select id="guideShape"><option value="circle">Circle</option><option value="box">Box</option><option value="oval">Oval</option></select></label>
+                <label class="f" id="guideWWrap" hidden>Width (in)<input type="number" id="guideW" min="0.5" max="30" step="0.125" value="4" inputmode="decimal"></label>
+                <label class="f" id="guideHWrap" hidden>Height (in)<input type="number" id="guideH" min="0.5" max="30" step="0.125" value="3" inputmode="decimal"></label>
+                <label class="f" id="guideSizeWrap">Size<select id="guideSize">
                   <option value="3">3 in</option><option value="3.5">3.5 in</option><option value="4" selected>4 in (your 13-4 circle on 13 mesh)</option><option value="4.5">4.5 in</option><option value="5">5 in</option><option value="custom">Other…</option>
                 </select></label>
                 <label class="f" id="guideCustomWrap" hidden>Diameter (in)<input type="number" id="guideCustom" min="0.5" max="30" step="0.125" value="4" inputmode="decimal"></label>
@@ -1178,7 +1181,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.11.29-i";
+const APP_VERSION = "2026.12.04-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4231,7 +4234,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "circle", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -5357,23 +5360,27 @@ async function makeGridPrintPdf() {
 // Same rule as Dani's 13-4 Circle Stitchly chart: every stitch whose center lies inside the circle and that touches
 // the outside on a side is part of the outline (52 stitches across gives that exact chart, stitch for stitch).
 const savedGuide = store.get("ccp-guide") || {};
-S.guide = { on: false, inches: savedGuide.inches || 4, dx: 0, dy: 0 };
+// Box: every stitch of the rectangle's edge. Oval: the same rule as the circle, on an ellipse N wide and M tall.
+S.guide = { on: false, inches: savedGuide.inches || 4, shape: savedGuide.shape || "circle", wIn: savedGuide.wIn || 4, hIn: savedGuide.hIn || 3, dx: 0, dy: 0 };
 function guideCells() {
   const g = S.guide, d = S.design; if (!d) return null;
-  const N = Math.max(3, Math.round(g.inches * S.mesh)), key = N + "|" + d.w + "|" + d.h + "|" + g.dx + "|" + g.dy;
+  const round = g.shape === "circle", N = Math.max(3, Math.round((round ? g.inches : g.wIn) * S.mesh)), M = round ? N : Math.max(3, Math.round(g.hIn * S.mesh));
+  const key = [g.shape, N, M, d.w, d.h, g.dx, g.dy].join("|");
   if (g.cache && g.cache.key === key) return g.cache;
-  const c = N / 2, inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N && Math.hypot(x + 0.5 - c, y + 0.5 - c) <= c;
+  const cx = N / 2, cy = M / 2, box = (x, y) => x >= 0 && y >= 0 && x < N && y < M;
+  const inside = g.shape === "box" ? box : (x, y) => box(x, y) && ((x + 0.5 - cx) / cx) ** 2 + ((y + 0.5 - cy) / cy) ** 2 <= 1;
   const cells = [];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (inside(x, y) && (!inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1))) cells.push([x, y]);
-  const x0 = Math.round((d.w - N) / 2) + g.dx, y0 = Math.round((d.h - N) / 2) + g.dy;
+  for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) if (inside(x, y) && (!inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1))) cells.push([x, y]);
+  const x0 = Math.round((d.w - N) / 2) + g.dx, y0 = Math.round((d.h - M) / 2) + g.dy;
   // Design stitches outside the circle (for the round check).
   let outside = 0, total = 0; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { if (d.px[y * d.w + x] < 0) continue; total++; if (!inside(x - x0, y - y0)) outside++; }
-  g.cache = { key, N, x0, y0, cells, outside, total, inside: (x, y) => inside(x - x0, y - y0) };
+  g.cache = { key, N, M, x0, y0, cells, outside, total, inside: (x, y) => inside(x - x0, y - y0) };
   return g.cache;
 }
 function guideInfo() {
   const g = guideCells(); if (!g) return;
-  $("guideInfo").textContent = `${g.N} stitches across (${(g.N / S.mesh).toFixed(2)} in on ${S.mesh} mesh), ${g.cells.length} stitches around.` + (g.outside ? ` ${g.outside} of your ${g.total} design stitches poke outside the circle (marked with a pink ×).` : g.total ? " Everything in your design fits inside the circle." : "");
+  const nm = { circle: "circle", box: "box", oval: "oval" }[S.guide.shape];
+  $("guideInfo").textContent = (g.N === g.M ? `${g.N} stitches across (${(g.N / S.mesh).toFixed(2)} in on ${S.mesh} mesh)` : `${g.N} × ${g.M} stitches (${(g.N / S.mesh).toFixed(2)} × ${(g.M / S.mesh).toFixed(2)} in on ${S.mesh} mesh)`) + `, ${g.cells.length} stitches around.` + (g.outside ? ` ${g.outside} of your ${g.total} design stitches poke outside the ${nm} (marked with a pink ×).` : g.total ? " Everything in your design fits inside the circle." : "");
 }
 function drawGuide() {
   const g = guideCells(); if (!g) return;
@@ -5392,14 +5399,14 @@ function drawGuide() {
   for (const [x, y] of g.cells) { const X = V.tx + (g.x0 + x) * V.s, Y = V.ty + (g.y0 + y) * V.s; vctx.fillRect(X, Y, V.s, V.s); if (V.s >= 6) vctx.strokeRect(X + 0.5, Y + 0.5, V.s - 1, V.s - 1); }
   vctx.restore();
 }
-function guideChanged() { S.guide.cache = null; store.set("ccp-guide", { inches: S.guide.inches }); guideInfo(); renderView(); }
+function guideChanged() { const g = S.guide; g.cache = null; store.set("ccp-guide", { inches: g.inches, shape: g.shape, wIn: g.wIn, hIn: g.hIn }); guideInfo(); renderView(); }
 function guideStitch() {
   const g = guideCells(), d = S.design; if (!g) return;
   const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]);
   pushUndo(); S.edited = true; let v = d.pal.findIndex(c => hex(c) === hex(col)); if (v < 0) { d.pal.push(col.slice()); v = d.pal.length - 1; }
   let n = 0, off = 0; for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) { off++; continue; } d.px[Y * d.w + X] = v; n++; }
   designDirty(); S.guide.cache = null; guideInfo(); renderView();
-  toast(`Stitched the circle in: ${n} stitches in ${dmcLabel(nearestDmc(col))}.` + (off ? ` ${off} fell outside the design frame; make the design ${g.N} × ${g.N} or larger to fit it all.` : " Undo takes it back."), 6000);
+  toast(`Stitched the ${S.guide.shape} in: ${n} stitches in ${dmcLabel(nearestDmc(col))}.` + (off ? ` ${off} fell outside the design frame; make the design ${g.N} × ${g.M} or larger to fit it all.` : " Undo takes it back."), 6000);
 }
 
 /* ---- Shapes: ready-made motifs at real size ---- */
@@ -7445,6 +7452,11 @@ window.addEventListener("keydown", e => { if (e.key === "/" && !e.target.matches
 $("guideOn").onchange = e => { S.guide.on = e.target.checked; $("guideCtl").hidden = !S.guide.on; if (S.guide.on && S.view !== "design") setView("design"); guideChanged(); };
 $("guideSize").onchange = e => { const v = e.target.value; $("guideCustomWrap").hidden = v !== "custom"; S.guide.inches = v === "custom" ? (+$("guideCustom").value || 4) : +v; guideChanged(); };
 $("guideCustom").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.inches = v; guideChanged(); } };
+const guideShapeUI = () => { const r = S.guide.shape === "circle"; $("guideSizeWrap").hidden = !r; $("guideCustomWrap").hidden = !r || $("guideSize").value !== "custom"; $("guideWWrap").hidden = r; $("guideHWrap").hidden = r; };
+$("guideShape").value = S.guide.shape; $("guideW").value = S.guide.wIn; $("guideH").value = S.guide.hIn; guideShapeUI();
+$("guideShape").onchange = e => { S.guide.shape = e.target.value; guideShapeUI(); guideChanged(); };
+$("guideW").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.wIn = v; guideChanged(); } };
+$("guideH").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.hIn = v; guideChanged(); } };
 $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(); };
 document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const [a, c] = b.dataset.gmove.split(",").map(Number); S.guide.dx += a; S.guide.dy += c; guideChanged(); });
 $("guideStitch").onclick = guideStitch;
