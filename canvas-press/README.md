@@ -267,3 +267,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.04-e
 - Font menu: each font shows the smallest letter height it stays readable at ("· 10+ stitches tall"). The text dialog
   warns when the letter height is below that font's minimum (FONT_MIN), replacing the old one-size 12-stitch hint.
+
+### 2026.12.04-f
+- Placed text and shapes (the bar under the design):
+  - Bigger / Smaller change text by one stitch of letter height (was about 15%, and 7 at a time for block letters).
+    Block letters step through their whole sizes (7, 14, 21…) with a note.
+  - Quarter turns (90°) are exact: each stitch moves to its turned spot. Four turns give back the original.
+  - New **Fit** button: the biggest size that fits inside the design at the current turn.
+  - The info shows the letter height and the whole text's size, and whether it fits the design.
