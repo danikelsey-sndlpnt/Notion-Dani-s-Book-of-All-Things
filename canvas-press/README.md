@@ -247,3 +247,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - Classic: Libre Baskerville, Cormorant Garamond, Quicksand
   - Handwritten: Caveat, Amatic SC, Patrick Hand
   Each font is drawn at the weight it's loaded in (FONT_WEIGHT). Text height now goes up to 80 stitches (was 24).
+
+### 2026.12.04-c
+- Text and initials: **Layout**
+  - In a row
+  - Stacked (letters top to bottom, for bookmarks)
+  - One word per line
+  Pieces are drawn at the size the whole text would be (small letters stay small) and centered. Stacked letters have a
+  gap of about 1/5 of the height; words get about 3/10.

@@ -1118,6 +1118,13 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
         </optgroup>
       </select></label>
     </div>
+    <div class="row">
+      <label class="f">Layout<select id="iniLayout">
+        <option value="row">In a row</option>
+        <option value="stack">Stacked (letters top to bottom)</option>
+        <option value="lines">One word per line</option>
+      </select></label>
+    </div>
     <label class="f">Height <small id="iniHOut"></small><input type="range" id="iniH" min="5" max="80" value="7"></label>
     <div class="group" style="gap:6px">
       <span style="font-size:13px;font-weight:600;color:var(--ink-2)">Color <small id="iniColorName" style="font-weight:500;color:var(--muted)"></small></span>
@@ -1218,7 +1225,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.04-b";
+const APP_VERSION = "2026.12.04-c";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3892,7 +3899,26 @@ const TINY = {
   ".": "000000000000010", "-": "000000111000000", "&": "010101010101011",
 };
 S.initials = store.get("ccp-initials") || null; S.iniCells = null;
+// Stacked: each letter on its own line, top to bottom; Lines: each word on its own line. Every piece is drawn at the
+// same size as the whole text would be (so a small "a" stays small next to a tall "T") and centered across.
 async function initialsCells(ini) {
+  const lay = ini.layout || "row", text = (ini.text || "").trim(); if (!text) return null;
+  if (lay === "row") return initialsCellsRow(ini);
+  const parts = lay === "stack" ? [...text.replace(/\s+/g, " ")] : text.split(/\s+/);
+  const sizeText = text.replace(/\s+/g, ""), gap = Math.max(1, Math.round(ini.h * (lay === "stack" ? 0.2 : 0.3)));
+  const rows = [];
+  for (const t of parts) { if (t === " ") { rows.push(null); continue; } rows.push(await initialsCellsRow({ ...ini, text: t, sizeText, keepHeight: true })); }
+  const W = Math.max(1, ...rows.filter(Boolean).map(r => r.w)); let H = 0;
+  rows.forEach((r, i) => { H += r ? r.h : gap * 2; if (i < rows.length - 1) H += gap; });
+  const cells = new Uint8Array(W * H); let y0 = 0;
+  rows.forEach((r, i) => {
+    if (r) { const x0 = Math.floor((W - r.w) / 2); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.cells[y * r.w + x]) cells[(y0 + y) * W + x0 + x] = 1; y0 += r.h; }
+    else y0 += gap * 2;
+    if (i < rows.length - 1) y0 += gap;
+  });
+  return { w: W, h: H, cells };
+}
+async function initialsCellsRow(ini) {
   const text = (ini.text || "").trim(); if (!text) return null;
   if (ini.font === "block" || ini.font === "tiny") {
     const F = ini.font === "tiny" ? TINY : BLOCK, gw = ini.font === "tiny" ? 3 : 5, gh = ini.font === "tiny" ? 5 : 7;
@@ -3909,10 +3935,10 @@ async function initialsCells(ini) {
     return W ? { w: W, h: H, cells } : null;
   }
   const fam = `"${ini.font}"`, weight = String(FONT_WEIGHT[ini.font] || 700);
-  try { await document.fonts.load(`${weight} 80px ${fam}`, text); } catch (e) {}
+  try { await document.fonts.load(`${weight} 80px ${fam}`, ini.sizeText || text); } catch (e) {}
   const k = 12, c = document.createElement("canvas"), x = c.getContext("2d");
   x.font = `${weight} 100px ${fam}, serif`;
-  const m = x.measureText(text), inkH = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 100;
+  const m = x.measureText(ini.sizeText || text), inkH = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 100;
   const size = 100 * ini.h * k / inkH;
   x.font = `${weight} ${size}px ${fam}, serif`;
   const m2 = x.measureText(text), pad = k * 2;
@@ -3980,7 +4006,7 @@ function renderTbColors() {
 function endText() { const clip = !!(S.stamp && S.stamp.clip && !S.stamp.motif); S.stamp = null; S.stampPos = null; showTextBar(false); setTool(clip ? "select" : "paint"); renderView(); }
 let iniDraft = null;
 function iniFromForm() {
-  const ini = { on: true, text: $("iniText").value, font: $("iniFont").value, h: +$("iniH").value, color: iniDraft.color, pos: $("iniPos").value, below: Math.max(0, +$("iniBelow").value || 0) };
+  const ini = { on: true, text: $("iniText").value, font: $("iniFont").value, layout: $("iniLayout").value, h: +$("iniH").value, color: iniDraft.color, pos: $("iniPos").value, below: Math.max(0, +$("iniBelow").value || 0) };
   // Keep where you dragged them, unless you picked a different spot here.
   const o = S.initials; if (o && o.pos === ini.pos && o.below === ini.below) { ini.dx = o.dx || 0; ini.dy = o.dy || 0; }
   return ini;
@@ -4030,7 +4056,7 @@ function openTextTool() {
   setDlgMode("text");
   const d = S.design, cur = S.textOpts || { text: "", font: "block", h: 7, color: d && d.pal[0] ? d.pal[0].slice() : [199, 43, 59] };
   iniDraft = { color: cur.color.slice() };
-  $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniH").value = cur.h; $("iniColor").value = hex(cur.color);
+  $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniLayout").value = cur.layout || "row"; $("iniH").value = cur.h; $("iniColor").value = hex(cur.color);
   $("iniRemove").hidden = true;
   renderIniSwatches(); showDialog($("iniDlg")); setTimeout(() => { drawIniPreview(); $("iniText").focus(); }, 30);
 }
@@ -5544,7 +5570,7 @@ function openInitials() {
   setDlgMode("initials");
   const cur = S.initials || { text: "", font: "block", h: 7, color: S.design && S.design.pal[0] ? nearestDmc(S.design.pal[0]) && unhex("#" + nearestDmc(S.design.pal[0])[2]) : [199, 43, 59], pos: "br", below: 0.5 };
   iniDraft = { color: cur.color.slice() };
-  $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniH").value = cur.h; $("iniPos").value = cur.pos; $("iniBelow").value = cur.below; $("iniColor").value = hex(cur.color);
+  $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniLayout").value = cur.layout || "row"; $("iniH").value = cur.h; $("iniPos").value = cur.pos; $("iniBelow").value = cur.below; $("iniColor").value = hex(cur.color);
   $("iniRemove").hidden = !S.initials;
   renderIniSwatches(); showDialog($("iniDlg")); setTimeout(() => { drawIniPreview(); $("iniText").focus(); }, 30);
 }
@@ -7624,7 +7650,7 @@ $("chartFit").onclick = () => { const ci = chartImport; if (!ci || !ci.wIn) retu
 $("iniSmaller").onclick = () => iniResize(-1); $("iniBigger").onclick = () => iniResize(1);
 $("iniDel").onclick = async () => { await applyInitials(null); toast("Initials removed."); };
 [["iniU", 0, -1], ["iniD", 0, 1], ["iniL", -1, 0], ["iniR", 1, 0]].forEach(([id, dx, dy]) => $(id).onclick = () => iniMove(dx, dy));
-["iniText", "iniFont", "iniH", "iniPos", "iniBelow"].forEach(id => $(id).addEventListener("input", drawIniPreview));
+["iniText", "iniFont", "iniLayout", "iniH", "iniPos", "iniBelow"].forEach(id => $(id).addEventListener("input", drawIniPreview));
 $("iniColor").oninput = e => { iniDraft.color = unhex(e.target.value); renderIniSwatches(); drawIniPreview(); };
 $("iniDmc").onclick = () => { const back = iniDraft.color; $("iniDlg").close(); openDmc(back, dm => { iniDraft.color = unhex("#" + dm[2]); $("iniColor").value = "#" + dm[2]; showDialog($("iniDlg")); renderIniSwatches(); drawIniPreview(); }); $("dmcCancel").onclick = () => { $("dmcDlg").close(); showDialog($("iniDlg")); $("dmcCancel").onclick = () => $("dmcDlg").close(); }; };
 $("iniCancel").onclick = () => $("iniDlg").close();
@@ -7634,7 +7660,7 @@ $("iniSave").onclick = async () => {
   if (dlgMode === "text") {
     if (!ini.text.trim()) { $("iniNote").textContent = "Type your text first."; return; }
     const cells = await initialsCells(ini); if (!cells) return;
-    S.textOpts = { text: ini.text, font: ini.font, h: ini.h, color: ini.color }; store.set("ccp-text", S.textOpts);
+    S.textOpts = { text: ini.text, font: ini.font, layout: ini.layout, h: ini.h, color: ini.color }; store.set("ccp-text", S.textOpts);
     S.stamp = { cells, color: ini.color.slice(), opts: { text: ini.text, font: ini.font, h: ini.h }, angle: 0 }; S.stampPos = null;
     $("iniDlg").close(); setTab(1); setView("design"); S.tool = "text"; setTool("text"); showTextBar(true);
     toast("Click on the design where the text goes. Then rotate, resize or drag it, and click Done.");
