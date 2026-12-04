@@ -263,3 +263,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
     many stitches too wide or too tall.
   - New layout: **Sideways** (reads bottom to top), for running a name along a bookmark.
   - **Fit to my design** picks the biggest letter height that fits, with a stitch to spare on each side.
+
+### 2026.12.04-e
+- Font menu: each font shows the smallest letter height it stays readable at ("· 10+ stitches tall"). The text dialog
+  warns when the letter height is below that font's minimum (FONT_MIN), replacing the old one-size 12-stitch hint.
