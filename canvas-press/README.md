@@ -255,3 +255,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - One word per line
   Pieces are drawn at the size the whole text would be (small letters stay small) and centered. Stacked letters have a
   gap of about 1/5 of the height; words get about 3/10.
+
+### 2026.12.04-d
+- Text dialog:
+  - "Letter height" is explained in the label (how many stitches tall each letter is).
+  - The note shows the text's full width × height in stitches and whether it fits the design. If not, it says how
+    many stitches too wide or too tall.
+  - New layout: **Sideways** (reads bottom to top), for running a name along a bookmark.
+  - **Fit to my design** picks the biggest letter height that fits, with a stitch to spare on each side.

@@ -1133,9 +1133,11 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
         <option value="row">In a row</option>
         <option value="stack">Stacked (letters top to bottom)</option>
         <option value="lines">One word per line</option>
+        <option value="side">Sideways (reads bottom to top)</option>
       </select></label>
+      <button class="btn small" id="iniFit" style="align-self:end" title="Picks the biggest letter height that fits inside your design">Fit to my design</button>
     </div>
-    <label class="f">Height <small id="iniHOut"></small><input type="range" id="iniH" min="5" max="80" value="7"></label>
+    <label class="f">Letter height: how many stitches tall each letter is <small id="iniHOut"></small><input type="range" id="iniH" min="5" max="80" value="7"></label>
     <div class="group" style="gap:6px">
       <span style="font-size:13px;font-weight:600;color:var(--ink-2)">Color <small id="iniColorName" style="font-weight:500;color:var(--muted)"></small></span>
       <div class="pal" id="iniPal"></div>
@@ -1235,7 +1237,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.04-c";
+const APP_VERSION = "2026.12.04-d";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3914,6 +3916,12 @@ S.initials = store.get("ccp-initials") || null; S.iniCells = null;
 async function initialsCells(ini) {
   const lay = ini.layout || "row", text = (ini.text || "").trim(); if (!text) return null;
   if (lay === "row") return initialsCellsRow(ini);
+  if (lay === "side") {
+    const r = await initialsCellsRow(ini); if (!r) return null;
+    const cells = new Uint8Array(r.w * r.h); // turned a quarter left: reads from bottom to top
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.cells[y * r.w + x]) cells[(r.w - 1 - x) * r.h + y] = 1;
+    return { w: r.h, h: r.w, cells };
+  }
   const parts = lay === "stack" ? [...text.replace(/\s+/g, " ")] : text.split(/\s+/);
   const sizeText = text.replace(/\s+/g, ""), gap = Math.max(1, Math.round(ini.h * (lay === "stack" ? 0.2 : 0.3)));
   const rows = [];
@@ -4036,8 +4044,9 @@ async function drawIniPreview() {
     const X = ox + xx * k, Y = oy + y * k, t = k * 0.62, o = (k - t) / 2;
     x.fillStyle = on ? col : "#EEECE7"; x.fillRect(X, Y + o, k, t); x.fillRect(X + o, Y, t, k);
   }
-  const mesh = S.canvasMesh || S.mesh;
-  $("iniNote").textContent = (dlgMode === "text" ? `${C.w} × ${C.h} stitches.` : `${C.w} × ${C.h} stitches, placed ${ini.below} in below the design at the ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}.`) +
+  const mesh = S.canvasMesh || S.mesh, d = S.design;
+  const fit = dlgMode === "text" && d ? (C.w <= d.w && C.h <= d.h ? ` It fits your ${d.w} × ${d.h} design.` : ` Too big for your ${d.w} × ${d.h} design (${C.w > d.w ? `${C.w - d.w} too wide` : ""}${C.w > d.w && C.h > d.h ? ", " : ""}${C.h > d.h ? `${C.h - d.h} too tall` : ""}): lower the letter height or click Fit to my design.`) : "";
+  $("iniNote").textContent = (dlgMode === "text" ? `The text is ${C.w} stitches wide × ${C.h} stitches tall.${fit}` : `${C.w} × ${C.h} stitches, placed ${ini.below} in below the design at the ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}.`) +
     (ini.font !== "block" && ini.h < 12 ? " Script and serif letters read better at 12 stitches or taller. Block letters stay crisp when small." : "");
 }
 function renderIniSwatches() {
@@ -4052,12 +4061,21 @@ function renderIniSwatches() {
   });
 }
 let dlgMode = "initials";
+// Biggest letter height whose text fits inside the design, with a stitch to spare on each side.
+async function iniFitToDesign() {
+  const d = S.design; if (!d) return;
+  const base = iniFromForm(); let best = 0;
+  for (let h = 80; h >= 5; h--) { const C = await initialsCells({ ...base, h }); if (C && C.w <= d.w - 2 && C.h <= d.h - 2) { best = h; break; } }
+  if (!best) { toast("Even the smallest letters don't fit. Try a shorter word, block letters, or another layout.", 6000); return; }
+  $("iniH").value = best; drawIniPreview();
+}
 function setDlgMode(m) {
   dlgMode = m; const t = m === "text";
   $("iniTitle").textContent = t ? "Add text to the design" : "Initials on the canvas";
   $("iniTextLbl").textContent = t ? "Text" : "Initials or name";
   $("iniText").maxLength = t ? 40 : 8; $("iniText").placeholder = t ? "Merry Christmas" : "DK";
   $("iniPlaceRow").hidden = t; $("iniSave").textContent = t ? "Place on the design" : "Add to the print";
+  $("iniFit").hidden = !t;
 }
 S.textOpts = store.get("ccp-text") || null; S.stamp = null;
 // Weight each text font is loaded in (single-weight fonts are 400).
@@ -7663,6 +7681,7 @@ $("iniSmaller").onclick = () => iniResize(-1); $("iniBigger").onclick = () => in
 $("iniDel").onclick = async () => { await applyInitials(null); toast("Initials removed."); };
 [["iniU", 0, -1], ["iniD", 0, 1], ["iniL", -1, 0], ["iniR", 1, 0]].forEach(([id, dx, dy]) => $(id).onclick = () => iniMove(dx, dy));
 ["iniText", "iniFont", "iniLayout", "iniH", "iniPos", "iniBelow"].forEach(id => $(id).addEventListener("input", drawIniPreview));
+$("iniFit").onclick = iniFitToDesign;
 $("iniColor").oninput = e => { iniDraft.color = unhex(e.target.value); renderIniSwatches(); drawIniPreview(); };
 $("iniDmc").onclick = () => { const back = iniDraft.color; $("iniDlg").close(); openDmc(back, dm => { iniDraft.color = unhex("#" + dm[2]); $("iniColor").value = "#" + dm[2]; showDialog($("iniDlg")); renderIniSwatches(); drawIniPreview(); }); $("dmcCancel").onclick = () => { $("dmcDlg").close(); showDialog($("iniDlg")); $("dmcCancel").onclick = () => $("dmcDlg").close(); }; };
 $("iniCancel").onclick = () => $("iniDlg").close();
