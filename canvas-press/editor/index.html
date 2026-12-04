@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Cinzel:wght@700&family=Playfair+Display:wght@700&family=Montserrat:wght@700&family=Great+Vibes&family=Dancing+Script:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Cinzel:wght@700&family=Playfair+Display:wght@700&family=Montserrat:wght@700&family=Great+Vibes&family=Dancing+Script:wght@700&family=Pacifico&family=Lobster&family=Satisfy&family=Sacramento&family=Allura&family=Parisienne&family=Alex+Brush&family=Pinyon+Script&family=Kaushan+Script&family=Yellowtail&family=Cookie&family=Playball&family=Bebas+Neue&family=Abril+Fatface&family=Luckiest+Guy&family=Lilita+One&family=Fredoka:wght@700&family=Chewy&family=Bungee&family=Alfa+Slab+One&family=Righteous&family=Graduate&family=Rye&family=Libre+Baskerville:wght@700&family=Cormorant+Garamond:wght@700&family=Quicksand:wght@700&family=Caveat:wght@700&family=Amatic+SC:wght@700&family=Patrick+Hand&display=swap">
 <style>
 /* Layout: the work surface (design grid or scanned canvas) fills the left like a frame on a stand; the step panel sits right in three tabs; stacks on phones. */
 :root {
@@ -1084,14 +1084,51 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <label class="f">Font<select id="iniFont">
         <option value="block">Block letters (crisp when small)</option>
         <option value="tiny">Tiny block letters (5 stitches tall)</option>
-        <option value="Cinzel">Classic capitals</option>
-        <option value="Playfair Display">Serif</option>
-        <option value="Montserrat">Clean sans</option>
-        <option value="Great Vibes">Elegant script</option>
-        <option value="Dancing Script">Casual script</option>
+        <optgroup label="Script & cursive">
+          <option value="Great Vibes">Elegant script</option>
+          <option value="Dancing Script">Casual script</option>
+          <option value="Pacifico">Pacifico (bubbly script)</option>
+          <option value="Lobster">Lobster (bold retro script)</option>
+          <option value="Satisfy">Satisfy (brush script)</option>
+          <option value="Sacramento">Sacramento (thin monoline)</option>
+          <option value="Allura">Allura (wedding script)</option>
+          <option value="Parisienne">Parisienne (French script)</option>
+          <option value="Alex Brush">Alex Brush (flowing)</option>
+          <option value="Pinyon Script">Pinyon Script (formal)</option>
+          <option value="Kaushan Script">Kaushan (brush marker)</option>
+          <option value="Yellowtail">Yellowtail (vintage)</option>
+          <option value="Cookie">Cookie (soft retro)</option>
+          <option value="Playball">Playball (sporty script)</option>
+        </optgroup>
+        <optgroup label="Bold & fun">
+          <option value="Bebas Neue">Bebas Neue (tall caps)</option>
+          <option value="Abril Fatface">Abril Fatface (fashion serif)</option>
+          <option value="Luckiest Guy">Luckiest Guy (cartoon)</option>
+          <option value="Lilita One">Lilita One (rounded bold)</option>
+          <option value="Fredoka">Fredoka (soft rounded)</option>
+          <option value="Chewy">Chewy (playful)</option>
+          <option value="Bungee">Bungee (sign letters)</option>
+          <option value="Alfa Slab One">Alfa Slab (chunky slab)</option>
+          <option value="Righteous">Righteous (retro)</option>
+          <option value="Graduate">Graduate (varsity)</option>
+          <option value="Rye">Rye (western)</option>
+        </optgroup>
+        <optgroup label="Classic">
+          <option value="Cinzel">Classic capitals</option>
+          <option value="Playfair Display">Serif</option>
+          <option value="Libre Baskerville">Baskerville (book serif)</option>
+          <option value="Cormorant Garamond">Garamond (elegant serif)</option>
+          <option value="Montserrat">Clean sans</option>
+          <option value="Quicksand">Quicksand (light rounded sans)</option>
+        </optgroup>
+        <optgroup label="Handwritten">
+          <option value="Caveat">Caveat (handwriting)</option>
+          <option value="Amatic SC">Amatic (skinny hand caps)</option>
+          <option value="Patrick Hand">Patrick Hand (neat print)</option>
+        </optgroup>
       </select></label>
     </div>
-    <label class="f">Height <small id="iniHOut"></small><input type="range" id="iniH" min="5" max="24" value="7"></label>
+    <label class="f">Height <small id="iniHOut"></small><input type="range" id="iniH" min="5" max="80" value="7"></label>
     <div class="group" style="gap:6px">
       <span style="font-size:13px;font-weight:600;color:var(--ink-2)">Color <small id="iniColorName" style="font-weight:500;color:var(--muted)"></small></span>
       <div class="pal" id="iniPal"></div>
@@ -1191,7 +1228,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.04-a";
+const APP_VERSION = "2026.12.04-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3881,7 +3918,7 @@ async function initialsCells(ini) {
     });
     return W ? { w: W, h: H, cells } : null;
   }
-  const fam = `"${ini.font}"`, weight = ini.font === "Great Vibes" ? "400" : "700";
+  const fam = `"${ini.font}"`, weight = String(FONT_WEIGHT[ini.font] || 700);
   try { await document.fonts.load(`${weight} 80px ${fam}`, text); } catch (e) {}
   const k = 12, c = document.createElement("canvas"), x = c.getContext("2d");
   x.font = `${weight} 100px ${fam}, serif`;
@@ -3997,6 +4034,8 @@ function setDlgMode(m) {
   $("iniPlaceRow").hidden = t; $("iniSave").textContent = t ? "Place on the design" : "Add to the print";
 }
 S.textOpts = store.get("ccp-text") || null; S.stamp = null;
+// Weight each text font is loaded in (single-weight fonts are 400).
+const FONT_WEIGHT = {"Great Vibes": 400, "Dancing Script": 700, "Pacifico": 400, "Lobster": 400, "Satisfy": 400, "Sacramento": 400, "Allura": 400, "Parisienne": 400, "Alex Brush": 400, "Pinyon Script": 400, "Kaushan Script": 400, "Yellowtail": 400, "Cookie": 400, "Playball": 400, "Bebas Neue": 400, "Abril Fatface": 400, "Luckiest Guy": 400, "Lilita One": 400, "Fredoka": 700, "Chewy": 400, "Bungee": 400, "Alfa Slab One": 400, "Righteous": 400, "Graduate": 400, "Rye": 400, "Cinzel": 700, "Playfair Display": 700, "Libre Baskerville": 700, "Cormorant Garamond": 700, "Montserrat": 700, "Quicksand": 700, "Caveat": 700, "Amatic SC": 700, "Patrick Hand": 400};
 function openTextTool() {
   setDlgMode("text");
   const d = S.design, cur = S.textOpts || { text: "", font: "block", h: 7, color: d && d.pal[0] ? d.pal[0].slice() : [199, 43, 59] };

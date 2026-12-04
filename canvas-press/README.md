@@ -237,3 +237,13 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - Oval: the circle's rule on an ellipse.
   The guide still shows on screen only, marks design stitches outside the shape, moves with the arrows, and can be
   stitched in. The circle is unchanged (52 across = the 13-4 chart, 144 stitches around).
+
+### 2026.12.04-b
+- 27 more fonts for initials and the Text tool (Google Fonts), grouped:
+  - Script & cursive: Pacifico, Lobster, Satisfy, Sacramento, Allura, Parisienne, Alex Brush, Pinyon Script, Kaushan
+    Script, Yellowtail, Cookie, Playball
+  - Bold & fun: Bebas Neue, Abril Fatface, Luckiest Guy, Lilita One, Fredoka, Chewy, Bungee, Alfa Slab One,
+    Righteous, Graduate, Rye
+  - Classic: Libre Baskerville, Cormorant Garamond, Quicksand
+  - Handwritten: Caveat, Amatic SC, Patrick Hand
+  Each font is drawn at the weight it's loaded in (FONT_WEIGHT). Text height now goes up to 80 stitches (was 24).
