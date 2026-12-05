@@ -300,3 +300,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - A PDF with several charts opens the first and shows **This PDF has N charts**, with a thumbnail of each; tap one to
   open it. Traditional Christmas Minis: all 9 read.
 - New **Open a chart PDF** button next to Open stitch file (same reader).
+
+### 2026.12.05-e / f
+- Reads Pattern Keeper-style charts (WinStitch / XStitchHeroes): charts split over numbered pages, with column and row
+  numbers in the margins. Each section is placed by its numbers and they're put together into one design.
+  - Colors come from the swatches printed in the chart's key, so close shades (702 Kelly Green vs 703 Chartreuse)
+    stay apart.
+  - White stitches that only show as symbols are picked up from the symbol pages.
+  - Mickey Christmas ornament 2: 54 × 49 on 14 count, every DMC count matches the key.
+- A PDF of several separate charts isn't mistaken for one chart in sections.
