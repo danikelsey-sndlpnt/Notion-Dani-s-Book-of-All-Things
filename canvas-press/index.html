@@ -409,6 +409,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <div class="row">
             <label class="btn primary file-btn">Add artwork or layers<input type="file" id="addArt" multiple accept="image/png,image/jpeg,image/webp,image/gif,.psd,application/pdf,.pdf"></label>
             <label class="btn file-btn">Open stitch file<input type="file" id="openStitch"></label>
+            <label class="btn file-btn" title="Cross stitch or needlepoint chart PDFs (Stitchly, pattern bundles, single charts)">Open a chart PDF<input type="file" id="openChartPdf" accept="application/pdf,.pdf"></label>
             <button class="btn" id="blankOpen">Blank canvas</button>
           </div>
           <div class="row" id="blankRow" hidden>
@@ -1058,6 +1059,14 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
     </section>
   </div>
 </div>
+<dialog class="dlg" id="chartPickDlg" aria-labelledby="chartPickTitle">
+  <div class="dlg-in">
+    <h3 id="chartPickTitle">Pick a chart</h3>
+    <p class="hint" id="chartPickNote" style="margin:0"></p>
+    <div id="chartPickList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:60vh;overflow:auto"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn small" id="chartPickClose">Close</button></div>
+  </div>
+</dialog>
 <dialog class="dlg" id="dmcDlg" aria-labelledby="dmcTitle">
   <div class="dlg-in">
     <h3 id="dmcTitle">Pick a DMC color</h3>
@@ -1228,7 +1237,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.05-b";
+const APP_VERSION = "2026.12.05-d";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2135,6 +2144,88 @@ function stitchlySection(c, codes) {
   }
   return { cols, rows, cells };
 }
+// A chart page that states its size ("Pattern Size: 19 x 24"): find that many evenly spaced grid lines across and down
+// (gray or black, any thickness), then read each square from its corners. White squares with a mark in them are white
+// stitches; plain white squares are bare. Colors are grouped and each group named by its closest DMC thread.
+function chartFromStatedSize(c, W, H) {
+  const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const line = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.max(r, g, b) - Math.min(r, g, b) < 26 && (r + g + b) / 3 < 222; };
+  // Grid lines run the whole height (or width) of the grid; labels and text don't. Longest unbroken run per column/row.
+  const runV = new Int32Array(w), runH = new Int32Array(h);
+  for (let x = 0; x < w; x++) { let cur = 0, best = 0; for (let y = 0; y < h; y++) { if (line(y * w + x)) { cur++; if (cur > best) best = cur; } else cur = 0; } runV[x] = best; }
+  for (let y = 0; y < h; y++) { let cur = 0, best = 0; for (let x = 0; x < w; x++) { if (line(y * w + x)) { cur++; if (cur > best) best = cur; } else cur = 0; } runH[y] = best; }
+  const borders = (R, n) => {
+    const mx = Math.max(...R), xs = []; for (let i = 0; i < n; i++) if (R[i] >= mx * 0.8) xs.push(i);
+    if (xs.length < 2) return null;
+    const groups = []; for (const v of xs) { const g = groups[groups.length - 1]; if (g && v - g[1] <= 3) g[1] = v; else groups.push([v, v]); }
+    if (groups.length < 2) return null;
+    // The grid is the longest run of evenly spaced lines (a page rule or frame elsewhere doesn't count).
+    const cs = groups.map(g => (g[0] + g[1]) / 2), df = cs.slice(1).map((v, i) => v - cs[i]).sort((a, b) => a - b), md = df[df.length >> 1];
+    let best = [cs[0]], cur = [cs[0]];
+    for (let i = 1; i < cs.length; i++) { if (Math.abs(cs[i] - cs[i - 1] - md) < md * 0.25) cur.push(cs[i]); else cur = [cs[i]]; if (cur.length > best.length) best = cur.slice(); }
+    return best.length >= 2 ? { a: best[0], b: best[best.length - 1], n: best.length - 1 } : null;
+  };
+  const bx = borders(runV, w), by = borders(runH, h); if (!bx || !by) return null;
+  // Use the counted grid; the stated size only confirms it (some charts list height × width).
+  if (bx.n === H && by.n === W && W !== H) { const t = W; W = H; H = t; }
+  if (bx.n !== W || by.n !== H) { if (Math.abs(bx.n - W) <= 2 && Math.abs(by.n - H) <= 2) { W = bx.n; H = by.n; } }
+  const gx = { st: bx.a, step: (bx.b - bx.a) / W }, gy = { st: by.a, step: (by.b - by.a) / H };
+  if (gx.step < 3 || gy.step < 3 || Math.abs(gx.step - gy.step) / gx.step > 0.15) return null;
+  const px = (x, y) => { const i = (Math.round(Math.min(h - 1, Math.max(0, y))) * w + Math.round(Math.min(w - 1, Math.max(0, x)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const raw = [];
+  for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) {
+    const cx = gx.st + (q + 0.5) * gx.step, cy = gy.st + (r + 0.5) * gy.step;
+    // Majority color of a 7 × 7 sample inside the square, ignoring the symbol's black and white strokes.
+    const votes = new Map(); let white = 0, dark = 0, tot = 0;
+    for (let yy = -0.36; yy <= 0.361; yy += 0.12) for (let xx = -0.36; xx <= 0.361; xx += 0.12) {
+      const p = px(cx + xx * gx.step, cy + yy * gy.step), L = (p[0] + p[1] + p[2]) / 3, sat = Math.max(...p) - Math.min(...p); tot++;
+      if (L > 236 && sat < 20) { white++; continue; }
+      if (L < 60 && sat < 30) { dark++; continue; }
+      const k = (p[0] >> 4) + "," + (p[1] >> 4) + "," + (p[2] >> 4), v = votes.get(k) || { n: 0, s: [0, 0, 0] }; v.n++; v.s[0] += p[0]; v.s[1] += p[1]; v.s[2] += p[2]; votes.set(k, v);
+    }
+    let best = null; for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+    let col;
+    if (best && best.n >= tot * 0.25) col = best.s.map(t => t / best.n);
+    else if (dark >= tot * 0.5) col = [20, 20, 20];                 // black stitch
+    else if (white >= tot * 0.5) col = dark + (tot - white - dark) > tot * 0.04 ? [252, 251, 248] : null; // white stitch (marked) or bare
+    else col = best ? best.s.map(t => t / best.n) : null;
+    raw.push(col);
+  }
+  // The "center of chart" mark (a gray X on one square) isn't a thread: a lone gray square takes its neighbors' color.
+  const grayish = c2 => c2 && Math.max(...c2) - Math.min(...c2) < 25 && (c2[0] + c2[1] + c2[2]) / 3 < 200 && (c2[0] + c2[1] + c2[2]) / 3 > 60;
+  const same = (a, b) => a && b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 45;
+  const mid = new Set(); for (let y = Math.floor((H - 1) / 2); y <= Math.ceil((H - 1) / 2); y++) for (let x = Math.floor((W - 1) / 2); x <= Math.ceil((W - 1) / 2); x++) mid.add(y * W + x);
+  for (let i = 0; i < raw.length; i++) {
+    const c2 = raw[i]; if (!c2 || !(grayish(c2) || mid.has(i))) continue;
+    if (raw.some((o, j) => j !== i && same(o, c2))) continue; // a real gray thread appears more than once
+    const x = i % W, y = (i / W) | 0, nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (x + a >= 0 && x + a < W && y + b >= 0 && y + b < H) ? raw[(y + b) * W + x + a] : undefined).filter(v => v !== undefined);
+    const tally = new Map(); nb.forEach(v => { const k = v ? v.map(Math.round).join(",") : "bare"; tally.set(k, (tally.get(k) || 0) + 1); });
+    const [k] = [...tally.entries()].sort((a, b) => b[1] - a[1])[0] || ["bare"]; raw[i] = k === "bare" ? null : k.split(",").map(Number);
+  }
+  const groups = [], px2 = new Int16Array(W * H).fill(-1);
+  raw.forEach((c2, i) => {
+    if (!c2) return; let g = groups.find(g => Math.abs(g.c[0] - c2[0]) + Math.abs(g.c[1] - c2[1]) + Math.abs(g.c[2] - c2[2]) < 45);
+    if (!g) { g = { c: c2.slice(), sum: [0, 0, 0], n: 0 }; groups.push(g); } g.sum[0] += c2[0]; g.sum[1] += c2[1]; g.sum[2] += c2[2]; g.n++; px2[i] = groups.indexOf(g);
+  });
+  const pal = groups.map(g => { const avg = g.sum.map(v => v / g.n); return unhex("#" + nearestDmc(avg)[2]); });
+  return { w: W, h: H, ...compactPalette({ pal, px: px2 }) };
+}
+async function readStatedCharts(doc, texts) {
+  const charts = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const m = texts[n - 1].match(/Pattern Size:\s*(\d+)\s*x\s*(\d+)/i); if (!m) continue;
+    busy(true, `Reading chart ${charts.length + 1}…`, 0.2 + 0.7 * n / doc.numPages); await tick();
+    const page = await doc.getPage(n), vp = page.getViewport({ scale: 250 / 72 });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    const r = chartFromStatedSize(c, +m[1], +m[2]); c.width = 1;
+    const title = (texts[n - 1].split(/\s+Overview\b|\s+Pattern Size/i)[0] || "").replace(/\s+/g, " ").trim().slice(0, 40) || `Chart ${charts.length + 1}`;
+    const fc = texts[n - 1].match(/Fabric Count:\s*(\d+)/i);
+    if (r && r.px.some(v => v >= 0)) charts.push({ ...r, title, page: n, mesh: fc ? +fc[1] : null });
+  }
+  return charts;
+}
 async function readStitchlyPdf(doc, texts) {
   const m = texts[0].match(/Pattern size:\s*(\d+)\s*x\s*(\d+)/i); if (!m) return null;
   const W = +m[1], H = +m[2];
@@ -2178,7 +2269,9 @@ async function readChartPdf(buf) {
   const codes = [], seen = new Set(); let all = "";
   // Stitchly section charts: read every section page and put the whole pattern together.
   { const texts = []; for (let n = 1; n <= doc.numPages; n++) texts.push((await (await doc.getPage(n)).getTextContent()).items.map(t => t.str).join(" "));
-    if (/Pattern size:\s*\d+\s*x\s*\d+/i.test(texts[0]) && texts.some(t => /\bSection\s+\d+\b/.test(t))) { const st = await readStitchlyPdf(doc, texts); if (st && st.px.some(v => v >= 0)) return st; } }
+    if (/Pattern size:\s*\d+\s*x\s*\d+/i.test(texts[0]) && texts.some(t => /\bSection\s+\d+\b/.test(t))) { const st = await readStitchlyPdf(doc, texts); if (st && st.px.some(v => v >= 0)) return st; }
+    // Pages that each state their own pattern size (one chart per page, or a bundle of charts).
+    else if (texts.some(t => /Pattern Size:\s*\d+\s*x\s*\d+/i.test(t))) { const all = await readStatedCharts(doc, texts); if (all.length) { const r = { ...all[0], bundle: all, pages: doc.numPages }; return r; } } }
   for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
     const tc = await (await doc.getPage(n)).getTextContent(), text = tc.items.map(t => t.str).join(" "); all += " " + text;
     const add = k => { k = k.toUpperCase(); if (!seen.has(k) && dmcByCode(k)) { seen.add(k); codes.push(k); } };
@@ -7402,6 +7495,30 @@ $("addArt").onchange = async e => {
 };
 $("readPainted").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; await archiveDesign("before reading " + f.name); newDesignSource(); S.designName = f.name; S.importFile = f; S.edited = false; $("redoBar").hidden = true; if (S.nColors < 12) { S.nColors = 12; $("nColors").value = 12; $("ncOut").textContent = 12; } importPainted(f); };
 $("bareEmpty").onchange = redoFromSource;
+// A PDF with several charts (a pattern bundle): show them all and open the one picked.
+function loadChart(ch, fname) {
+  pushUndo(); S.importFile = null; S.original = null; S.designName = (ch.title ? ch.title + " · " : "") + fname; S.layers = []; S.exampleDesign = false;
+  if (ch.mesh && MESHES.includes(ch.mesh)) setMesh(ch.mesh);
+  setDesign(ch.pal.map(c => c.slice()), Int16Array.from(ch.px), ch.w, ch.h); setTab(1); fitView(); renderAll();
+  toast(`Opened ${ch.title || "the chart"}: ${ch.w} × ${ch.h} stitches, ${ch.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 6000);
+}
+function openChartPick(list, fname) {
+  const box = $("chartPickList"); box.textContent = "";
+  $("chartPickTitle").textContent = `This PDF has ${list.length} charts`;
+  $("chartPickNote").textContent = "Tap one to open it. You can come back and open another the same way (Open a chart PDF). Save each one to My designs to keep them all.";
+  list.forEach(ch => {
+    const b = document.createElement("button"); b.className = "btn"; b.style.cssText = "display:grid;gap:4px;justify-items:center;padding:8px;height:auto";
+    const k = Math.max(2, Math.floor(96 / Math.max(ch.w, ch.h))), cv = document.createElement("canvas"); cv.width = ch.w * k; cv.height = ch.h * k;
+    const x = cv.getContext("2d"); x.fillStyle = "#EEECE7"; x.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < ch.w * ch.h; i++) { const v = ch.px[i]; if (v < 0) continue; x.fillStyle = hex(ch.pal[v]); x.fillRect((i % ch.w) * k, Math.floor(i / ch.w) * k, k, k); }
+    const t = document.createElement("span"); t.textContent = `${ch.title || "Chart"} · ${ch.w} × ${ch.h}`; t.style.fontSize = "12px";
+    b.append(cv, t); b.onclick = () => { $("chartPickDlg").close(); loadChart(ch, fname); };
+    box.appendChild(b);
+  });
+  showDialog($("chartPickDlg"));
+}
+$("chartPickClose").onclick = () => $("chartPickDlg").close();
+setTimeout(() => { $("openChartPdf").onchange = e => $("openStitch").onchange(e); }, 0);
 $("openStitch").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   await archiveDesign("before opening " + f.name); newDesignSource();
@@ -7418,9 +7535,11 @@ $("openStitch").onchange = async e => {
     }
     else d = stitchImageToDesign(await loadImageFile(f));
     if (!d) throw new Error("No stitches were found in this file.");
-    pushUndo(); S.importFile = null; S.original = extra && extra.original || null; S.designName = f.name; S.layers = []; S.exampleDesign = false;
+    pushUndo(); S.importFile = null; S.original = extra && extra.original || null; S.designName = extra && extra.chart && extra.chart.title ? extra.chart.title + " · " + f.name : f.name; S.layers = []; S.exampleDesign = false;
     if (extra && extra.mesh && MESHES.includes(extra.mesh)) setMesh(extra.mesh);
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
+    if (extra && extra.chart && extra.chart.bundle && extra.chart.bundle.length > 1) { const all = extra.chart.bundle; setTimeout(() => openChartPick(all, f.name), 50); }
+    if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast(`Read ${ch.bundle.length} chart${ch.bundle.length > 1 ? "s" : ""} from this PDF. Opened ${ch.title || "the first"}: ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 7000); return; }
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
       if (ch.stitchly) { toast(`Read the whole Stitchly chart: all ${ch.sections} sections put together, ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 8000); return; }

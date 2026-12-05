@@ -287,3 +287,16 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - The mesh comes from "Fabric count".
   Christmas Jellycat (72 × 72, 6 sections) reads with every color's stitch count equal to the PDF's list (2,309
   total). Other chart PDFs are unchanged.
+
+### 2026.12.05-c / d
+- Chart PDFs whose pages each state "Pattern Size: W x H" (Canva-made chart bundles and single charts) are read page
+  by page, one chart per page:
+  - The grid is the longest run of evenly spaced full-length lines (gray or black, any thickness).
+  - The counted grid wins over the stated size, so a page listing height × width is still read correctly.
+  - Each square's color is the majority of a 7 × 7 sample, ignoring the symbol's black and white strokes. White
+    squares with a mark are white stitches; plain white squares are bare.
+  - The "center of chart" mark (a lone odd square at the center) takes its neighbors' color.
+  - Colors are grouped and named by their closest DMC thread. The mesh comes from "Fabric Count".
+- A PDF with several charts opens the first and shows **This PDF has N charts**, with a thumbnail of each; tap one to
+  open it. Traditional Christmas Minis: all 9 read.
+- New **Open a chart PDF** button next to Open stitch file (same reader).
