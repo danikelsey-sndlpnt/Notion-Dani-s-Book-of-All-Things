@@ -275,3 +275,15 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - Quarter turns (90°) are exact: each stitch moves to its turned spot. Four turns give back the original.
   - New **Fit** button: the biggest size that fits inside the design at the current turn.
   - The info shows the letter height and the whole text's size, and whether it fits the design.
+
+### 2026.12.05-a / b
+- Stitchly chart PDFs that split a pattern into sections (one per page, "Section N", row and column numbers drawn as
+  pictures) are read whole:
+  - Each section page's grid lines are found in the image. The threshold comes from the typical grid line, so a
+    full-width footer rule doesn't hide them.
+  - Every square's color is read from its four corners, clear of the symbol. White squares are bare.
+  - Colors are snapped to the DMC threads listed in the PDF's color list.
+  - Sections are placed by number (left to right, then down; section size from the largest page).
+  - The mesh comes from "Fabric count".
+  Christmas Jellycat (72 × 72, 6 sections) reads with every color's stitch count equal to the PDF's list (2,309
+  total). Other chart PDFs are unchanged.

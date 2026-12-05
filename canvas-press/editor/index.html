@@ -1238,7 +1238,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.04-f";
+const APP_VERSION = "2026.12.05-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2108,10 +2108,87 @@ function chartStatedSize(t) {
   return Object.keys(r).length ? r : null;
 }
 // A cross stitch chart PDF: finds the page with the chart grid, reads it, and names the colors from the legend text.
+// Stitchly chart PDFs split a big pattern into sections (30 columns × 40 rows each, numbered left to right, then top to
+// bottom), one per page, with the row/column numbers drawn as pictures. Each page's grid lines are found in the image,
+// every square's color is read off its corners (clear of the symbol in the middle), white squares are bare, and the
+// sections are put back together by their "Section N" numbers.
+function stitchlyGrid(c) {
+  const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const gray = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], L = (r + g + b) / 3; return Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && L > 70 && L < 232; };
+  const colP = new Float32Array(w), rowP = new Float32Array(h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (gray(y * w + x)) { colP[x]++; rowP[y]++; }
+  const lines = (P, n) => {
+    // Threshold from the typical grid line, not the longest line (a footer rule can run the full page width).
+    const mx = Math.max(...P), pk = []; for (let i = 1; i < n - 1; i++) if (P[i] >= mx * 0.15 && P[i] >= P[i - 1] && P[i] >= P[i + 1]) pk.push(P[i]);
+    pk.sort((a, b) => a - b); const th = (pk.length ? pk[pk.length >> 1] : mx) * 0.6, out = [];
+    for (let i = 0; i < n; i++) if (P[i] >= th) { const g = out[out.length - 1]; if (g && i - g.b <= 2) { g.b = i; g.s += P[i] * i; g.m += P[i]; } else out.push({ a: i, b: i, s: P[i] * i, m: P[i] }); }
+    let cs = out.map(g => g.s / g.m); if (cs.length < 3) return null;
+    // Keep the longest evenly spaced run.
+    const df = cs.slice(1).map((v, i) => v - cs[i]).sort((a, b) => a - b), md = df[df.length >> 1];
+    let best = [], cur = [cs[0]];
+    for (let i = 1; i < cs.length; i++) { const step = cs[i] - cs[i - 1]; if (Math.abs(step - md) < md * 0.25) cur.push(cs[i]); else { if (cur.length > best.length) best = cur; cur = [cs[i]]; } }
+    if (cur.length > best.length) best = cur;
+    return best.length >= 2 ? best : null;
+  };
+  const xs = lines(colP, w), ys = lines(rowP, h); if (!xs || !ys) return null;
+  return { xs, ys, data: d, w };
+}
+function stitchlySection(c, codes) {
+  const g = stitchlyGrid(c); if (!g) return null;
+  const { xs, ys, data: d, w } = g, cols = xs.length - 1, rows = ys.length - 1, cells = [];
+  const px = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const x0 = xs[q], x1 = xs[q + 1], y0 = ys[r], y1 = ys[r + 1], cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, sx = (x1 - x0) * 0.33, sy = (y1 - y0) * 0.33;
+    const s4 = [px(cx - sx, cy - sy), px(cx + sx, cy - sy), px(cx - sx, cy + sy), px(cx + sx, cy + sy)];
+    const med = k => { const v = s4.map(p => p[k]).sort((a, b) => a - b); return (v[1] + v[2]) / 2; };
+    cells.push([med(0), med(1), med(2)]);
+  }
+  return { cols, rows, cells };
+}
+async function readStitchlyPdf(doc, texts) {
+  const m = texts[0].match(/Pattern size:\s*(\d+)\s*x\s*(\d+)/i); if (!m) return null;
+  const W = +m[1], H = +m[2];
+  const codes = []; for (const t of texts) for (const mm of t.matchAll(/\bD(B5200|BLANC|ECRU|\d{2,4})\b/gi)) { const k = mm[1].toUpperCase(); if (!codes.includes(k) && dmcByCode(k)) codes.push(k); }
+  const thread = codes.map(k => { const dm = dmcByCode(k); return { k, rgb: unhex("#" + dm[2]), lab: rgb2lab(...unhex("#" + dm[2])) }; });
+  const secs = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const sm = texts[n - 1].match(/\bSection\s+(\d+)\b/); if (!sm || /\bSections\b/.test(texts[n - 1])) continue;
+    busy(true, `Reading chart section ${sm[1]}…`, 0.2 + 0.6 * n / doc.numPages); await tick();
+    const page = await doc.getPage(n), vp = page.getViewport({ scale: 200 / 72 });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    const r = stitchlySection(c, codes); c.width = 1;
+    if (r) secs.push({ n: +sm[1], ...r });
+  }
+  const r = stitchlyAssemble(W, H, secs, thread); if (!r) return null;
+  const fc = texts[0].match(/Fabric count:\s*(\d+)/i); if (fc) r.mesh = +fc[1];
+  r.pages = doc.numPages; r.dmcNamed = codes.length > 0; return r;
+}
+function stitchlyAssemble(W, H, secs, thread) {
+  if (!secs.length) return null;
+  const SW = Math.max(...secs.map(s => s.cols)), SH = Math.max(...secs.map(s => s.rows)), across = Math.ceil(W / SW);
+  const pal = [], idx = new Map(), px = new Int16Array(W * H).fill(-1);
+  for (const s of secs) {
+    const c0 = ((s.n - 1) % across) * SW, r0 = Math.floor((s.n - 1) / across) * SH;
+    for (let r = 0; r < s.rows; r++) for (let q = 0; q < s.cols; q++) {
+      const X = c0 + q, Y = r0 + r; if (X >= W || Y >= H) continue;
+      const col = s.cells[r * s.cols + q]; if (col[0] > 238 && col[1] > 238 && col[2] > 238) continue; // empty square
+      let rgb = col;
+      if (thread.length) { const L = rgb2lab(...col); let best = null, bd = 1e9; for (const t of thread) { const dd = (t.lab[0] - L[0]) ** 2 + (t.lab[1] - L[1]) ** 2 + (t.lab[2] - L[2]) ** 2; if (dd < bd) { bd = dd; best = t; } } rgb = best.rgb; }
+      const key = hex(rgb); if (!idx.has(key)) { idx.set(key, pal.length); pal.push(rgb.slice()); }
+      px[Y * W + X] = idx.get(key);
+    }
+  }
+  return { w: W, h: H, pal, px, stitchly: true, sections: secs.length };
+}
 async function readChartPdf(buf) {
   const lib = await loadPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
   const codes = [], seen = new Set(); let all = "";
+  // Stitchly section charts: read every section page and put the whole pattern together.
+  { const texts = []; for (let n = 1; n <= doc.numPages; n++) texts.push((await (await doc.getPage(n)).getTextContent()).items.map(t => t.str).join(" "));
+    if (/Pattern size:\s*\d+\s*x\s*\d+/i.test(texts[0]) && texts.some(t => /\bSection\s+\d+\b/.test(t))) { const st = await readStitchlyPdf(doc, texts); if (st && st.px.some(v => v >= 0)) return st; } }
   for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
     const tc = await (await doc.getPage(n)).getTextContent(), text = tc.items.map(t => t.str).join(" "); all += " " + text;
     const add = k => { k = k.toUpperCase(); if (!seen.has(k) && dmcByCode(k)) { seen.add(k); codes.push(k); } };
@@ -7347,7 +7424,7 @@ $("openStitch").onchange = async e => {
     else if (/\.(oxs|xml)$/i.test(f.name)) d = parseOXS(await f.text());
     else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
       busy(true, "Reading the chart…", 0.1);
-      try { const buf = await f.arrayBuffer(); d = await readChartPdf(buf).catch(() => null); if (d) extra = { chart: d }; else d = stitchImageToDesign((await pdfToCanvas(buf, 200)).canvas); } finally { busy(false); }
+      try { const buf = await f.arrayBuffer(); d = await readChartPdf(buf).catch(() => null); if (d) extra = { chart: d, mesh: d.mesh }; else d = stitchImageToDesign((await pdfToCanvas(buf, 200)).canvas); } finally { busy(false); }
     }
     else d = stitchImageToDesign(await loadImageFile(f));
     if (!d) throw new Error("No stitches were found in this file.");
@@ -7356,6 +7433,7 @@ $("openStitch").onchange = async e => {
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
+      if (ch.stitchly) { toast(`Read the whole Stitchly chart: all ${ch.sections} sections put together, ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 8000); return; }
       toast(`Read the chart${ch.pages > 1 ? ` on page ${ch.page} of ${ch.pages}` : ""}: ${d.w} × ${d.h} stitches, ${d.pal.length} colors.` +
         (ch.symbols ? ` This page uses black-and-white symbols, so each symbol got its own color. Set each one's DMC color from the chart's legend (tap a color, then Pick a DMC color). If the PDF also has a color page, it would read better.` : ch.dmcNamed ? ` Colors matched to the DMC numbers in its legend (${ch.codes.join(", ")}).` : " Colors matched to the closest DMC.") +
         " Backstitch lines aren't stitches, so they're left out.", 9000);
