@@ -4,6 +4,6 @@ A private desk for custom canvas orders: names and dates added to a canvas, or f
 
 ## How an order moves
 
-New → accept (with a price) or decline (with a reason) → upload proof → customer approves or asks for changes (new proof version) → paste the Square payment link → paid → printed and shipped.
+Square custom quote form → accept (with a price) or decline (with a reason) → send the proof as a Square estimate with "convert to invoice when customer accepts" turned on → customer accepts (Square invoices them) or asks for changes (new proof version) → paid → printed and shipped. If you don't have Square Invoices Plus, switch to "proof in a message, then a Square invoice" under Prices & sign-off.
 
 Each step writes the email to send the customer (copy it, or open it in your email app). Nothing is charged until the customer approves the proof.
