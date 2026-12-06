@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom Print Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE: warm, quick shop-counter tool; Dani works through orders fast.
+   IDEA: the paper work-order tag clipped to a painted canvas, punched with its stage.
+   PICTURE: the order board itself: tags in a row per stage, each with the customer's design.
+   COLOUR and TYPE: Sookie's magenta + thread teal on white (deep plum at night); Unbounded titles, Figtree text.
+   LAYOUT: stage rail on top, tags grid, detail sheet slides in on the right (full screen on phones). */
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFFFF,#141017);--panel:light-dark(#F6F2F8,#1E1824);--tag:light-dark(#FFFDF8,#241D2B);
+--ink:light-dark(#1D1626,#EEE9F3);--ink2:light-dark(#4D4359,#BCB2C8);--muted:light-dark(#6F6380,#9A8EA8);
+--line:light-dark(#DCD3E4,#382F42);--accent:light-dark(#C2185B,#F06292);--on-accent:light-dark(#FFF,#1D0A13);
+--accent-soft:light-dark(#FBE0EC,#3D1A2A);--thread:light-dark(#127A7A,#4FC3BF);--thread-soft:light-dark(#D6EFEE,#163533);
+--good:light-dark(#2E7D4F,#62C28B);--good-soft:light-dark(#DDF1E4,#173022);--warn:light-dark(#9A6200,#E5AA45);--warn-soft:light-dark(#FBEBC8,#3A2C10);
+--bad:light-dark(#B3261E,#F27B72);--bad-soft:light-dark(#F9DEDC,#3B1715);
+--display:"Unbounded","Avenir Next","Segoe UI",system-ui,sans-serif;--body:"Figtree","Segoe UI",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 64px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:18px}
+h1{font:800 clamp(26px,4vw,40px)/1.05 var(--display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--ink2);max-width:62ch}
+.btn{font:700 15px var(--body);min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink2)}.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.good{background:var(--good);border-color:var(--good);color:var(--bg)}.btn.bad{color:var(--bad);border-color:var(--bad)}
+.btn.sm{min-height:36px;font-size:14px;padding:0 12px}
+:focus-visible{outline:3px solid var(--thread);outline-offset:2px}
+.rail{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:18px;scrollbar-width:thin}
+.rail button{flex:none;font:600 15px var(--body);min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink2);cursor:pointer}
+.rail button b{font-weight:800;color:var(--ink);margin-left:6px}
+.rail button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.rail button[aria-pressed=true] b{color:var(--bg)}
+.rail button.hot{border-color:var(--accent)}
+.note{font-size:14px;color:var(--muted);margin:-8px 0 14px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.tag{position:relative;background:var(--tag);border:1.5px solid var(--line);border-radius:6px 6px 14px 14px;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;box-shadow:0 1px 0 var(--line),0 10px 24px -14px rgba(29,22,38,.35);transition:transform .15s}
+.tag:hover{transform:translateY(-2px)}
+.tag::before{content:"";position:absolute;top:10px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line);z-index:1}
+.tag .pic{aspect-ratio:1/1;margin:30px 14px 0;border-radius:4px;background:var(--panel) repeating-linear-gradient(0deg,transparent 0 5px,var(--line) 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,var(--line) 5px 6px);overflow:hidden;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.tag .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.tag .bd{padding:12px 14px 14px}
+.tag h3{margin:0;font:700 17px/1.25 var(--body)}
+.tag .meta{font-size:14px;color:var(--ink2)}
+.chip{display:inline-block;font:700 13px var(--body);padding:2px 10px;border-radius:999px;background:var(--panel);color:var(--ink2);white-space:nowrap}
+.chip.new{background:var(--accent-soft);color:var(--accent)}.chip.accepted,.chip.changes{background:var(--warn-soft);color:var(--warn)}
+.chip.proof{background:var(--thread-soft);color:var(--thread)}.chip.approved,.chip.paid{background:var(--good-soft);color:var(--good)}
+.chip.declined{background:var(--bad-soft);color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.empty{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:14px}
+.sheet{position:fixed;inset:0;display:flex;justify-content:flex-end;background:rgba(20,14,26,.45);z-index:10}
+.sheet>section{width:min(640px,100%);height:100%;overflow-y:auto;background:var(--bg);padding:22px clamp(16px,3vw,30px) 60px;box-shadow:-20px 0 40px rgba(0,0,0,.2)}
+.sheet h2{font:800 24px/1.1 var(--display);margin:0}
+.sheet h4{font:700 13px var(--body);color:var(--muted);margin:22px 0 8px;text-transform:none}
+.close{margin-left:auto}
+.big{width:100%;max-height:360px;object-fit:contain;background:var(--panel);border-radius:8px;display:block}
+.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:4px 12px;font-size:15px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.box{background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:12px}
+label{display:block;font:600 14px var(--body);color:var(--ink2);margin:12px 0 4px}
+input,select,textarea{width:100%;font:16px var(--body);padding:10px 12px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:var(--ink)}.chk input{width:22px;min-height:22px;margin-top:2px;flex:none}
+.proofs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.proofs figure{margin:0}.proofs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--panel)}
+.proofs figcaption{font-size:13px;color:var(--ink2)}
+.log{list-style:none;padding:0;margin:0;font-size:14px}.log li{padding:6px 0;border-top:1px solid var(--line);color:var(--ink2)}.log time{color:var(--muted);white-space:nowrap;margin-right:8px}
+.mail pre{white-space:pre-wrap;font:15px/1.5 var(--body);margin:8px 0;background:var(--bg);padding:12px;border-radius:8px;border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:20}
+.status{font-size:13px;color:var(--muted)}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.tag{transition:none}}
+</style>
+<script type="application/json" id="state" data-own>{"seeded":true,"settings":{"shop":"Sookie's Needlepoint","me":"Dani","base":25,"rate13":0.45,"rate18":0.6},"orders":[]}</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Custom print desk</h1>
+ <p class="sub">Every custom request in one place, from names and dates to full custom designs: accept or decline it, send proofs, and only take payment once the customer says yes.</p></div>
+ <div class="row"><button class="btn" id="setBtn" type="button">Prices &amp; sign-off</button><button class="btn pri" id="newBtn" type="button">+ New request</button></div>
+</header>
+<nav class="rail" id="rail" aria-label="Stages"></nav>
+<p class="note" id="sampleNote" hidden>These are examples so you can see how it works. <button class="btn sm" id="clearSamples" type="button">Clear examples</button></p>
+<main class="board" id="board"></main>
+<p class="status" id="saveStatus"></p>
+</div>
+<div class="sheet" id="sheet" hidden><section id="sheetBody" role="dialog" aria-modal="true"></section></div>
+<div class="toast" id="toast" hidden></div>
+<script data-own>
+{
+const STAGES=[["new","New"],["accepted","Making proof"],["proof","Proof sent"],["changes","Changes asked"],["approved","Approved, unpaid"],["paid","Paid, printing"],["done","Done"],["declined","Declined"]];
+const SL=Object.fromEntries(STAGES);
+const DECLINE=["The design uses characters, logos or art we don't have permission to print","The image is too small or blurry to print well","We don't offer that size or mesh","We can't make your date","Other"];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Number(n||0).toFixed(2);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const stamp=()=>new Date().toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const imgSrc=v=>!v?"":v.startsWith("data:image/")||v.startsWith("/_blob/")?v:"";
+
+// capture the page as published, before anything renders, to republish with new state
+const tmpl=(()=>{const c=document.documentElement.cloneNode(true);c.querySelectorAll("script:not([data-own])").forEach(s=>s.remove());return "<!DOCTYPE html>\n"+c.outerHTML})();
+let S=JSON.parse($("#state").textContent);
+try{const l=JSON.parse(localStorage.getItem("cpd-v1")||"null");if(l&&l.savedAt>(S.savedAt||0))S=l}catch(e){}
+let artifact=null,assets=null,filter="active",openId=null;
+
+function sample(){
+ const sw=(a,b,c)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${a}'/><circle cx='50' cy='48' r='26' fill='${b}'/><path d='M20 88 Q50 60 80 88Z' fill='${c}'/></svg>`);
+ const d=today();
+ return [
+ {id:"ex4",ex:1,name:"Carla Reyes",email:"carla@example.com",phone:"",via:"In the shop",kind:"Name or date added",text:"Baby Leo · 3.21.2026",w:10,h:10,mesh:"13",qty:1,want:"",notes:"Add to the Sleepy Lamb canvas, lettering under the lamb in pale blue.",design:"",rights:true,stage:"accepted",quote:20,days:3,proofs:[],pay:"",log:[{t:"Dec 5, 1:15 PM",m:"Accepted at $20.00"}],created:d},
+ {id:"ex1",ex:1,name:"Margo Ellis",email:"margo@example.com",phone:"",via:"Email",w:8,h:8,mesh:"13",qty:1,want:"",notes:"Her golden retriever, Biscuit, from the attached photo. Wants a pale blue background.",design:sw("#BFD9EA","#D9A24B","#6E8F5A"),rights:true,stage:"new",quote:null,proofs:[],pay:"",log:[{t:"Dec 3, 2:10 PM",m:"Request logged"}],created:d},
+ {id:"ex2",ex:1,name:"The Hollis family",email:"jhollis@example.com",phone:"",via:"Square Online form",w:10,h:12,mesh:"18",qty:1,want:"",notes:"House portrait for a holiday gift. Green door, two windows lit.",design:sw("#F3E7D3","#2F6B4F","#B84A3A"),rights:true,stage:"proof",quote:97,days:10,proofs:[{src:sw("#F3E7D3","#2F6B4F","#B84A3A"),v:1,at:"Dec 4"}],pay:"",log:[{t:"Dec 2, 9:30 AM",m:"Accepted at $97.00"},{t:"Dec 4, 4:05 PM",m:"Proof v1 sent"}],created:d},
+ {id:"ex3",ex:1,name:"Priya N.",email:"priya@example.com",phone:"",via:"Instagram",w:6,h:6,mesh:"13",qty:2,want:"",notes:"Wants a cartoon mouse character on an ornament.",design:sw("#F4D7E3","#3A3A3A","#C2185B"),rights:false,stage:"declined",reason:DECLINE[0],proofs:[],pay:"",log:[{t:"Dec 1, 11:00 AM",m:"Declined: licensed character"}],created:d}];
+}
+if(S.seeded&&!S.orders.length){S.orders=sample()}
+
+let saveT;
+function save(msg){
+ S.savedAt=Date.now();
+ try{localStorage.setItem("cpd-v1",JSON.stringify(S))}catch(e){}
+ render();if(msg)toast(msg);
+ clearTimeout(saveT);saveT=setTimeout(publish,900);
+}
+async function publish(){
+ if(!artifact){$("#saveStatus").textContent="Saved in this browser only.";return}
+ const json=JSON.stringify(S).replace(/</g,"\\u003c");
+ const html=tmpl.replace(/(<script type="application\/json" id="state" data-own="">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+ try{$("#saveStatus").textContent="Saving…";await artifact.publish(html)}
+ catch(e){$("#saveStatus").textContent=(e&&e.code==="conflict")?"Someone else saved at the same moment; reloading their copy.":"Couldn't save to the page; it's kept in this browser for now."}
+}
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2200)}
+const area=o=>(+o.w||0)*(+o.h||0);
+const suggest=o=>{const r=o.mesh==="18"?S.settings.rate18:S.settings.rate13;return Math.round((+S.settings.base+area(o)*r)*(+o.qty||1))};
+const byId=id=>S.orders.find(o=>o.id===id);
+function note(o,m){o.log.push({t:stamp(),m})}
+
+function render(){
+ const counts={};S.orders.forEach(o=>counts[o.stage]=(counts[o.stage]||0)+1);
+ const active=S.orders.filter(o=>!["done","declined"].includes(o.stage)).length;
+ $("#rail").innerHTML=[["active","Open"],["all","All"],...STAGES].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${filter===k}" class="${["new","changes","approved"].includes(k)&&counts[k]?"hot":""}">${l}<b>${k==="active"?active:k==="all"?S.orders.length:counts[k]||0}</b></button>`).join("");
+ const list=S.orders.filter(o=>filter==="all"||(filter==="active"?!["done","declined"].includes(o.stage):o.stage===filter)).slice().reverse();
+ $("#board").innerHTML=list.length?list.map(o=>{const src=imgSrc(o.proofs.length?o.proofs[o.proofs.length-1].src:o.design);return `<button class="tag" type="button" data-id="${esc(o.id)}"><div class="pic">${src?`<img alt="" src="${esc(src)}">`:"No design yet"}</div><div class="bd"><span class="chip ${o.stage}">${SL[o.stage]}</span><h3>${esc(o.name)}</h3>${o.text?`<div class="meta"><b>“${esc(o.text)}”</b></div>`:""}<div class="meta">${esc(o.w)}×${esc(o.h)} in · ${esc(o.mesh)} mesh${o.qty>1?" · ×"+esc(o.qty):""}${o.quote?" · "+money(o.quote):""}</div></div></button>`}).join(""):`<div class="empty">Nothing here. Press <b>+ New request</b> when a customer sends a design.</div>`;
+ $("#sampleNote").hidden=!S.orders.some(o=>o.ex);
+}
+
+function open(id){openId=id;$("#sheet").hidden=false;drawSheet();$("#sheetBody").focus()}
+function closeSheet(){openId=null;$("#sheet").hidden=true}
+function head(t){return `<div class="row"><h2>${t}</h2><button class="btn sm close" data-a="close" type="button">Close</button></div>`}
+
+function formHtml(o){
+ o=o||{w:8,h:8,mesh:"13",qty:1,via:"Email"};
+ return `${head(o.id?"Edit request":"New request")}<form id="f">
+ <div class="two"><div><label for="fn">Customer name</label><input id="fn" name="name" required value="${esc(o.name)}"></div>
+ <div><label for="fv">Came in by</label><select id="fv" name="via">${["Email","Square Online form","Instagram","TikTok","In the shop","Phone"].map(v=>`<option ${o.via===v?"selected":""}>${v}</option>`).join("")}</select></div>
+ <div><label for="fe">Email</label><input id="fe" name="email" type="email" value="${esc(o.email)}"></div>
+ <div><label for="fp">Phone</label><input id="fp" name="phone" type="tel" value="${esc(o.phone)}"></div>
+ <div><label for="fk">Kind of order</label><select id="fk" name="kind">${["Name or date added","Full custom design"].map(v=>`<option ${o.kind===v?"selected":""}>${v}</option>`).join("")}</select></div>
+ <div><label for="ft">Lettering (exact spelling)</label><input id="ft" name="text" value="${esc(o.text)}" placeholder="e.g. Emma · 6.14.2025"></div>
+ <div><label for="fw">Width (in)</label><input id="fw" name="w" type="number" min="1" step="0.5" value="${esc(o.w)}"></div>
+ <div><label for="fh">Height (in)</label><input id="fh" name="h" type="number" min="1" step="0.5" value="${esc(o.h)}"></div>
+ <div><label for="fm">Mesh</label><select id="fm" name="mesh">${["13","18","10","14"].map(v=>`<option ${o.mesh===v?"selected":""}>${v}</option>`).join("")}</select></div>
+ <div><label for="fq">How many</label><input id="fq" name="qty" type="number" min="1" value="${esc(o.qty)}"></div>
+ <div><label for="fd">Needed by (optional)</label><input id="fd" name="want" type="date" value="${esc(o.want)}"></div>
+ <div><label for="fi">Their design or photo</label><input id="fi" name="file" type="file" accept="image/*"></div></div>
+ <label for="fx">What they asked for</label><textarea id="fx" name="notes">${esc(o.notes)}</textarea>
+ <label class="chk"><input type="checkbox" name="rights" ${o.rights?"checked":""}> Customer says they own this image or have permission to print it</label>
+ <div class="row" style="margin-top:18px"><button class="btn pri" type="submit">Save request</button></div></form>`;
+}
+
+function mailTo(o,kind){
+ const s=S.settings,first=(o.name||"").split(" ")[0]||"there",sz=`${o.w}×${o.h} in ${o.mesh}-mesh canvas`+(o.qty>1?` (×${o.qty})`:"");
+ const T={
+  accept:[`Your custom canvas request — ${s.shop}`,`Hi ${first},\n\n${o.kind==="Name or date added"?`Thank you for your order! We'd love to add "${o.text}" to your ${sz}.`:`Thank you for sending your design! We'd love to print it as a ${sz}.`}\n\nYour price is ${money(o.quote)}. I'll make a proof so you can see exactly how it will look on canvas, and I'll send it within ${o.days||7} days. Nothing is printed or charged until you approve it.\n\n${s.me}\n${s.shop}`],
+  decline:[`About your custom canvas request — ${s.shop}`,`Hi ${first},\n\nThank you so much for thinking of us for your custom canvas. Unfortunately we can't take this one on: ${String(o.reason||"").replace(/^./,c=>c.toLowerCase())}.${o.reasonNote?"\n\n"+o.reasonNote:""}\n\nIf you have another design in mind, I'd be happy to look at it.\n\n${s.me}\n${s.shop}`],
+  proof:[`Your proof is ready (v${o.proofs.length}) — ${s.shop}`,`Hi ${first},\n\nHere is the proof for your ${sz}.${o.text?`\n\nPlease check the lettering carefully — it will print exactly as: ${o.text}`:""} Colors on screen are a little different from painted canvas, but the layout, size and details are exactly what we'll print.\n\nPlease reply with:\n• "Approved" and I'll send your payment link, or\n• any changes you'd like, and I'll send a new proof.\n\n(Proof image attached.)\n\n${s.me}\n${s.shop}`],
+  pay:[`Approved! Your payment link — ${s.shop}`,`Hi ${first},\n\nThank you for approving your proof! Your total is ${money(o.quote)}.\n\nYou can pay securely through Square here:\n${o.pay||"(paste Square link)"}\n\nAs soon as payment comes through, your canvas goes to print.\n\n${s.me}\n${s.shop}`],
+  done:[`Your custom canvas is on its way — ${s.shop}`,`Hi ${first},\n\nYour custom canvas is printed and ${o.track?"shipped. Tracking: "+o.track:"ready for you"}.\n\nThank you for letting us make this for you. We'd love to see it when it's stitched!\n\n${s.me}\n${s.shop}`]};
+ const [sub,body]=T[kind];
+ const link=o.email?`mailto:${encodeURIComponent(o.email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`:"";
+ return `<div class="box mail"><div class="row"><b>Message to send</b>${o.email?`<span class="status">to ${esc(o.email)}</span>`:`<span class="status">No email saved; send it where they contacted you (${esc(o.via)}).</span>`}</div>
+ <div class="status" style="margin-top:6px">Subject: ${esc(sub)}</div><pre>${esc(body)}</pre>
+ <div class="row"><button class="btn sm" type="button" data-copy="${esc(body)}">Copy message</button><button class="btn sm" type="button" data-copy="${esc(sub)}">Copy subject</button>${link?`<a class="btn sm" href="${esc(link)}">Open in email app</a>`:""}</div></div>`;
+}
+
+function actions(o){
+ const sq=`<a class="btn sm" href="https://app.squareup.com/dashboard/payments/payment-links" target="_blank" rel="noopener">Open Square payment links</a>`;
+ switch(o.stage){
+ case "new":return `<div class="box"><b>Decide</b>${o.rights?"":`<p class="status" style="color:var(--bad)">Customer hasn't confirmed they have rights to this image.</p>`}
+  <div class="two"><div><label for="aq">Price</label><input id="aq" type="number" min="0" step="1" value="${suggest(o)}"></div><div><label for="ad">Proof within (days)</label><input id="ad" type="number" min="1" value="7"></div></div>
+  <p class="status">Suggested from your prices: ${money(S.settings.base)} setup + ${esc(o.w)}×${esc(o.h)} in at the ${esc(o.mesh)}-mesh rate${o.qty>1?" × "+esc(o.qty):""}.</p>
+  <div class="row"><button class="btn good" data-a="accept" type="button">Accept</button></div>
+  <label for="ar">Or decline because</label><select id="ar">${DECLINE.map(d=>`<option>${esc(d)}</option>`).join("")}</select>
+  <label for="an">Anything to add (optional)</label><input id="an" placeholder="e.g. we could do it in an 8×8 instead">
+  <div class="row" style="margin-top:10px"><button class="btn bad" data-a="decline" type="button">Decline</button></div></div>`;
+ case "accepted":case "changes":return `<div class="box"><b>${o.stage==="changes"?"Make the changes and send a new proof":"Upload the proof"}</b><label for="pf">Proof image</label><input id="pf" type="file" accept="image/*"><div class="row" style="margin-top:10px"><button class="btn pri" data-a="proof" type="button">Save proof v${o.proofs.length+1} &amp; mark sent</button></div></div>`;
+ case "proof":return `<div class="box"><b>What did the customer say?</b><div class="row" style="margin-top:10px"><button class="btn good" data-a="approve" type="button">They approved it</button></div><label for="cn">Or they asked for changes:</label><textarea id="cn" placeholder="What they want changed"></textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="changes" type="button">Log changes</button></div></div>`;
+ case "approved":return `<div class="box"><b>Get paid in Square</b><p class="status">Make a payment link for ${money(o.quote)} in Square, paste it here, and send the message below.</p><div class="row">${sq}</div><label for="pl">Square payment link</label><input id="pl" type="url" placeholder="https://square.link/…" value="${esc(o.pay)}"><div class="row" style="margin-top:10px"><button class="btn" data-a="savepay" type="button">Save link</button><button class="btn good" data-a="paid" type="button">Payment received</button></div></div>`;
+ case "paid":return `<div class="box"><b>Printing</b><label for="tk">Tracking number (optional)</label><input id="tk" value="${esc(o.track)}"><div class="row" style="margin-top:10px"><button class="btn good" data-a="done" type="button">Printed &amp; shipped / picked up</button></div></div>`;
+ case "declined":return `<div class="box"><b>Declined:</b> ${esc(o.reason)}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="reopen" type="button">Reopen</button></div></div>`;
+ default:return "";
+ }
+}
+const mailFor={accepted:"accept",declined:"decline",proof:"proof",approved:"pay",done:"done"};
+
+function drawSheet(){
+ const b=$("#sheetBody");b.tabIndex=-1;
+ if(openId==="__new"){b.innerHTML=formHtml();return}
+ if(openId==="__set"){const s=S.settings;b.innerHTML=`${head("Prices &amp; sign-off")}<form id="sf"><div class="two"><div><label for="s1">Shop name</label><input id="s1" name="shop" value="${esc(s.shop)}"></div><div><label for="s2">Sign emails as</label><input id="s2" name="me" value="${esc(s.me)}"></div><div><label for="s3">Setup fee ($)</label><input id="s3" name="base" type="number" step="0.01" value="${esc(s.base)}"></div><div><label for="s4">13 mesh, per sq in ($)</label><input id="s4" name="rate13" type="number" step="0.01" value="${esc(s.rate13)}"></div><div><label for="s5">18 mesh, per sq in ($)</label><input id="s5" name="rate18" type="number" step="0.01" value="${esc(s.rate18)}"></div></div><p class="status">Used only to suggest a price; you can change the price on every request.</p><button class="btn pri" type="submit">Save</button></form>`;return}
+ const o=byId(openId);if(!o)return closeSheet();
+ const src=imgSrc(o.design);
+ b.innerHTML=`${head(esc(o.name))}<p><span class="chip ${o.stage}">${SL[o.stage]}</span> ${o.ex?'<span class="status">Example</span>':""}</p>
+ ${src?`<img class="big" alt="Customer's design" src="${esc(src)}">`:""}
+ ${actions(o)}
+ ${mailFor[o.stage]?mailTo(o,mailFor[o.stage]):""}
+ ${o.proofs.length?`<h4>Proofs</h4><div class="proofs">${o.proofs.map(p=>`<figure><img alt="Proof v${p.v}" src="${esc(imgSrc(p.src))}"><figcaption>v${p.v} · ${esc(p.at)}</figcaption></figure>`).join("")}</div>`:""}
+ <h4>Details</h4><dl class="kv"><dt>Kind</dt><dd>${esc(o.kind||"Full custom design")}</dd>${o.text?`<dt>Lettering</dt><dd><b>${esc(o.text)}</b></dd>`:""}<dt>Size</dt><dd>${esc(o.w)}×${esc(o.h)} in, ${esc(o.mesh)} mesh${o.qty>1?", ×"+esc(o.qty):""}</dd><dt>Price</dt><dd>${o.quote?money(o.quote):"Not quoted"}</dd><dt>Email</dt><dd>${esc(o.email)||"—"}</dd><dt>Phone</dt><dd>${esc(o.phone)||"—"}</dd><dt>Came in by</dt><dd>${esc(o.via)}</dd><dt>Needed by</dt><dd>${esc(o.want)||"—"}</dd><dt>Rights confirmed</dt><dd>${o.rights?"Yes":"No"}</dd><dt>Request</dt><dd>${esc(o.notes)||"—"}</dd>${o.pay?`<dt>Square link</dt><dd>${o.pay.startsWith("https://")?`<a href="${esc(o.pay)}" target="_blank" rel="noopener">${esc(o.pay)}</a>`:esc(o.pay)}</dd>`:""}</dl>
+ <div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit" type="button">Edit details</button><button class="btn sm bad" data-a="del" type="button">Delete</button></div>
+ <h4>History</h4><ul class="log">${o.log.slice().reverse().map(l=>`<li><time>${esc(l.t)}</time>${esc(l.m)}</li>`).join("")}</ul>`;
+}
+
+async function storeImage(file){
+ if(!file)return "";
+ if(assets){try{const r=await assets.upload(file);return "/_blob/"+r.id}catch(e){toast("Upload failed; keeping a small copy instead")}}
+ return await new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL("image/jpeg",.82))};img.onerror=rej;img.src=URL.createObjectURL(file)});
+}
+
+$("#rail").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;render()}});
+$("#board").addEventListener("click",e=>{const t=e.target.closest(".tag");if(t)open(t.dataset.id)});
+$("#newBtn").onclick=()=>open("__new");$("#setBtn").onclick=()=>open("__set");
+$("#clearSamples").onclick=()=>{S.orders=S.orders.filter(o=>!o.ex);S.seeded=false;save("Examples cleared")};
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
+
+$("#sheetBody").addEventListener("submit",async e=>{
+ e.preventDefault();const f=new FormData(e.target);
+ if(e.target.id==="sf"){for(const k of ["shop","me"])S.settings[k]=f.get(k);for(const k of ["base","rate13","rate18"])S.settings[k]=+f.get(k)||0;closeSheet();return save("Saved")}
+ const editing=openId!=="__new"?byId(openId):null;
+ const o=editing||{id:"r"+Date.now().toString(36),stage:"new",proofs:[],log:[],pay:"",created:today()};
+ for(const k of ["name","email","phone","via","mesh","want","notes","kind","text"])o[k]=String(f.get(k)||"").trim();
+ o.w=+f.get("w")||0;o.h=+f.get("h")||0;o.qty=+f.get("qty")||1;o.rights=!!f.get("rights");
+ const file=f.get("file");if(file&&file.size){toast("Saving image…");o.design=await storeImage(file)}
+ if(!editing){note(o,"Request logged");S.orders.push(o)}else note(o,"Details edited");
+ S.seeded=false;openId=o.id;save(editing?"Saved":"Request added");drawSheet();
+});
+
+$("#sheetBody").addEventListener("click",async e=>{
+ const c=e.target.closest("[data-copy]");if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast("Copied")}catch(err){toast("Select the text and copy it")}return}
+ const a=e.target.closest("[data-a]");if(!a)return;const k=a.dataset.a;
+ if(k==="close")return closeSheet();
+ const o=byId(openId);if(!o)return;
+ if(k==="accept"){o.quote=+$("#aq").value||0;o.days=+$("#ad").value||7;o.stage="accepted";note(o,`Accepted at ${money(o.quote)}`)}
+ else if(k==="decline"){o.reason=$("#ar").value;o.reasonNote=$("#an").value.trim();o.stage="declined";note(o,"Declined: "+o.reason)}
+ else if(k==="proof"){const file=$("#pf").files[0];if(!file)return toast("Choose the proof image first");toast("Saving proof…");const src=await storeImage(file);const d=new Date();o.proofs.push({src,v:o.proofs.length+1,at:d.toLocaleDateString([], {month:"short",day:"numeric"})});o.stage="proof";note(o,`Proof v${o.proofs.length} sent`)}
+ else if(k==="approve"){o.stage="approved";note(o,`Customer approved proof v${o.proofs.length}`)}
+ else if(k==="changes"){const t=$("#cn").value.trim();if(!t)return toast("Write what they want changed");o.stage="changes";note(o,"Changes asked: "+t)}
+ else if(k==="savepay"){o.pay=$("#pl").value.trim();note(o,"Square payment link saved")}
+ else if(k==="paid"){o.pay=$("#pl").value.trim()||o.pay;o.stage="paid";note(o,`Paid ${money(o.quote)}`)}
+ else if(k==="done"){o.track=$("#tk").value.trim();o.stage="done";note(o,o.track?"Shipped, tracking "+o.track:"Printed and handed over")}
+ else if(k==="reopen"){o.stage="new";note(o,"Reopened")}
+ else if(k==="edit"){$("#sheetBody").innerHTML=formHtml(o);return}
+ else if(k==="del"){if(a.dataset.sure){S.orders=S.orders.filter(x=>x!==o);closeSheet();return save("Deleted")}a.dataset.sure=1;a.textContent="Tap again to delete";return}
+ save();drawSheet();
+});
+
+render();
+(async()=>{
+ if(!window.claude){$("#saveStatus").textContent="Saved in this browser only.";return}
+ [artifact,assets]=await Promise.all([claude.use("artifact"),claude.use("assets")]);
+ $("#saveStatus").textContent=artifact?"Changes save to this page and follow you to any device.":"View only: changes save in this browser.";
+})();
+}
+</script>
+</body>
+</html>
