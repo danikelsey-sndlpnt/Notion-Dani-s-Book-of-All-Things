@@ -223,6 +223,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .shapeGrid button { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 4px 4px; cursor: pointer; display: grid; justify-items: center; gap: 2px; font: 600 11px var(--body); color: var(--ink-2); }
 .shapeGrid button:hover { border-color: var(--accent); }
 .shapeGrid canvas { width: 44px; height: 44px; }
+.shapeGrid .logoNew { align-content: center; font-size: 12px; }
 .ctog { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; font: 600 12px var(--body); color: var(--ink-2); }
 .ctog label { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .ctog label i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); display: inline-block; }
@@ -316,6 +317,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button data-tool="select" aria-pressed="false">Select</button>
             <button class="qpaste" data-paste hidden>Paste</button>
             <button data-shapes>Shapes</button>
+            <button data-logo>Logo</button>
             <button data-tool="pan" aria-pressed="false">Move view</button>
             <span class="qsep"></span>
             <button id="qUndo" aria-label="Undo">Undo</button>
@@ -550,6 +552,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button data-tool="text" aria-pressed="false">Text</button>
             <button data-tool="select" aria-pressed="false">Select &amp; copy</button>
             <button data-shapes>Shapes</button>
+            <button data-logo>Logo</button>
             <button data-paste disabled>Paste</button>
             <button data-tool="wand" aria-pressed="false">Magic erase</button>
             <button data-tool="pan" aria-pressed="false">Move view</button>
@@ -606,7 +609,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           </div>
           <div class="shapes" id="shapeBox" hidden>
             <div class="shapeGrid" id="shapeGrid"></div>
-            <p class="hint">Pick a shape: it appears at its real size for your canvas, in the color you have selected. Make it <b>Bigger</b> or <b>Smaller</b>, turn or flip it, drag it into place, tap another color to recolor it, then <b>Done</b>.</p>
+            <input type="file" id="logoFile" accept="image/*" hidden>
+            <p class="hint"><b>My logo</b>: pick your logo picture once (PNG with a see-through background works best) and it's saved on this device. It comes in in its own colors as DMC threads; tap one color to make it all that color. Pick a shape: it appears at its real size for your canvas, in the color you have selected. Make it <b>Bigger</b> or <b>Smaller</b>, turn or flip it, drag it into place, tap another color to recolor it, then <b>Done</b>.</p>
           </div>
           <div class="pal" id="pal"></div>
           <div class="ctog" id="ctog"></div>
@@ -1237,7 +1241,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.05-f";
+const APP_VERSION = "2026.12.06-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5846,6 +5850,7 @@ function motifColor(spec, main) {
   const e = dmcByCode(spec); return e ? unhex("#" + e[2]) : main.slice();
 }
 function rasterMotif(id, H, main) {
+  if (id === "logo") return rasterLogo(H, main);
   const M = MOTIFS[id], W = Math.max(2, Math.round(H * M.aspect)), k = 12, cvs = document.createElement("canvas"); cvs.width = W * k; cvs.height = H * k;
   const x = cvs.getContext("2d"), sx = cvs.width / 100, sy = cvs.height / 100;
   const cov = M.parts.map(part => {
@@ -5865,6 +5870,52 @@ function rasterMotif(id, H, main) {
   }
   return { w: W, h: H, mask, colors };
 }
+// Your logo: a picture saved on this device, turned into stitches at any height.
+S.logo = null;
+function logoImage() {
+  if (S.logo) return Promise.resolve(S.logo);
+  const url = store.get("ccp-logo"); if (!url) return Promise.resolve(null);
+  return new Promise(res => { const im = new Image(); im.onload = () => { S.logo = im; res(im); }; im.onerror = () => res(null); im.src = url; });
+}
+function setLogoMotif(im) { MOTIFS.logo = { name: "My logo", inches: 1, aspect: im.naturalWidth / im.naturalHeight, parts: [] }; }
+function rasterLogo(H, main) {
+  const im = S.logo, m = S.stamp && S.stamp.motif, W = Math.max(2, Math.round(H * MOTIFS.logo.aspect)), k = 8;
+  const c = document.createElement("canvas"); c.width = W * k; c.height = H * k; const x = c.getContext("2d");
+  x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let anyClear = false; for (let i = 3; i < d.length; i += 16) if (d[i] < 128) { anyClear = true; break; }
+  // Background: see-through parts, or (for a picture with none) white or the color in its corners.
+  const corner = anyClear ? null : [0, (c.width - 1) * 4, (c.height - 1) * c.width * 4, (c.height * c.width - 1) * 4].map(i => [d[i], d[i + 1], d[i + 2]]);
+  const isBg = (r, g, b, a) => a < 128 || (!anyClear && ((r > 232 && g > 232 && b > 232) || corner.some(q => Math.abs(q[0] - r) + Math.abs(q[1] - g) + Math.abs(q[2] - b) < 40)));
+  const mask = new Uint8Array(W * H), raw = new Array(W * H).fill(null);
+  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+    let n = 0, fg = 0, sr = 0, sg = 0, sb = 0;
+    for (let yy = cy * k; yy < cy * k + k; yy += 2) for (let xx = cx * k; xx < cx * k + k; xx += 2) { const i = (yy * c.width + xx) * 4; n++; if (isBg(d[i], d[i + 1], d[i + 2], d[i + 3])) continue; fg++; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
+    if (fg >= n * 0.45) { mask[cy * W + cx] = 1; raw[cy * W + cx] = [sr / fg, sg / fg, sb / fg]; }
+  }
+  // One color (tap a color while placing it), or its own colors as DMC threads, at most 6.
+  if (m && m.mono) { const colors = raw.map(v => v && main.slice()); return { w: W, h: H, mask, colors }; }
+  const cnt = new Map(); raw.forEach(v => { if (v) { const k2 = nearestDmc(v)[0]; cnt.set(k2, (cnt.get(k2) || 0) + 1); } });
+  const tot = [...cnt.values()].reduce((a, b) => a + b, 0), keep = [...cnt.entries()].sort((a, b) => b[1] - a[1]).filter((e, i) => i === 0 || e[1] >= tot * 0.04).slice(0, 6).map(e => { const rgb = unhex("#" + dmcByCode(e[0])[2]); return { rgb, lab: rgb2lab(...rgb) }; });
+  const colors = raw.map(v => { if (!v) return null; const L = rgb2lab(...v); let b = keep[0], bd = 1e9; for (const t of keep) { const dd = (t.lab[0] - L[0]) ** 2 + (t.lab[1] - L[1]) ** 2 + (t.lab[2] - L[2]) ** 2; if (dd < bd) { bd = dd; b = t; } } return b.rgb.slice(); });
+  return { w: W, h: H, mask, colors };
+}
+async function startLogo(pickNew) {
+  if (!S.design) { toast("Open or start a design first, then add your logo."); return; }
+  const im = pickNew ? null : await logoImage();
+  if (!im) { $("logoFile").value = ""; $("logoFile").click(); return; }
+  setLogoMotif(im); startMotif("logo");
+}
+$("logoFile").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
+    // Keep a small copy on this device so it's there next time.
+    const sc = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); const url = c.toDataURL("image/png"); store.set("ccp-logo", url);
+    const small = new Image(); small.onload = () => { S.logo = small; const g = $("shapeGrid"); g.textContent = ""; renderShapeGrid(); setLogoMotif(small); startMotif("logo"); }; small.src = url;
+  }; im.onerror = () => toast("That picture couldn't be opened. Try a PNG or JPG."); im.src = r.result; }; r.readAsDataURL(f);
+};
+document.querySelectorAll("[data-logo]").forEach(b => b.onclick = () => startLogo(false));
 function buildMotifStamp() {
   const st = S.stamp, m = st.motif, r = rasterMotif(m.id, m.h, m.main);
   st.cells = { w: r.w, h: r.h, cells: r.mask }; st.colors = r.colors;
@@ -5885,11 +5936,16 @@ function startMotif(id) {
 }
 function recolorMotif(i) {
   const st = S.stamp; if (!st || !st.motif || !S.design.pal[i]) return false;
-  S.sel = i; st.motif.main = S.design.pal[i].slice(); buildMotifStamp(); renderPalette(); return true;
+  S.sel = i; st.motif.main = S.design.pal[i].slice(); if (st.motif.id === "logo") st.motif.mono = true; buildMotifStamp(); renderPalette(); return true;
 }
 function renderShapeGrid() {
   const g = $("shapeGrid"); if (g.childElementCount) return;
+  const lb = document.createElement("button"); lb.type = "button"; lb.title = "My logo";
+  const lc = document.createElement("canvas"); lc.width = 88; lc.height = 88; const lt = document.createElement("span"); lt.textContent = "My logo";
+  lb.append(lc, lt); lb.onclick = () => startLogo(false); g.appendChild(lb);
+  logoImage().then(im => { const lx = lc.getContext("2d"); if (im) { const sc = 80 / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc; lx.drawImage(im, (88 - w) / 2, (88 - h) / 2, w, h); const cb = document.createElement("button"); cb.type = "button"; cb.className = "logoNew"; cb.textContent = "New logo"; cb.onclick = () => startLogo(true); g.insertBefore(cb, lb.nextSibling); } else { lx.fillStyle = "#999"; lx.font = "bold 40px sans-serif"; lx.textAlign = "center"; lx.textBaseline = "middle"; lx.fillText("+", 44, 46); lt.textContent = "Add my logo"; } });
   for (const id in MOTIFS) {
+    if (id === "logo") continue;
     const b = document.createElement("button"); b.type = "button"; b.title = MOTIFS[id].name;
     const c = document.createElement("canvas"); c.width = 88; c.height = 88; const x = c.getContext("2d");
     const asp = MOTIFS[id].aspect, w = asp >= 1 ? 80 : 80 * asp, h = asp >= 1 ? 80 / asp : 80; x.translate((88 - w) / 2, (88 - h) / 2); x.scale(w / 100, h / 100);

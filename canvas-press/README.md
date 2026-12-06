@@ -309,3 +309,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - White stitches that only show as symbols are picked up from the symbol pages.
   - Mickey Christmas ornament 2: 54 × 49 on 14 count, every DMC count matches the key.
 - A PDF of several separate charts isn't mistaken for one chart in sections.
+
+### 2026.12.06-a
+- New **Logo** button (next to Shapes) and a **My logo** tile in Shapes. Pick your logo picture once; it's saved on
+  this device and turned into stitches at 1 in tall, in its own colors as DMC threads (up to 6). Bigger / Smaller /
+  Fit / turn / flip / drag like a shape; tap a color to make it all one color. **New logo** swaps the picture.
+  See-through PNGs work best; on a plain picture the white or corner background is left out.
