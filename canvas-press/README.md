@@ -364,3 +364,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-d
 - Milan 2767 Gopher (~DMC 645) built in.
+
+### 2026.12.08-e
+- Milan 2599 Auburn (~DMC 975) built in.
