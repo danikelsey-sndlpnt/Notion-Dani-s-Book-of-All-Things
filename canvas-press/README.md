@@ -350,3 +350,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   finishing, tips) and the whole chart: each square in its color with a symbol, bold lines every 10, numbers, red
   center arrows and a key on every page. Small designs fit one page; big ones split evenly. The thread table shows each
   color's symbol. **Set up a beginner kit** sets every area to continental and turns the chart on.
+
+### 2026.12.08-a
+- Select tool: **Flip ↔** and **Flip ↕** mirror the stitches inside the selection box in place (Undo flips back).

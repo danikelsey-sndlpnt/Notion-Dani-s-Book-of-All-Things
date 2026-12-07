@@ -353,6 +353,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button id="selCopy">Copy</button>
             <button id="selCut">Cut</button>
             <button id="selDel">Delete</button>
+            <button id="selFlipH" title="Flip the stitches in the box left to right">Flip ↔</button>
+            <button id="selFlipV" title="Flip the stitches in the box upside down">Flip ↕</button>
             <button id="selAll">Select all</button>
             <button id="selNone">Deselect</button>
             <span class="qsize" id="selInfo"></span>
@@ -1315,7 +1317,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.07-e";
+const APP_VERSION = "2026.12.08-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4654,6 +4656,16 @@ function deleteSelection() {
   for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) d.px[y * d.w + x] = -1;
   const cp = compactPalette(d); d.pal = cp.pal; d.px = cp.px; S.sel = Math.min(S.sel, Math.max(0, d.pal.length - 1));
   designDirty(); syncSelUI(); renderView(); toast("Stitches in the box cleared. Undo brings them back.");
+}
+// Mirror the stitches inside the selection box, in place.
+function flipSelection(horiz) {
+  const r = S.selection, d = S.design; if (!r || !d) { toast("Drag a box with Select first."); return; }
+  if (!selCount()) { toast("There are no stitches in that box."); return; }
+  pushUndo(); S.edited = true;
+  const w = r.x1 - r.x0, h = r.y1 - r.y0, old = new Int16Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) old[y * w + x] = d.px[(r.y0 + y) * d.w + r.x0 + x];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.px[(r.y0 + y) * d.w + r.x0 + x] = old[(horiz ? y : h - 1 - y) * w + (horiz ? w - 1 - x : x)];
+  designDirty(); syncSelUI(); renderView(); toast(horiz ? "Flipped left to right. Undo flips it back." : "Flipped upside down. Undo flips it back.");
 }
 function startPaste(at) {
   const C = S.clipboard; if (!C || !S.design) { toast("Copy something first: Select, drag a box, then Copy."); return; }
@@ -8130,6 +8142,8 @@ $("tbFlipH").onclick = () => transformClip("h"); $("tbFlipV").onclick = () => tr
 $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("Copied. Drag the copy where you want it, then Done."); } };
 $("selCut").onclick = () => { if (copySelection(true)) { startPaste(S.clipboard.at); toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
+$("selFlipH").onclick = () => flipSelection(true);
+$("selFlipV").onclick = () => flipSelection(false);
 $("selAll").onclick = () => { if (!S.design) return; S.selection = { x0: 0, y0: 0, x1: S.design.w, y1: S.design.h }; syncSelUI(); renderView(); };
 $("selNone").onclick = () => { S.selection = null; syncSelUI(); renderView(); };
 document.querySelectorAll("[data-paste]").forEach(b => b.onclick = () => startPaste());
