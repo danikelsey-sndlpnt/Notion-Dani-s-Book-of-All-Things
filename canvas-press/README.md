@@ -315,3 +315,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   this device and turned into stitches at 1 in tall, in its own colors as DMC threads (up to 6). Bigger / Smaller /
   Fit / turn / flip / drag like a shape; tap a color to make it all one color. **New logo** swaps the picture.
   See-through PNGs work best; on a plain picture the white or corner background is left out.
+
+### 2026.12.07-a
+- New **Stitch guide** button (tool row, next to Logo). Each color is an area: name it, pick one of 16 decorative
+  stitches (basketweave, continental, cross, Scotch, mosaic, cashmere, Scotch checkerboard, Smyrna, rice, upright cross,
+  upright and slanted Gobelin, brick, Parisian, Hungarian, French knots), a thread (DMC floss, pearl cotton, silks,
+  Kreinik, Rainbow Gallery…), color number, strands and notes. Shows a numbered diagram and a stitched preview.
+- **Save stitch guide (PDF)**: cover with the stitched picture, a threads-and-stitches table with strands and rough
+  skein amounts for the mesh, and one block per area with its diagram, how-to and where it goes. Saved with the design.

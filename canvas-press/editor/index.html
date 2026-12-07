@@ -223,6 +223,21 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .shapeGrid button { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 4px 4px; cursor: pointer; display: grid; justify-items: center; gap: 2px; font: 600 11px var(--body); color: var(--ink-2); }
 .shapeGrid button:hover { border-color: var(--accent); }
 .shapeGrid canvas { width: 44px; height: 44px; }
+dialog.dlg.sgDlg { width: min(900px, calc(100vw - 32px)); }
+.sgRows { display: grid; gap: 6px; max-height: 38vh; overflow: auto; }
+.sgHead, .sgRow { display: grid; grid-template-columns: 34px minmax(90px, 1.2fr) minmax(120px, 1.3fr) minmax(110px, 1.3fr) 70px 82px; gap: 6px; align-items: center; }
+.sgHead { font: 600 12px var(--body); color: var(--ink-2); }
+.sgRow { padding: 4px; border-radius: 10px; border: 1px solid transparent; }
+.sgRow.on { border-color: var(--accent); }
+.sgRow input, .sgRow select { min-width: 0; width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.sgRow .sgNotes { grid-column: 2 / 5; }
+.sgRow .sgInfo { grid-column: 5 / 7; font-size: 12px; color: var(--ink-2); }
+.sgSw { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+.sgShow { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
+.sgShow canvas { width: 100%; height: auto; border-radius: 10px; display: block; }
+#sgDiag { max-width: 240px; }
+#sgPrev { max-height: 46vh; object-fit: contain; }
+@media (max-width: 640px) { .sgHead { display: none; } .sgRow { grid-template-columns: 34px 1fr 1fr; } .sgRow .sgNotes { grid-column: 1 / -1; } .sgRow .sgInfo { grid-column: 1 / -1; } .sgShow { grid-template-columns: 1fr; } }
 .shapeGrid .logoNew { align-content: center; font-size: 12px; }
 .ctog { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; font: 600 12px var(--body); color: var(--ink-2); }
 .ctog label { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
@@ -318,6 +333,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button class="qpaste" data-paste hidden>Paste</button>
             <button data-shapes>Shapes</button>
             <button data-logo>Logo</button>
+            <button data-sguide>Stitch guide</button>
             <button data-tool="pan" aria-pressed="false">Move view</button>
             <span class="qsep"></span>
             <button id="qUndo" aria-label="Undo">Undo</button>
@@ -563,6 +579,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button data-tool="select" aria-pressed="false">Select &amp; copy</button>
             <button data-shapes>Shapes</button>
             <button data-logo>Logo</button>
+            <button data-sguide>Stitch guide</button>
             <button data-paste disabled>Paste</button>
             <button data-tool="wand" aria-pressed="false">Magic erase</button>
             <button data-tool="pan" aria-pressed="false">Move view</button>
@@ -1090,6 +1107,29 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
     <div class="dlg-foot"><button class="btn small" id="dmcCancel" type="button">Cancel</button></div>
   </div>
 </dialog>
+<dialog class="dlg sgDlg" id="sgDlg" aria-labelledby="sgH">
+  <div class="dlg-in">
+    <h3 id="sgH">Stitch guide</h3>
+    <p class="hint">Each color in your design is an area. Give it a name, pick a decorative stitch and a thread, and see it stitched below. <b>Save stitch guide (PDF)</b> makes printable pages with a stitched picture, the thread list, and a numbered diagram for every stitch, ready to sell with your canvas.</p>
+    <div class="row">
+      <label class="f">Design name<input type="text" id="sgTitle" maxlength="60" autocomplete="off" placeholder="Christmas Mickey"></label>
+      <label class="f">Designed by<input type="text" id="sgBy" maxlength="60" autocomplete="off" placeholder="Sookie's Needlepoint"></label>
+    </div>
+    <p class="hint" id="sgSize"></p>
+    <label class="f">Use one stitch everywhere<select id="sgAll"><option value="">Choose…</option></select></label>
+    <div class="sgHead" aria-hidden="true"><span></span><span>Area</span><span>Stitch</span><span>Thread</span><span>Color #</span><span>Strands</span></div>
+    <div id="sgRows" class="sgRows"></div>
+    <datalist id="sgThreadList"></datalist>
+    <div class="sgShow">
+      <div><canvas id="sgDiag" width="240" height="240" aria-label="Stitch diagram"></canvas><p class="hint" id="sgHow"></p></div>
+      <div><canvas id="sgPrev" aria-label="Stitched preview"></canvas></div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" id="sgClose">Close</button>
+      <button class="btn primary" id="sgPdf">Save stitch guide (PDF)</button>
+    </div>
+  </div>
+</dialog>
 <dialog class="dlg" id="iniDlg" aria-labelledby="iniTitle">
   <div class="dlg-in">
     <h3 id="iniTitle">Initials on the canvas</h3>
@@ -1251,7 +1291,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.06-a";
+const APP_VERSION = "2026.12.07-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3967,7 +4007,7 @@ const idb = (() => {
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function plainDesign() {
   const d = S.design;
-  return { w: d.w, h: d.h, pal: d.pal.map(c => c.slice()), px: Array.from(d.px), sx: d.sx || 0, sy: d.sy || 0, mesh: S.mesh, example: S.exampleDesign, testing: !!S.testing, name: S.designName || "", origId: S.original && S.original.id || null, time: Date.now() };
+  return { w: d.w, h: d.h, pal: d.pal.map(c => c.slice()), px: Array.from(d.px), sx: d.sx || 0, sy: d.sy || 0, mesh: S.mesh, example: S.exampleDesign, testing: !!S.testing, guide: S.guide || null, name: S.designName || "", origId: S.original && S.original.id || null, time: Date.now() };
 }
 function persistOriginal() {
   const o = S.original; if (!o || o.example) return;
@@ -4024,7 +4064,7 @@ async function applySaved(rec, original) {
   if (rec.mesh) setMesh(rec.mesh);
   S.exampleDesign = !!rec.example; S.testing = !!rec.testing; S.designName = rec.name || "";
   S.layers = S.exampleDesign ? [Object.assign(layerDefaults("Strawberry (example)", exampleArtwork()), { example: true })] : [];
-  S.importFile = null; S.edited = true;
+  S.importFile = null; S.edited = true; S.guide = rec.guide || null;
   S.original = original || null;
   setDesign(rec.pal.map(c => c.slice()), Int16Array.from(rec.px), rec.w, rec.h, false, rec.sx || 0, rec.sy || 0);
   $("backToMine").hidden = !S.testing;
@@ -8172,4 +8212,246 @@ async function start(hot) {
   }
 }
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+/* ---------------- stitch guide ---------------- */
+// Each stitch is a repeating unit of stitches between canvas holes [up x, up y, down x, down y] (y runs down),
+// repeated along two steps a and b. kind "dot" is a knot at a hole. use = thread used compared with tent stitch.
+const STITCHES = {
+  basketweave: { name: "Basketweave (tent)", seg: [[0, 1, 1, 0]], a: [1, 0], b: [0, 1], use: 1, how: "Tent stitch worked in diagonal rows, alternating up and down the diagonal. Smooth, flat and hard-wearing. The best choice for backgrounds and any area bigger than a few stitches.", good: "Backgrounds, faces, small detail" },
+  continental: { name: "Continental (tent)", seg: [[0, 1, 1, 0]], a: [1, 0], b: [0, 1], use: 1.1, how: "Tent stitch worked in straight rows, right to left, turning the canvas for each row. Looks like basketweave on the front.", good: "Outlines, single lines, tiny areas" },
+  cross: { name: "Cross stitch", seg: [[0, 1, 1, 0], [0, 0, 1, 1]], a: [1, 0], b: [0, 1], use: 1.6, how: "A tent stitch crossed by a second stitch the other way, over one thread. All top stitches lie the same direction.", good: "Bumpy texture, sweaters, knits" },
+  scotch: { name: "Scotch stitch", seg: [[0, 1, 1, 0], [0, 2, 2, 0], [0, 3, 3, 0], [1, 3, 3, 1], [2, 3, 3, 2]], a: [3, 0], b: [0, 3], use: 1.3, how: "Five diagonal stitches of 1, 2, 3, 2, 1 make a square over 3 threads. Work squares side by side.", good: "Packages, tiles, quilts, blocks of color" },
+  mosaic: { name: "Mosaic stitch", seg: [[0, 1, 1, 0], [0, 2, 2, 0], [1, 2, 2, 1]], a: [2, 0], b: [0, 2], use: 1.2, how: "A small Scotch: three diagonal stitches (short, long, short) make a square over 2 threads.", good: "Small areas that need texture, clothing, roofs" },
+  cashmere: { name: "Cashmere stitch", seg: [[0, 1, 1, 0], [0, 2, 2, 0], [0, 3, 2, 1], [1, 3, 2, 2]], a: [2, 0], b: [0, 3], use: 1.3, how: "Four diagonal stitches (short, long, long, short) make a rectangle 2 wide and 3 tall. Stack them in rows.", good: "Brick walls, fabric, sweaters" },
+  checker: { name: "Scotch checkerboard", seg: [[0, 1, 1, 0], [0, 2, 2, 0], [0, 3, 3, 0], [1, 3, 3, 1], [2, 3, 3, 2], [3, 4, 4, 3], [3, 5, 5, 3], [3, 6, 6, 3], [4, 6, 6, 4], [5, 6, 6, 5],
+    [3, 1, 4, 0], [4, 1, 5, 0], [5, 1, 6, 0], [3, 2, 4, 1], [4, 2, 5, 1], [5, 2, 6, 1], [3, 3, 4, 2], [4, 3, 5, 2], [5, 3, 6, 2],
+    [0, 4, 1, 3], [1, 4, 2, 3], [2, 4, 3, 3], [0, 5, 1, 4], [1, 5, 2, 4], [2, 5, 3, 4], [0, 6, 1, 5], [1, 6, 2, 5], [2, 6, 3, 5]], a: [6, 0], b: [0, 6], use: 1.2, how: "Scotch squares alternating with squares of 9 tent stitches, like a checkerboard. Try two colors or a shiny and a matte thread.", good: "Plaids, gift wrap, backgrounds with pattern" },
+  smyrna: { name: "Smyrna cross", seg: [[0, 2, 2, 0], [0, 0, 2, 2], [1, 0, 1, 2], [0, 1, 2, 1]], a: [2, 0], b: [0, 2], use: 2, how: "A big X over 2 threads, topped with an upright cross (+). Raised and bumpy.", good: "Stars, snow, flower centers, raised dots" },
+  rice: { name: "Rice stitch", seg: [[0, 2, 2, 0], [0, 0, 2, 2], [1, 0, 2, 1], [2, 1, 1, 2], [1, 2, 0, 1], [0, 1, 1, 0]], a: [2, 0], b: [0, 2], use: 2, how: "A big X over 2 threads, then each corner crossed with a short stitch. Lovely in two threads: X in one, corners in another.", good: "Baskets, woven textures, backgrounds" },
+  upright: { name: "Upright cross", seg: [[1, 0, 1, 2], [0, 1, 2, 1]], a: [2, 0], b: [1, 1], use: 1.3, how: "A small + over 2 threads. Rows fit into each other, each row moved over one.", good: "Trees, shrubs, fur, knobbly texture" },
+  gobelin: { name: "Upright Gobelin", seg: [[0, 2, 0, 0]], a: [1, 0], b: [0, 2], use: 1.2, how: "Straight up-and-down stitches over 2 threads, worked in rows. Use a few more strands so the canvas doesn't show.", good: "Borders, stripes, fence posts" },
+  slanted: { name: "Slanted Gobelin", seg: [[0, 2, 1, 0]], a: [1, 0], b: [0, 2], use: 1.1, how: "Slanted stitches over 2 threads up and 1 across, worked in rows.", good: "Borders, ribbons, grass" },
+  brick: { name: "Brick stitch", seg: [[0, 2, 0, 0], [1, 3, 1, 1]], a: [2, 0], b: [0, 2], use: 1.2, how: "Upright stitches over 2 threads, every other one moved down one, like bricks.", good: "Skies, water, walls, soft shading" },
+  parisian: { name: "Parisian stitch", seg: [[0, 3, 0, 0], [1, 2, 1, 1]], a: [2, 0], b: [1, 2], use: 1.3, how: "Upright stitches alternating long (over 3) and short (over 1). Each row tucks into the one above.", good: "Fabric, skies, soft backgrounds" },
+  hungarian: { name: "Hungarian stitch", seg: [[0, 3, 0, 1], [1, 4, 1, 0], [2, 3, 2, 1]], a: [4, 0], b: [2, 2], use: 1.3, how: "Three upright stitches over 2, 4, 2 make a little diamond. Leave one hole between diamonds; the next row fills in between.", good: "Backgrounds, clothing, pattern areas" },
+  knot: { name: "French knots", kind: "dot", seg: [[1, 1, 1, 1]], a: [2, 0], b: [1, 1], use: 1.5, how: "Bring the needle up, wrap the thread once or twice around it, and go back down right next to where it came up. Stitch the area in tent first, then add knots on top.", good: "Snow, flower centers, sheep, texture dots" },
+};
+const SG_THREADS = ["DMC floss", "DMC Pearl cotton #5", "DMC Pearl cotton #3", "Silk & Ivory", "Pepper Pot Silk", "Vineyard Silk", "Kreinik #12 braid (metallic)", "Kreinik #16 braid (metallic)", "Rainbow Gallery Neon Rays (shiny)", "Rainbow Gallery Fuzzy Stuff", "Rainbow Gallery Petite Very Velvet", "Silk Lamé Braid", "Planet Earth wool", "Appleton crewel wool"];
+// Floss strands for good coverage: diagonal stitches need fewer than upright ones.
+const sgStrands = (st, mesh) => { const up = ["gobelin", "brick", "parisian", "hungarian", "upright"].includes(st); const m = mesh >= 18 ? 18 : mesh >= 14 ? 14 : 13; return ({ 18: up ? 10 : 8, 14: up ? 12 : 10, 13: up ? 14 : 12 })[m]; };
+S.guide = null;
+function guideAreas() {
+  const d = S.design, g = S.guide || (S.guide = { title: "", by: "", areas: {} }), cnt = new Array(d.pal.length).fill(0);
+  for (const v of d.px) if (v >= 0) cnt[v]++;
+  return d.pal.map((c, i) => {
+    const k = hex(c), dm = nearestDmc(c); if (!cnt[i]) return null;
+    const a = g.areas[k] || (g.areas[k] = { name: dm[1] || "", stitch: "basketweave", thread: "DMC floss", code: dm[0], strands: "", notes: "" });
+    return { i, k, c, dm, a, n: cnt[i] };
+  }).filter(Boolean);
+}
+// Draws stitches over the given area of the design (or all areas when only=null) at s px per stitch.
+function drawStitched(x, s, only, ox = 0, oy = 0) {
+  const d = S.design, areas = guideAreas();
+  for (const ar of areas) {
+    if (only != null && ar.i !== only) continue;
+    const st = STITCHES[ar.a.stitch] || STITCHES.basketweave;
+    let x0 = d.w, y0 = d.h, x1 = -1, y1 = -1;
+    const clip = new Path2D();
+    for (let i = 0; i < d.px.length; i++) if (d.px[i] === ar.i) { const cx = i % d.w, cy = (i / d.w) | 0; clip.rect(ox + cx * s, oy + cy * s, s, s); x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }
+    x.save(); x.clip(clip);
+    // Tent underneath knots, and a tint of the color so gaps read as the painted canvas.
+    x.fillStyle = hex(ar.c.map(v => Math.round(v * 0.55 + 255 * 0.45))); x.fillRect(ox + x0 * s, oy + y0 * s, (x1 - x0 + 1) * s, (y1 - y0 + 1) * s);
+    const dark = hex(ar.c.map(v => Math.round(v * 0.6))), lite = hex(ar.c.map(v => Math.round(v + (255 - v) * 0.25)));
+    const lay = (seg, kind) => {
+      // Every copy of the unit that can touch the area.
+      const A = st.a, B = st.b, det = A[0] * B[1] - A[1] * B[0];
+      const corners = [[x0 - 3, y0 - 3], [x1 + 4, y0 - 3], [x0 - 3, y1 + 4], [x1 + 4, y1 + 4]].map(([px, py]) => [(px * B[1] - py * B[0]) / det, (A[0] * py - A[1] * px) / det]);
+      const i0 = Math.floor(Math.min(...corners.map(c => c[0]))) - 1, i1 = Math.ceil(Math.max(...corners.map(c => c[0]))) + 1, j0 = Math.floor(Math.min(...corners.map(c => c[1]))) - 1, j1 = Math.ceil(Math.max(...corners.map(c => c[1]))) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const tx = i * A[0] + j * B[0], ty = i * A[1] + j * B[1];
+        for (const q of seg) {
+          if (kind === "dot") { const cx = ox + (q[0] + tx) * s, cy = oy + (q[1] + ty) * s; x.beginPath(); x.arc(cx, cy, s * 0.48, 0, 7); x.fillStyle = dark; x.fill(); x.beginPath(); x.arc(cx - s * 0.08, cy - s * 0.08, s * 0.36, 0, 7); x.fillStyle = lite; x.fill(); continue; }
+          const ax = ox + (q[0] + tx) * s, ay = oy + (q[1] + ty) * s, bx = ox + (q[2] + tx) * s, by = oy + (q[3] + ty) * s;
+          x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.strokeStyle = dark; x.lineWidth = s * 0.62; x.stroke();
+          x.strokeStyle = hex(ar.c); x.lineWidth = s * 0.44; x.stroke();
+          x.beginPath(); x.moveTo(ax + (bx - ax) * 0.2, ay + (by - ay) * 0.2); x.lineTo(ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7); x.strokeStyle = lite; x.lineWidth = s * 0.12; x.stroke();
+        }
+      }
+    };
+    x.lineCap = "round";
+    if (st.kind === "dot") lay(STITCHES.basketweave.seg);
+    lay(st.seg, st.kind);
+    x.restore();
+  }
+}
+function stitchedCanvas(maxPx, only) {
+  const d = S.design, s = Math.max(3, Math.min(24, Math.floor(maxPx / Math.max(d.w, d.h)))), c = document.createElement("canvas");
+  c.width = d.w * s; c.height = d.h * s; const x = c.getContext("2d"); x.fillStyle = "#f4efe6"; x.fillRect(0, 0, c.width, c.height);
+  drawStitched(x, s, only); return c;
+}
+// How-to diagram: a patch of canvas with a few repeats, the first unit darker and numbered (odd = up, even = down).
+function drawDiagram(x, id, X, Y, size, color) {
+  const st = STITCHES[id], n = 8, s = size / n, c0 = color || [190, 40, 60];
+  // Very light threads (white, ecru) are drawn darker so the diagram shows.
+  const col = (c0[0] + c0[1] + c0[2]) / 3 > 185 ? c0.map(v => Math.round(v * 0.55)) : c0;
+  x.save(); x.fillStyle = "#fbf8f2"; x.fillRect(X, Y, size, size);
+  x.strokeStyle = "#cfc6b8"; x.lineWidth = Math.max(1, s * 0.12);
+  // Canvas threads run between the holes the needle goes through.
+  for (let i = 0; i < n; i++) { x.beginPath(); x.moveTo(X + (i + 0.5) * s, Y); x.lineTo(X + (i + 0.5) * s, Y + size); x.stroke(); x.beginPath(); x.moveTo(X, Y + (i + 0.5) * s); x.lineTo(X + size, Y + (i + 0.5) * s); x.stroke(); }
+  x.beginPath(); x.rect(X, Y, size, size); x.clip();
+  const light = col.map(v => Math.round(v * 0.45 + 255 * 0.55)), A = st.a, B = st.b, o = 1;
+  x.lineCap = "round";
+  const one = (tx, ty, c, w) => { for (const q of st.seg) { if (st.kind === "dot") { x.beginPath(); x.arc(X + (q[0] + tx) * s, Y + (q[1] + ty) * s, s * 0.32, 0, 7); x.fillStyle = hex(c); x.fill(); continue; } x.beginPath(); x.moveTo(X + (q[0] + tx) * s, Y + (q[1] + ty) * s); x.lineTo(X + (q[2] + tx) * s, Y + (q[3] + ty) * s); x.strokeStyle = hex(c); x.lineWidth = w; x.stroke(); } };
+  for (let j = -4; j <= 8; j++) for (let i = -4; i <= 8; i++) { if (i === 0 && j === 0) continue; one(o + i * A[0] + j * B[0], o + i * A[1] + j * B[1], light, s * 0.28); }
+  one(o, o, col, s * 0.34);
+  // Numbers on the first unit.
+  if (st.kind !== "dot" && st.seg.length <= 6) {
+    x.font = `700 ${Math.round(s * 0.42)}px ${getComputedStyle(document.body).fontFamily}`; x.textAlign = "center"; x.textBaseline = "middle";
+    st.seg.forEach((q, k) => [[q[0], q[1], 2 * k + 1], [q[2], q[3], 2 * k + 2]].forEach(([hx, hy, num], e) => {
+      const dx = e ? 0.28 : -0.28, px = X + (hx + o) * s + dx * s, py = Y + (hy + o) * s + (e ? -0.28 : 0.28) * s;
+      x.fillStyle = "#fff"; x.beginPath(); x.arc(px, py, s * 0.24, 0, 7); x.fill(); x.fillStyle = e ? "#555" : "#111"; x.fillText(num, px, py);
+    }));
+  }
+  x.restore(); x.strokeStyle = "#9a8f80"; x.lineWidth = 1.5; x.strokeRect(X, Y, size, size);
+}
+function sgSkeins(ar, mesh) {
+  const st = STITCHES[ar.a.stitch] || STITCHES.basketweave, strands = parseInt(ar.a.strands) || sgStrands(ar.a.stitch, mesh);
+  if (!/floss/i.test(ar.a.thread)) return "";
+  const per = 1000 * (6 / strands) * (mesh / 18), n = Math.max(1, Math.ceil(ar.n * st.use * 1.15 / per));
+  return `about ${n} skein${n > 1 ? "s" : ""}`;
+}
+function renderGuideDlg() {
+  if (!S.design) return;
+  const g = S.guide || (S.guide = { title: "", by: "", areas: {} }), areas = guideAreas(), box = $("sgRows"); box.textContent = "";
+  $("sgTitle").value = g.title || (S.designName || "").replace(/\.[a-z0-9]+$/i, ""); $("sgBy").value = g.by || "";
+  $("sgSize").textContent = `${S.design.w} × ${S.design.h} stitches · ${(S.design.w / S.mesh).toFixed(2)} × ${(S.design.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh · ${areas.length} areas (one per color)`;
+  areas.forEach(ar => {
+    const row = document.createElement("div"); row.className = "sgRow";
+    const sw = document.createElement("button"); sw.type = "button"; sw.className = "sgSw"; sw.style.background = ar.k; sw.title = "Show this area"; sw.setAttribute("aria-label", "Show the " + (ar.a.name || ar.dm[1]) + " area");
+    const name = document.createElement("input"); name.type = "text"; name.value = ar.a.name; name.placeholder = "Area name (Sky, Tree…)"; name.setAttribute("aria-label", "Area name");
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", "Stitch"); for (const id in STITCHES) { const o = document.createElement("option"); o.value = id; o.textContent = STITCHES[id].name; sel.appendChild(o); } sel.value = ar.a.stitch;
+    const th = document.createElement("input"); th.type = "text"; th.value = ar.a.thread; th.setAttribute("list", "sgThreadList"); th.setAttribute("aria-label", "Thread");
+    const code = document.createElement("input"); code.type = "text"; code.value = ar.a.code; code.className = "sgCode"; code.setAttribute("aria-label", "Thread color number"); code.placeholder = "Color #";
+    const strands = document.createElement("input"); strands.type = "text"; strands.className = "sgStr"; strands.value = ar.a.strands; strands.placeholder = sgStrands(ar.a.stitch, S.mesh) + " strands"; strands.setAttribute("aria-label", "Strands");
+    const notes = document.createElement("input"); notes.type = "text"; notes.className = "sgNotes"; notes.value = ar.a.notes; notes.placeholder = "Notes (optional): stitch last, work diagonally…"; notes.setAttribute("aria-label", "Notes");
+    const info = document.createElement("span"); info.className = "sgInfo"; const setInfo = () => info.textContent = `${ar.n} squares · DMC ${ar.dm[0]}` + (sgSkeins(ar, S.mesh) ? " · " + sgSkeins(ar, S.mesh) : ""); setInfo();
+    name.oninput = () => { ar.a.name = name.value; saveGuide(); };
+    sel.onchange = () => { ar.a.stitch = sel.value; strands.placeholder = sgStrands(sel.value, S.mesh) + " strands"; setInfo(); saveGuide(); sgFocus(ar.i); drawGuidePreview(); };
+    th.oninput = () => { ar.a.thread = th.value; setInfo(); saveGuide(); };
+    code.oninput = () => { ar.a.code = code.value; saveGuide(); };
+    strands.oninput = () => { ar.a.strands = strands.value; setInfo(); saveGuide(); };
+    notes.oninput = () => { ar.a.notes = notes.value; saveGuide(); };
+    sw.onclick = () => sgFocus(ar.i); [name, sel, th, code, strands, notes].forEach(el => el.addEventListener("focus", () => sgFocus(ar.i)));
+    row.append(sw, name, sel, th, code, strands, notes, info); box.appendChild(row);
+  });
+  drawGuidePreview(); sgFocus(areas.length ? areas[0].i : null);
+}
+function saveGuide() { S.guide.title = $("sgTitle").value; S.guide.by = $("sgBy").value; if (typeof saveCurrent === "function") saveCurrent(); }
+function sgFocus(i) {
+  S.guideFocus = i; const areas = guideAreas(), ar = areas.find(a => a.i === i), c = $("sgDiag"), x = c.getContext("2d");
+  x.clearRect(0, 0, c.width, c.height);
+  document.querySelectorAll(".sgRow").forEach((r, k) => r.classList.toggle("on", areas[k] && areas[k].i === i));
+  if (!ar) { $("sgHow").textContent = ""; return; }
+  const st = STITCHES[ar.a.stitch] || STITCHES.basketweave; drawDiagram(x, ar.a.stitch, 0, 0, c.width, ar.c);
+  $("sgHow").innerHTML = ""; const b = document.createElement("b"); b.textContent = st.name + ". "; $("sgHow").append(b, st.how + " Good for: " + st.good + ".");
+}
+function drawGuidePreview() { const c = stitchedCanvas(900), v = $("sgPrev"); v.width = c.width; v.height = c.height; v.getContext("2d").drawImage(c, 0, 0); }
+
+// ---- PDF: each page drawn on a canvas at 150 dpi and saved as a JPEG page.
+function pdfFromCanvases(pages) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = b => { if (typeof b === "string") b = enc.encode(b); parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put("\nendobj\n"); };
+  put("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  const np = pages.length, kids = pages.map((_, k) => `${3 + k * 3} 0 R`).join(" ");
+  obj(1, () => put("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => put(`<< /Type /Pages /Kids [${kids}] /Count ${np} >>`));
+  pages.forEach((p, k) => {
+    const pn = 3 + k * 3, img = pn + 1, cs = pn + 2, W = 612, H = 792;
+    obj(pn, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${k} ${img} 0 R >> >> /Contents ${cs} 0 R >>`));
+    obj(img, () => { put(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`); put(p.jpg); put("\nendstream"); });
+    const s = `q ${W} 0 0 ${H} 0 0 cm /Im${k} Do Q`;
+    obj(cs, () => put(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`));
+  });
+  const xref = len, total = 3 + np * 3;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1, total).map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+  put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+async function guidePdf() {
+  if (!S.design) return; saveGuide();
+  busy(true, "Making your stitch guide…", 0.2); await tick();
+  try {
+    const d = S.design, g = S.guide, areas = guideAreas(), PW = 1275, PH = 1650, M = 90, font = getComputedStyle(document.body).fontFamily;
+    const disp = getComputedStyle(document.documentElement).getPropertyValue("--display") || font;
+    const title = (g.title || "").trim() || "My design", pages = [];
+    let c, x, y, pageNo = 0;
+    const newPage = () => { c = document.createElement("canvas"); c.width = PW; c.height = PH; x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH); y = M; pageNo++;
+      x.fillStyle = "#8a8072"; x.font = `500 20px ${font}`; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText(`${title} · Stitch guide${g.by ? " · " + g.by : ""}`, M, PH - 50); x.textAlign = "right"; x.fillText(`Page ${pageNo}`, PW - M, PH - 50); x.textAlign = "left"; };
+    const endPage = async () => { const b = await canvasBlob(c, "image/jpeg", 0.9); pages.push({ w: PW, h: PH, jpg: new Uint8Array(await b.arrayBuffer()) }); };
+    const wrap = (text, X, maxW, size, weight = 400, color = "#222", lh = 1.35) => { x.font = `${weight} ${size}px ${font}`; x.fillStyle = color; const words = String(text).split(/\s+/); let line = ""; for (const w of words) { const t = line ? line + " " + w : w; if (x.measureText(t).width > maxW && line) { x.fillText(line, X, y); y += size * lh; line = w; } else line = t; } if (line) { x.fillText(line, X, y); y += size * lh; } };
+    // Cover
+    newPage();
+    x.fillStyle = "#1d1a17"; x.font = `700 54px ${disp}`; x.fillText(title, M, y + 50); y += 90;
+    x.fillStyle = "#b0305a"; x.font = `600 28px ${font}`; x.fillText("Stitch guide" + (g.by ? ` · by ${g.by}` : ""), M, y); y += 44;
+    x.fillStyle = "#555"; x.font = `400 24px ${font}`; x.fillText(`${d.w} × ${d.h} stitches · ${(d.w / S.mesh).toFixed(2)} × ${(d.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh`, M, y); y += 40;
+    const prev = stitchedCanvas(1500), maxW = PW - 2 * M, maxH = PH - y - 160, sc = Math.min(maxW / prev.width, maxH / prev.height);
+    const pw = prev.width * sc, ph = prev.height * sc; x.drawImage(prev, M + (maxW - pw) / 2, y, pw, ph); y += ph + 30;
+    wrap("The picture shows the stitches you'll use in each area. Stitch the areas in the order listed, starting with the details and finishing with the background.", M, maxW, 22, 400, "#555");
+    await endPage();
+    // Thread list
+    newPage(); x.fillStyle = "#1d1a17"; x.font = `700 36px ${disp}`; x.fillText("Threads and stitches", M, y + 30); y += 80;
+    const cols = [M, M + 70, M + 330, M + 610, M + 850];
+    x.font = `700 20px ${font}`; x.fillStyle = "#777"; ["", "Area", "Stitch", "Thread", "Strands · amount"].forEach((h, k) => x.fillText(h, cols[k], y)); y += 14;
+    x.strokeStyle = "#ddd"; x.lineWidth = 2; x.beginPath(); x.moveTo(M, y); x.lineTo(PW - M, y); x.stroke(); y += 40;
+    for (const ar of areas) {
+      if (y > PH - 160) { await endPage(); newPage(); y += 20; }
+      x.fillStyle = ar.k; x.fillRect(cols[0], y - 30, 44, 44); x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(cols[0], y - 30, 44, 44);
+      const st = STITCHES[ar.a.stitch] || STITCHES.basketweave, fit = (t, w) => { let s = String(t); while (s.length > 3 && x.measureText(s).width > w) s = s.slice(0, -2); return s === String(t) ? s : s.trim() + "…"; };
+      x.fillStyle = "#222"; x.font = `600 22px ${font}`; x.fillText(fit(ar.a.name || ar.dm[1], 250), cols[1], y);
+      x.font = `400 22px ${font}`; x.fillText(fit(st.name, 270), cols[2], y);
+      x.fillText(fit(`${ar.a.thread}${ar.a.code ? " " + ar.a.code : ""}`, 230), cols[3], y);
+      const strands = ar.a.strands || sgStrands(ar.a.stitch, S.mesh) + " strands", sk = sgSkeins(ar, S.mesh);
+      x.fillText(fit(/floss/i.test(ar.a.thread) ? `${String(strands).replace(/\s*strands?$/i, "")} strands${sk ? " · " + sk.replace("about ", "~") : ""}` : (ar.a.strands || "as needed"), PW - M - cols[4]), cols[4], y);
+      y += 66;
+    }
+    y += 10; wrap(`Strand counts are for ${S.mesh} mesh: add a strand or two if the canvas shows through. Amounts are rough: buy a little extra.`, M, PW - 2 * M, 20, 400, "#777");
+    await endPage();
+    // One block per area: diagram, how-to and where it goes.
+    newPage();
+    for (let k = 0; k < areas.length; k++) {
+      const ar = areas[k], st = STITCHES[ar.a.stitch] || STITCHES.basketweave, blockH = 420;
+      if (y + blockH > PH - 100) { await endPage(); newPage(); }
+      const top = y;
+      x.fillStyle = ar.k; x.fillRect(M, top, 36, 36); x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(M, top, 36, 36);
+      x.fillStyle = "#1d1a17"; x.font = `700 30px ${disp}`; x.fillText(`${k + 1}. ${ar.a.name || ar.dm[1]}`, M + 52, top + 30);
+      drawDiagram(x, ar.a.stitch, M, top + 60, 300, ar.c);
+      // Where: the design with this area in full color, the rest faded.
+      const mp = 300, s = Math.max(1, Math.floor(mp / Math.max(d.w, d.h))), mc = document.createElement("canvas"); mc.width = d.w * s; mc.height = d.h * s; const mx = mc.getContext("2d");
+      mx.fillStyle = "#f4efe6"; mx.fillRect(0, 0, mc.width, mc.height);
+      for (let i = 0; i < d.px.length; i++) { const v = d.px[i]; if (v < 0) continue; const col = d.pal[v]; mx.fillStyle = v === ar.i ? hex(col) : hex(col.map(t => Math.round(t * 0.18 + 235 * 0.82))); mx.fillRect((i % d.w) * s, ((i / d.w) | 0) * s, s, s); }
+      const ms = Math.min(mp / mc.width, mp / mc.height); x.imageSmoothingEnabled = false; x.drawImage(mc, PW - M - mc.width * ms, top + 60, mc.width * ms, mc.height * ms); x.imageSmoothingEnabled = true;
+      x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("Where it goes", PW - M - mc.width * ms / 2, top + 60 + mc.height * ms + 26); x.fillText("How to stitch it", M + 150, top + 386); x.textAlign = "left";
+      const TX = M + 330, TW = PW - 2 * M - 330 - 330; y = top + 84;
+      wrap(st.name, TX, TW, 26, 700, "#b0305a");
+      const strands = ar.a.strands || sgStrands(ar.a.stitch, S.mesh) + " strands";
+      wrap(`${ar.a.thread}${ar.a.code ? " " + ar.a.code : ""}${/floss/i.test(ar.a.thread) ? ` · ${String(strands).replace(/\s*strands?$/i, "")} strands` : ar.a.strands ? " · " + ar.a.strands : ""}`, TX, TW, 22, 600, "#222");
+      y += 6; wrap(st.how, TX, TW, 20, 400, "#333");
+      if (ar.a.notes) { y += 4; wrap("Note: " + ar.a.notes, TX, TW, 20, 600, "#333"); }
+      y = top + blockH; x.strokeStyle = "#eee"; x.lineWidth = 2; x.beginPath(); x.moveTo(M, y - 14); x.lineTo(PW - M, y - 14); x.stroke(); y += 10;
+    }
+    await endPage();
+    busy(false);
+    await saveFile(safeName(title) + " stitch guide.pdf", pdfFromCanvases(pages));
+  } catch (e) { busy(false); toast("The stitch guide couldn't be made: " + (e && e.message || e), 6000); }
+}
+function openGuide() {
+  if (!S.design) { toast("Open or start a design first, then make its stitch guide."); return; }
+  renderGuideDlg(); $("sgDlg").showModal();
+}
+document.querySelectorAll("[data-sguide]").forEach(b => b.onclick = openGuide);
+$("sgTitle").oninput = saveGuide; $("sgBy").oninput = saveGuide;
+$("sgAll").onchange = () => { const v = $("sgAll").value; if (!v) return; guideAreas().forEach(ar => ar.a.stitch = v); $("sgAll").value = ""; saveGuide(); renderGuideDlg(); };
+$("sgPdf").onclick = guidePdf;
+$("sgClose").onclick = () => $("sgDlg").close();
+{ const dl = $("sgThreadList"); SG_THREADS.forEach(t => { const o = document.createElement("option"); o.value = t; dl.appendChild(o); }); const sa = $("sgAll"); for (const id in STITCHES) { const o = document.createElement("option"); o.value = id; o.textContent = STITCHES[id].name; sa.appendChild(o); } }
 </script>
