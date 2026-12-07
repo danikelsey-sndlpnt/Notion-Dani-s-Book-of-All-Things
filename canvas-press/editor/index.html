@@ -285,6 +285,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
 .dlg-in h3 { font-family: var(--display); font-weight: 600; font-size: 17px; margin: 0; color: var(--ink); letter-spacing: 0; text-transform: none; }
 .dmcGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; max-height: 46vh; overflow: auto; padding: 2px; }
 .dmcGrid .sw { font-family: var(--body); }
+.brandTabs { gap: 6px; margin-bottom: 8px; }
+.brandTabs .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.myThreads { margin-top: 12px; border-top: 1px solid rgba(127,127,127,.3); padding-top: 8px; }
+.myAdd { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.myAdd label { display: flex; flex-direction: column; font-size: 13px; gap: 2px; }
+.myAdd input[type=text] { width: 110px; }
 .dlg-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 #iniPrev { width: 100%; height: 120px; background: var(--stage); border-radius: 10px; display: block; }
 .credit { font-size: 11px; color: var(--muted); margin: 0; }
@@ -1112,10 +1118,39 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
 </dialog>
 <dialog class="dlg" id="dmcDlg" aria-labelledby="dmcTitle">
   <div class="dlg-in">
-    <h3 id="dmcTitle">Pick a DMC color</h3>
+    <h3 id="dmcTitle">Pick a thread color</h3>
+    <div class="row brandTabs" id="brandTabs" role="group" aria-label="Thread brand"></div>
     <input type="text" id="dmcSearch" placeholder="Search by number or name, like 321 or blue" autocomplete="off">
     <p class="hint" id="dmcHint">Closest matches first.</p>
     <div class="dmcGrid" id="dmcGrid"></div>
+    <div class="row" id="myBrandTools" hidden>
+      <button class="btn small" id="myAllTo" type="button">Change every design color to the closest of these</button>
+      <label class="tog"><input type="checkbox" id="myRemove"> Tap a color to remove it</label>
+    </div>
+    <details class="myThreads" id="myThreads">
+      <summary><b>Add my own threads</b> (Milan, Tilli Tomas, Planet Earth…)</summary>
+      <p class="hint">Add each color once; it's saved on this device. Colors you pick from your brand show its number on the palette, color key, chart and stitch guide. Files for StitchAlign still use the closest DMC.</p>
+      <div class="myAdd">
+        <label>Brand <input type="text" id="myBrand" value="Milan" autocomplete="off"></label>
+        <label>Number <input type="text" id="myCode" placeholder="1520" autocomplete="off"></label>
+        <label>Name <input type="text" id="myName" placeholder="optional" autocomplete="off"></label>
+        <label>Color <input type="color" id="myColor" value="#c72b3b"></label>
+      </div>
+      <div class="row">
+        <button class="btn small primary" id="myAddOne" type="button">Add this thread</button>
+        <label class="btn small file-btn">Take the color from a photo<input type="file" id="myPhoto" accept="image/*"></label>
+        <button class="btn small" id="myFromDmc" type="button">Same color as a DMC…</button>
+      </div>
+      <div id="myPhotoBox" hidden><p class="hint">Tap the thread in the photo. For true color, take the photo in daylight on white paper.</p><canvas id="myPhotoCv" style="max-width:100%;cursor:crosshair;touch-action:manipulation"></canvas></div>
+      <p class="hint" style="margin-top:10px"><b>Or paste a list</b>, one thread per line: number, name, and a color code (#E8735A) or the matching DMC (DMC 351). For example: <code>1520, Coral, DMC 351</code></p>
+      <textarea id="myList" rows="4" style="width:100%" placeholder="1520, Coral, DMC 351&#10;1521, Sky, #8FB8DE"></textarea>
+      <div class="row">
+        <button class="btn small" id="myAddList" type="button">Add the list</button>
+        <label class="btn small file-btn">Load a list file (.csv)<input type="file" id="myLoad" accept=".csv,.txt,text/csv,text/plain"></label>
+        <button class="btn small" id="mySave" type="button">Save my threads as a file</button>
+      </div>
+      <p class="hint" id="myNote"></p>
+    </details>
     <div class="dlg-foot"><button class="btn small" id="dmcCancel" type="button">Cancel</button></div>
   </div>
 </dialog>
@@ -1316,7 +1351,7 @@ function nearestDmc(c, n = 1) {
   const out = n === 1 ? DMC[ds[0][0]] : ds.slice(0, n).map(x => DMC[x[0]]);
   dmcCache.set(key, out); return out;
 }
-const dmcLabel = d => `DMC ${d[0]}`;
+const dmcLabel = d => `${d[4] || "DMC"} ${d[0]}`;
 function adjustColor(c) {
   if (S.adj.raw) return c;
   let [L, a, b] = rgb2lab(c[0], c[1], c[2]);
@@ -1327,7 +1362,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-a";
+const APP_VERSION = "2026.12.08-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -1806,7 +1841,7 @@ function renderColorToggles(counts) {
   const have = new Set(d.pal.map(hex)); for (const h of [...S.hiddenCols]) if (!have.has(h)) S.hiddenCols.delete(h);
   const t = document.createElement("span"); t.textContent = "Show:"; box.appendChild(t);
   d.pal.forEach((c, i) => {
-    const h = hex(c), dm = nearestDmc(c), on = !S.hiddenCols.has(h);
+    const h = hex(c), dm = threadOf(c), on = !S.hiddenCols.has(h);
     const l = document.createElement("label"); l.className = on ? "" : "off"; l.title = `${dmcLabel(dm)} ${dm[1]} · ${counts ? counts[i] : ""} stitches`;
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = on; cb.setAttribute("aria-label", `Show ${dmcLabel(dm)}`);
     cb.onchange = () => { if (cb.checked) S.hiddenCols.delete(h); else S.hiddenCols.add(h); refreshColors(); };
@@ -1834,7 +1869,7 @@ function renderPalette() {
   const counts = new Int32Array(d.pal.length); let empty = 0;
   for (const v of d.px) v >= 0 ? counts[v]++ : empty++;
   d.pal.forEach((c, i) => {
-    const dm = nearestDmc(c);
+    const dm = threadOf(c);
     const b = document.createElement("button"); b.className = "sw"; b.setAttribute("aria-pressed", i === S.sel);
     b.title = `${dmcLabel(dm)} ${dm[1]} · ${counts[i]} stitches`;
     b.innerHTML = `<i style="background:${hex(c)}"></i><span class="dm">${dm[0]}</span>${counts[i]}`;
@@ -1847,7 +1882,7 @@ function renderPalette() {
   box.appendChild(ub);
   const qp = $("qpal"); qp.textContent = "";
   d.pal.forEach((c, i) => {
-    const b = document.createElement("button"); b.className = "qsw"; b.style.background = hex(c); b.title = `${dmcLabel(nearestDmc(c))} ${nearestDmc(c)[1]}`;
+    const b = document.createElement("button"); b.className = "qsw"; b.style.background = hex(c); b.title = `${dmcLabel(threadOf(c))} ${threadOf(c)[1]}`;
     b.setAttribute("aria-pressed", i === S.sel && S.tool !== "erase"); b.setAttribute("aria-label", b.title);
     b.onclick = () => { if (recolorMotif(i)) return; S.sel = i; if (S.tool !== "fill") setTool("paint"); else renderPalette(); };
     qp.appendChild(b);
@@ -1855,20 +1890,20 @@ function renderPalette() {
   renderColorToggles(counts);
   const sb = $("selbox"); sb.textContent = "";
   if (!d.pal.length) { sb.innerHTML = `<span class="hint">No colors yet. Add one below.</span>`; return; }
-  const c = d.pal[S.sel] || d.pal[0], dm = nearestDmc(c);
+  const c = d.pal[S.sel] || d.pal[0], dm = threadOf(c);
   const picker = document.createElement("input"); picker.type = "color"; picker.value = hex(c); picker.id = "selColor"; picker.setAttribute("aria-label", "Change this color");
   picker.oninput = () => { d.pal[S.sel] = unhex(picker.value); designDirty(); renderView(); };
   picker.onfocus = () => { pushUndo(); S.edited = true; };
   const lbl = document.createElement("span"); lbl.style.flex = "1 1 160px";
   lbl.innerHTML = `<b></b> · ${counts[S.sel] || 0} stitches`; lbl.querySelector("b").textContent = `${dmcLabel(dm)} ${dm[1]}`;
-  const pickDmc = document.createElement("button"); pickDmc.className = "btn small"; pickDmc.textContent = "Pick DMC";
+  const pickDmc = document.createElement("button"); pickDmc.className = "btn small"; pickDmc.textContent = MYT.length ? "Pick thread" : "Pick DMC";
   pickDmc.onclick = () => openDmc(c, dmc => { pushUndo(); S.edited = true; d.pal[S.sel] = unhex("#" + dmc[2]); designDirty(); renderView(); });
   const rb = document.createElement("button"); rb.className = "btn small"; rb.textContent = "Replace all with…"; rb.setAttribute("aria-expanded", "false");
   const pop = document.createElement("div"); pop.className = "repl"; pop.hidden = true;
   pop.innerHTML = `<p>Every stitch of this color changes to:</p>`;
   const choose = to => { pushUndo(); S.edited = true; d.px = d.px.map(v => v === S.sel ? to : v); const cp = compactPalette(d); d.pal = cp.pal; d.px = cp.px; S.sel = 0; designDirty(); renderView(); };
   d.pal.forEach((p2, i) => {
-    if (i === S.sel) return; const dd = nearestDmc(p2);
+    if (i === S.sel) return; const dd = threadOf(p2);
     const bt = document.createElement("button"); bt.className = "sw"; bt.title = `${dmcLabel(dd)} ${dd[1]}`;
     bt.innerHTML = `<i style="background:${hex(p2)}"></i><span class="dm">${dd[0]}</span>${counts[i]}`; bt.onclick = () => choose(i); pop.appendChild(bt);
   });
@@ -1879,24 +1914,124 @@ function renderPalette() {
 }
 
 /* ---------------- DMC picker ---------------- */
-let dmcCb = null, dmcNear = [];
+let dmcCb = null, dmcNear = [], dmcBrand = "DMC";
 function showDialog(dl) { try { dl.showModal(); } catch (e) { dl.setAttribute("open", ""); } }
 function openDmc(cur, cb) {
-  dmcCb = cb; dmcNear = cur ? nearestDmc(cur, 12) : [];
-  $("dmcSearch").value = ""; renderDmc(); showDialog($("dmcDlg"));
+  dmcCb = cb; dmcCur = cur || null; dmcNear = cur ? nearestDmc(cur, 12) : [];
+  if (dmcBrand !== "DMC" && !myBrands().includes(dmcBrand)) dmcBrand = "DMC";
+  $("dmcSearch").value = ""; $("myRemove").checked = false; renderDmc(); showDialog($("dmcDlg"));
   setTimeout(() => $("dmcSearch").focus(), 50);
 }
+let dmcCur = null;
 function renderDmc() {
+  const tabs = $("brandTabs"), brands = myBrands(); tabs.textContent = ""; tabs.hidden = !brands.length;
+  ["DMC", ...brands].forEach(bn => { const t = document.createElement("button"); t.type = "button"; t.className = "btn small"; t.textContent = bn; t.setAttribute("aria-pressed", bn === dmcBrand); t.onclick = () => { dmcBrand = bn; $("myBrand").value = bn === "DMC" ? ($("myBrand").value || "Milan") : bn; renderDmc(); }; tabs.appendChild(t); });
+  const own = dmcBrand !== "DMC", all = own ? MYT.filter(t => t[4] === dmcBrand) : DMC, nm = own ? dmcBrand : "DMC";
+  $("myBrandTools").hidden = !own || !dmcCb; $("dmcTitle").textContent = `Pick a ${nm} color`;
+  const near = !own ? dmcNear : dmcCur ? nearestIn(all, dmcCur, 12) : [];
   const q = $("dmcSearch").value.trim().toLowerCase(), g = $("dmcGrid"); g.textContent = "";
   let list;
-  if (!q) { list = dmcNear.length ? dmcNear.concat(DMC.filter(d => !dmcNear.includes(d))) : DMC; $("dmcHint").textContent = dmcNear.length ? "Closest matches first, then every DMC color." : "Every DMC color."; }
-  else { list = DMC.filter(d => d[0].toLowerCase().startsWith(q) || d[1].toLowerCase().includes(q)); $("dmcHint").textContent = list.length ? `${list.length} match${list.length === 1 ? "" : "es"}.` : "No DMC color matches that."; }
+  if (!q) { list = near.length ? near.concat(all.filter(d => !near.includes(d))) : all; $("dmcHint").textContent = own && !all.length ? `No ${nm} colors yet.` : near.length ? `Closest matches first, then every ${nm} color.` : `Every ${nm} color.`; }
+  else { list = all.filter(d => d[0].toLowerCase().startsWith(q) || d[1].toLowerCase().includes(q)); $("dmcHint").textContent = list.length ? `${list.length} match${list.length === 1 ? "" : "es"}.` : `No ${nm} color matches that.`; }
   list.forEach(dc => {
     const b = document.createElement("button"); b.className = "sw"; b.type = "button"; b.title = `${dmcLabel(dc)} ${dc[1]}`;
     b.innerHTML = `<i style="background:#${dc[2]}"></i><span class="dm"></span>`; b.querySelector(".dm").textContent = dc[0];
-    b.onclick = () => { $("dmcDlg").close(); const cb = dmcCb; dmcCb = null; if (cb) cb(dc); };
+    b.onclick = () => {
+      if (own && $("myRemove").checked) { MYT = MYT.filter(t => t !== dc); saveMyThreads(); renderDmc(); return; }
+      $("dmcDlg").close(); const cb = dmcCb; dmcCb = null; if (cb) cb(dc);
+    };
     g.appendChild(b);
   });
+}
+
+/* ---------------- My own thread brands (Milan, etc.) ----------------
+   Saved as [number, name, hex, 0, brand], the same shape as a DMC entry plus the brand. A design color that is exactly
+   one of these shows that thread's number; anything else shows the closest DMC. Exports for stitching apps stay DMC. */
+let MYT = (store.get("ccp-threads") || []).filter(t => Array.isArray(t) && t[0] && /^[0-9a-f]{6}$/i.test(t[2]) && t[4]);
+const myBrands = () => [...new Set(MYT.map(t => t[4]))];
+function saveMyThreads() { store.set("ccp-threads", MYT); myIdx = null; if (S.design) renderView(); }
+let myIdx = null;
+function threadOf(c) {
+  if (MYT.length) { if (!myIdx) myIdx = new Map(MYT.map(t => [t[2].toLowerCase(), t])); const t = myIdx.get(hex(c).slice(1).toLowerCase()); if (t) return t; }
+  return nearestDmc(c);
+}
+function nearestIn(list, c, n) {
+  const L = rgb2lab(c[0], c[1], c[2]);
+  return list.map(t => { const l = rgb2lab(...unhex("#" + t[2])); return [t, (l[0] - L[0]) ** 2 + (l[1] - L[1]) ** 2 + (l[2] - L[2]) ** 2]; }).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
+}
+function addMyThread(brand, code, name, hx) {
+  brand = String(brand || "").trim(); code = String(code || "").trim(); hx = String(hx || "").replace("#", "").toLowerCase();
+  if (!brand || !code || !/^[0-9a-f]{6}$/.test(hx)) return false;
+  if (brand.toUpperCase() === "DMC") brand = "My DMC";
+  // Two threads can't share one exact color (the app tells them apart by color): nudge the new one by one step.
+  const taken = new Set(MYT.filter(t => !(t[4] === brand && t[0] === code)).map(t => t[2]));
+  while (taken.has(hx)) { const v = unhex("#" + hx); v[2] = v[2] < 255 ? v[2] + 1 : v[2] - 1; hx = hex(v).slice(1).toLowerCase(); }
+  MYT = MYT.filter(t => !(t[4] === brand && t[0] === code)); MYT.push([code, String(name || "").trim(), hx, 0, brand]); return true;
+}
+// One thread per line: number, name, and a color (#hex) or the matching DMC ("DMC 351"). A CSV with a header row
+// (brand, number, name, color/hex, dmc) works too, like the file "Save my threads" writes.
+function parseMyList(text, brand) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean); let added = 0, skipped = 0, cols = null;
+  const split = l => (l.includes("\t") ? l.split("\t") : l.split(",")).map(x => x.trim().replace(/^"|"$/g, ""));
+  if (lines.length && /\b(number|code|no\.?|#)\b/i.test(lines[0]) && /,|\t/.test(lines[0])) { const h = split(lines.shift()).map(x => x.toLowerCase()); cols = { brand: h.findIndex(x => /brand|maker/.test(x)), code: h.findIndex(x => /number|code|^no|^#$/.test(x)), name: h.findIndex(x => /name|description/.test(x)), hex: h.findIndex(x => /color|colour|hex/.test(x)), dmc: h.findIndex(x => /dmc/.test(x)) }; }
+  for (const l of lines) {
+    let code, name, hx = null, br = brand;
+    if (cols) {
+      const f = split(l), get = i => i >= 0 ? (f[i] || "") : "";
+      code = get(cols.code); name = get(cols.name); if (get(cols.brand)) br = get(cols.brand);
+      const hm = get(cols.hex).match(/#?([0-9a-f]{6})\b/i); if (hm) hx = hm[1];
+      if (!hx) { const dm = dmcByCode(get(cols.dmc).replace(/^dmc\s*/i, "")); if (dm) hx = dm[2]; }
+    } else {
+      let rest = l; const hm = rest.match(/#([0-9a-f]{6})\b/i) || rest.match(/(?:^|[\s,])([0-9a-f]{6})$/i);
+      if (hm) { hx = hm[1]; rest = rest.replace(hm[0], " "); }
+      const dm = rest.match(/\bDMC\s*#?\s*(B5200|BLANC|ECRU|\d{1,4})\b/i);
+      if (dm) { if (!hx && dmcByCode(dm[1])) hx = dmcByCode(dm[1])[2]; rest = rest.replace(dm[0], " "); }
+      const f = rest.split(/[,\t]| - /).map(x => x.trim()).filter(Boolean);
+      if (f.length === 1) { const m = f[0].match(/^(\S+)\s+(.*)$/); code = m ? m[1] : f[0]; name = m ? m[2] : ""; } else { code = f[0]; name = f.slice(1).join(" "); }
+    }
+    if (code && hx && addMyThread(br, code.replace(/^#/, ""), name, hx)) added++; else skipped++;
+  }
+  saveMyThreads(); return { added, skipped };
+}
+function myThreadsCsv() {
+  const q = v => /[",]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
+  return "brand,number,name,color,closest dmc\n" + MYT.map(t => [t[4], t[0], t[1], "#" + t[2].toUpperCase(), nearestDmc(unhex("#" + t[2]))[0]].map(q).join(",")).join("\n") + "\n";
+}
+function myNote(msg) { $("myNote").textContent = msg || (MYT.length ? `Saved on this device: ${myBrands().map(b => `${MYT.filter(t => t[4] === b).length} ${b}`).join(", ")}.` : ""); }
+function myThreadsWire() {
+  $("myAddOne").onclick = () => {
+    const br = $("myBrand").value, code = $("myCode").value;
+    if (!br.trim() || !code.trim()) { myNote("Type the brand and the thread's number first."); return; }
+    addMyThread(br, code, $("myName").value, $("myColor").value); saveMyThreads();
+    dmcBrand = br.trim().toUpperCase() === "DMC" ? "My DMC" : br.trim(); $("myCode").value = ""; $("myName").value = "";
+    renderDmc(); myNote(`Added ${dmcBrand} ${code.trim()}. ` + `${MYT.filter(t => t[4] === dmcBrand).length} ${dmcBrand} colors saved.`); $("myCode").focus();
+  };
+  $("myFromDmc").onclick = () => {
+    const back = { cb: dmcCb, cur: dmcCur }, br = dmcBrand; dmcBrand = "DMC"; $("dmcDlg").close();
+    openDmc(unhex($("myColor").value), dm => { $("myColor").value = "#" + dm[2]; if (!$("myName").value) $("myName").placeholder = `like DMC ${dm[0]}`; dmcCb = back.cb; dmcCur = back.cur; dmcBrand = br; showDialog($("dmcDlg")); $("myThreads").open = true; renderDmc(); });
+  };
+  $("myAddList").onclick = () => { const r = parseMyList($("myList").value, $("myBrand").value.trim() || "Milan"); if (r.added) { $("myList").value = ""; dmcBrand = myBrands().includes($("myBrand").value.trim()) ? $("myBrand").value.trim() : myBrands()[0]; } renderDmc(); myNote(`Added ${r.added} thread${r.added === 1 ? "" : "s"}.` + (r.skipped ? ` ${r.skipped} line${r.skipped === 1 ? "" : "s"} skipped (each needs a number and a #color or DMC number).` : "")); };
+  $("myLoad").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const r = parseMyList(await f.text(), $("myBrand").value.trim() || "Milan"); if (r.added && dmcBrand === "DMC") dmcBrand = myBrands()[0]; renderDmc(); myNote(`Loaded ${r.added} thread${r.added === 1 ? "" : "s"} from ${f.name}.` + (r.skipped ? ` ${r.skipped} skipped.` : "")); };
+  $("mySave").onclick = () => { if (!MYT.length) { myNote("No threads added yet."); return; } saveFile("my-threads.csv", new Blob([myThreadsCsv()], { type: "text/csv" })); myNote("Saved my-threads.csv. Load it in the other app (Canvas Press or Stitch Editor) or on another device."); };
+  $("myPhoto").onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const img = await loadImageFile(f), cv = $("myPhotoCv"), k = Math.min(1, 900 / Math.max(img.width, img.height));
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); $("myPhotoBox").hidden = false;
+  };
+  $("myPhotoCv").onclick = e => {
+    const cv = $("myPhotoCv"), r = cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) * cv.width / r.width), y = Math.round((e.clientY - r.top) * cv.height / r.height);
+    const R = 4, d = cv.getContext("2d").getImageData(Math.max(0, x - R), Math.max(0, y - R), 2 * R + 1, 2 * R + 1).data, ch = [[], [], []];
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) ch[j].push(d[i + j]);
+    const med = ch.map(a => a.sort((p, q) => p - q)[a.length >> 1]); $("myColor").value = hex(med);
+    myNote(`Color taken: ${hex(med)} (closest DMC ${nearestDmc(med)[0]}). Type the number and tap Add this thread.`);
+  };
+  $("myAllTo").onclick = () => {
+    const d = S.design, list = MYT.filter(t => t[4] === dmcBrand); if (!d || !list.length) return;
+    pushUndo(); S.edited = true; d.pal = d.pal.map(c => unhex("#" + nearestIn(list, c, 1)[0][2]));
+    const cp = compactPalette(d); d.pal = cp.pal; d.px = cp.px; S.sel = 0; $("dmcDlg").close(); dmcCb = null; designDirty(); renderView();
+    toast(`Every color is now the closest ${dmcBrand} thread (${d.pal.length} colors). Undo takes it back.`, 5000);
+  };
+  $("myThreads").ontoggle = () => myNote();
 }
 
 function syncSizeInputs() {
@@ -3447,7 +3582,7 @@ function legendCells() {
     const c0 = pos === "right" ? d.w + LEG_GAP + lane * (LEG_SW + 9) : n * (LEG_SW + 8);
     const r0 = pos === "right" ? n * step : d.h + Math.max(LEG_GAP, iniBelow + LEG_GAP) + lane * step;
     for (let y = 0; y < LEG_SW; y++) for (let x = 0; x < LEG_SW; x++) cells.set((c0 + x) + "," + (r0 + y), v);
-    labels.push({ c: c0 + LEG_SW + 1, r: r0, v, text: "DMC " + nearestDmc(d.pal[v])[0] });
+    labels.push({ c: c0 + LEG_SW + 1, r: r0, v, text: dmcLabel(threadOf(d.pal[v])) });
   });
   return { cells, labels };
 }
@@ -4411,7 +4546,7 @@ function showTextBar(on) {
 function renderTbColors() {
   const box = $("tbCols"), st = S.stamp; box.textContent = ""; box.hidden = !(st && st.motif && S.design);
   if (box.hidden) return;
-  S.design.pal.forEach((c, i) => { const b = document.createElement("button"); b.style.background = hex(c); b.title = `${dmcLabel(nearestDmc(c))} ${nearestDmc(c)[1]}`; b.setAttribute("aria-label", "Color " + b.title); b.setAttribute("aria-pressed", hex(c) === hex(st.motif.main)); b.onclick = () => { recolorMotif(i); renderTbColors(); }; box.appendChild(b); });
+  S.design.pal.forEach((c, i) => { const b = document.createElement("button"); b.style.background = hex(c); b.title = `${dmcLabel(threadOf(c))} ${threadOf(c)[1]}`; b.setAttribute("aria-label", "Color " + b.title); b.setAttribute("aria-pressed", hex(c) === hex(st.motif.main)); b.onclick = () => { recolorMotif(i); renderTbColors(); }; box.appendChild(b); });
 }
 function endText() { const clip = !!(S.stamp && S.stamp.clip && !S.stamp.motif); S.stamp = null; S.stampPos = null; showTextBar(false); setTool(clip ? "select" : "paint"); renderView(); }
 let iniDraft = null;
@@ -4423,7 +4558,7 @@ function iniFromForm() {
 }
 async function drawIniPreview() {
   const ini = iniFromForm(); $("iniHOut").textContent = `${ini.h} stitches (${(ini.h / (S.canvasMesh || S.mesh)).toFixed(2)} in)`;
-  const dm = nearestDmc(ini.color); $("iniColorName").textContent = `${dmcLabel(dm)} ${dm[1]}`;
+  const dm = threadOf(ini.color); $("iniColorName").textContent = `${dmcLabel(dm)} ${dm[1]}`;
   const cv = $("iniPrev"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const x = cv.getContext("2d"); x.fillStyle = "#4E4854"; x.fillRect(0, 0, cv.width, cv.height);
@@ -4445,7 +4580,7 @@ function renderIniSwatches() {
   const box = $("iniPal"); box.textContent = "";
   const opts = (S.design ? S.design.pal : []).slice(0, 16);
   opts.forEach(c => {
-    const dm = nearestDmc(c), b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.title = `${dmcLabel(dm)} ${dm[1]}`;
+    const dm = threadOf(c), b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.title = `${dmcLabel(dm)} ${dm[1]}`;
     b.setAttribute("aria-pressed", hex(c) === hex(iniDraft.color));
     b.innerHTML = `<i style="background:${hex(c)}"></i><span class="dm">${dm[0]}</span>`;
     b.onclick = () => { iniDraft.color = c.slice(); $("iniColor").value = hex(c); renderIniSwatches(); drawIniPreview(); };
@@ -5665,7 +5800,7 @@ function rectParts(rs) {
   const by = new Map(); rs.forEach((r, i) => { const k = find(i); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
   return [...by.values()].sort((A, B) => Math.min(...A.map(r => r[1])) - Math.min(...B.map(r => r[1])) || Math.min(...A.map(r => r[0])) - Math.min(...B.map(r => r[0])));
 }
-const colorName = col => { try { return "DMC " + nearestDmc(unhex(col))[0]; } catch (e) { return col; } };
+const colorName = col => { try { return dmcLabel(threadOf(unhex(col))); } catch (e) { return col; } };
 // The SVG body for the rectangles (inches, file's top-left at x0, y0), grouped as chosen.
 function rectSvgBody(rects, x0, y0, group) {
   const mm = v => (v * 25.4).toFixed(3), box = (r, col) => `<rect x="${mm(r[0] - x0)}" y="${mm(r[1] - y0)}" width="${mm(r[2] - r[0])}" height="${mm(r[3] - r[1])}" fill="${col}"/>`;
@@ -5903,7 +6038,7 @@ function guideStitch() {
   pushUndo(); S.edited = true; let v = d.pal.findIndex(c => hex(c) === hex(col)); if (v < 0) { d.pal.push(col.slice()); v = d.pal.length - 1; }
   let n = 0, off = 0; for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) { off++; continue; } d.px[Y * d.w + X] = v; n++; }
   designDirty(); S.guide.cache = null; guideInfo(); renderView();
-  toast(`Stitched the ${S.guide.shape} in: ${n} stitches in ${dmcLabel(nearestDmc(col))}.` + (off ? ` ${off} fell outside the design frame; make the design ${g.N} × ${g.M} or larger to fit it all.` : " Undo takes it back."), 6000);
+  toast(`Stitched the ${S.guide.shape} in: ${n} stitches in ${dmcLabel(threadOf(col))}.` + (off ? ` ${off} fell outside the design frame; make the design ${g.N} × ${g.M} or larger to fit it all.` : " Undo takes it back."), 6000);
 }
 
 /* ---- Shapes: ready-made motifs at real size ---- */
@@ -6095,7 +6230,7 @@ function iniSummary() {
   const ini = S.initials, el = $("iniSummary");
   $("iniQuick").hidden = $("iniMoveRow").hidden = !(ini && ini.on && ini.text.trim());
   if (!ini || !ini.on || !ini.text.trim()) { el.textContent = "No initials."; $("iniOpen").textContent = "Add initials"; return; }
-  const dm = nearestDmc(ini.color), font = $("iniFont").querySelector(`option[value="${ini.font}"]`);
+  const dm = threadOf(ini.color), font = $("iniFont").querySelector(`option[value="${ini.font}"]`);
   const C = S.iniCells, moved = ini.dx || ini.dy;
   el.textContent = `"${ini.text.trim()}" · ${font ? font.textContent.replace(/ · .*$/, "").replace(/ \(.*\)/, "") : ini.font} · ${C ? C.h + " stitches tall" : ""} · ${dmcLabel(dm)} · ` + (moved ? "placed by hand" : `${ini.below} in below, ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}`);
   $("iniOpen").textContent = "Edit initials";
@@ -6106,10 +6241,10 @@ const ascii = t => String(t).normalize("NFD").replace(/[^\x20-\x7E]/g, "");
 async function colorKeyPdf() {
   const d = S.design; if (!d) { toast("Make a design first."); return; }
   const counts = new Int32Array(d.pal.length); let empty = 0; for (const v of d.px) v >= 0 ? counts[v]++ : empty++;
-  const rows = d.pal.map((c, i) => ({ c, dm: nearestDmc(c), n: counts[i], label: "" })).filter(r => r.n);
+  const rows = d.pal.map((c, i) => ({ c, dm: threadOf(c), n: counts[i], label: "" })).filter(r => r.n);
   if (S.initials && S.initials.on && S.iniCells) {
     const n = S.iniCells.cells.reduce((a, b) => a + b, 0);
-    rows.push({ c: S.initials.color, dm: nearestDmc(S.initials.color), n, label: "initials" });
+    rows.push({ c: S.initials.color, dm: threadOf(S.initials.color), n, label: "initials" });
   }
   // Design picture at the top, drawn in the canvas mesh look.
   const k = Math.max(4, Math.floor(1400 / Math.max(d.w, d.h))), pic = document.createElement("canvas");
@@ -6135,7 +6270,7 @@ async function colorKeyPdf() {
     const fill = (col, x) => `${(col[0] / 255).toFixed(3)} ${(col[1] / 255).toFixed(3)} ${(col[2] / 255).toFixed(3)} rg ${pt(x)} ${ptY(y + sh)} ${pt(sw)} ${pt(sh)} re f 0.6 G 0.5 w ${pt(x)} ${ptY(y + sh)} ${pt(sw)} ${pt(sh)} re S\n`;
     c += fill(r.c, x0) + fill(unhex("#" + r.dm[2]), x0 + sw + 0.1);
     const ty = y + sh * 0.72;
-    c += "0.1 g\n" + pdfText(x0 + 1.0, ty, 10, ascii(`DMC ${r.dm[0]}`)) + "0.3 g\n" + pdfText(x0 + 1.75, ty, 8.5, ascii(r.dm[1] + (r.label ? `  (${r.label})` : "")).slice(0, cols === 2 ? 26 : 60));
+    c += "0.1 g\n" + pdfText(x0 + 1.0, ty, 10, ascii(dmcLabel(r.dm))) + "0.3 g\n" + pdfText(x0 + 1.75, ty, 8.5, ascii(r.dm[1] + (r.label ? `  (${r.label})` : "")).slice(0, cols === 2 ? 26 : 60));
     c += "0.1 g\n" + pdfText(x0 + colW - 0.75, ty, 9, String(r.n));
   });
   if (empty) c += "0.35 g\n" + pdfText(0.75, 10.35, 8, ascii(`${empty} stitches are left unprinted (bare canvas).`));
@@ -6174,7 +6309,7 @@ async function patternPdf() {
   busy(true, "Building the pattern…", 0.2); await tick();
   try {
     const counts = new Int32Array(d.pal.length); let total = 0; for (const v of d.px) if (v >= 0) { counts[v]++; total++; }
-    const rows = d.pal.map((c, i) => ({ i, c, dm: nearestDmc(c), n: counts[i] })).filter(r => r.n).sort((a, b) => b.n - a.n);
+    const rows = d.pal.map((c, i) => ({ i, c, dm: threadOf(c), n: counts[i] })).filter(r => r.n).sort((a, b) => b.n - a.n);
     rows.forEach((r, k) => { r.sym = PATTERN_SYMBOLS[k % PATTERN_SYMBOLS.length] + (k >= PATTERN_SYMBOLS.length ? "'" : ""); r.lum = 0.3 * r.c[0] + 0.59 * r.c[1] + 0.11 * r.c[2]; });
     const byIdx = new Map(rows.map(r => [r.i, r]));
     const mesh = S.mesh, bd = S.canvasBorder || 2, name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, ""));
@@ -6200,12 +6335,12 @@ async function patternPdf() {
       let ty = Math.max(iy + ih, iy + 0.15 + info.length * 0.32) + 0.45;
       c += "0.1 g\n" + pdfText(0.75, ty, 11, "Color key"); ty += 0.12;
       const cols = rows.length > 22 ? 2 : 1, perCol = Math.ceil(rows.length / cols), rh = Math.min(0.27, (PAGE.h - 0.6 - ty) / Math.max(1, perCol)), colW = cols === 2 ? 3.55 : 7;
-      for (let cl = 0; cl < cols; cl++) { const x0 = 0.75 + cl * colW; c += "0.45 g\n" + pdfText(x0, ty + 0.12, 6.5, "SYMBOL") + pdfText(x0 + 0.55, ty + 0.12, 6.5, "DMC") + pdfText(x0 + 1.05, ty + 0.12, 6.5, "COLOR NAME") + pdfText(x0 + colW - 0.65, ty + 0.12, 6.5, "STITCHES"); }
+      for (let cl = 0; cl < cols; cl++) { const x0 = 0.75 + cl * colW; c += "0.45 g\n" + pdfText(x0, ty + 0.12, 6.5, "SYMBOL") + pdfText(x0 + 0.55, ty + 0.12, 6.5, rows.some(r => r.dm[4]) ? "THREAD" : "DMC") + pdfText(x0 + 1.05, ty + 0.12, 6.5, "COLOR NAME") + pdfText(x0 + colW - 0.65, ty + 0.12, 6.5, "STITCHES"); }
       rows.forEach((r, k2) => {
         const cl = Math.floor(k2 / perCol), x0 = 0.75 + cl * colW, y = ty + 0.2 + (k2 % perCol) * rh, sw = Math.min(0.22, rh - 0.04);
         c += `${pdfRgb(r.c)} rg ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
         const fs = sw * 72 * 0.72; c += (r.lum < 120 ? "1 g\n" : "0 g\n") + pdfText(x0 + sw / 2 - textW(r.sym, fs) / 2, y + sw * 0.78, fs, r.sym);
-        c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, ascii(r.dm[0])) + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii(r.dm[1]).slice(0, cols === 2 ? 24 : 60));
+        c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, ascii(r.dm[0])) + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii((r.dm[4] ? r.dm[4] + (r.dm[1] ? " - " : "") : "") + r.dm[1]).slice(0, cols === 2 ? 24 : 60));
         c += "0.1 g\n" + pdfText(x0 + colW - 0.65, y + sw * 0.75, 8.5, r.n.toLocaleString("en-US"));
       });
       c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, "DMC numbers are the closest match to each color; check them against real floss. Made with Sookie's Canvas Press.");
@@ -6293,13 +6428,13 @@ async function dotsCheatSheetPdf() {
   const sw0 = Math.min(0.42, colW * 0.12);
   c += "0.35 g\n"; for (let cl = 0; cl < cols; cl++) { const x0 = 0.6 + cl * colW; c += pdfText(x0 + 0.02, ty, 7, "DOT") + pdfText(x0 + 0.4, ty, 7, "PAINT") + pdfText(x0 + 0.4 + sw0 + 0.4, ty, 7, "DMC NUMBER AND NAME") + pdfText(x0 + colW - 0.75, ty, 7, "STITCHES"); }
   order.forEach((v, n) => {
-    const cl = Math.floor(n / per), x0 = 0.6 + cl * colW, y = ty + 0.1 + (n % per) * rowH, rr = Math.min(0.11, rowH * 0.35), col = ink[v], dm = nearestDmc(d.pal[v]), cx = x0 + 0.13, cyy = y + rowH / 2;
+    const cl = Math.floor(n / per), x0 = 0.6 + cl * colW, y = ty + 0.1 + (n % per) * rowH, rr = Math.min(0.11, rowH * 0.35), col = ink[v], dm = threadOf(d.pal[v]), cx = x0 + 0.13, cyy = y + rowH / 2;
     const K = 0.5523 * rr, X = +pt(cx), Y = +ptY(cyy), R = +pt(rr), Kp = +pt(K);
     c += `${(col[0] / 255).toFixed(3)} ${(col[1] / 255).toFixed(3)} ${(col[2] / 255).toFixed(3)} rg ${X + R} ${Y} m ${X + R} ${Y + Kp} ${X + Kp} ${Y + R} ${X} ${Y + R} c ${X - Kp} ${Y + R} ${X - R} ${Y + Kp} ${X - R} ${Y} c ${X - R} ${Y - Kp} ${X - Kp} ${Y - R} ${X} ${Y - R} c ${X + Kp} ${Y - R} ${X + R} ${Y - Kp} ${X + R} ${Y} c f\n`;
     const sw = Math.min(0.42, colW * 0.12), sh = rowH * 0.6, sx = x0 + 0.4, sy = y + (rowH - sh) / 2;
     c += `${(col[0] / 255).toFixed(3)} ${(col[1] / 255).toFixed(3)} ${(col[2] / 255).toFixed(3)} rg ${pt(sx)} ${ptY(sy + sh)} ${pt(sw)} ${pt(sh)} re f 0.6 G 0.5 w ${pt(sx)} ${ptY(sy + sh)} ${pt(sw)} ${pt(sh)} re S\n`;
     const t = cyy + 0.04;
-    c += "0.1 g\n" + pdfText(sx + sw + 0.12, t, 10, letter.get(v)) + pdfText(sx + sw + 0.4, t, 9.5, ascii(`DMC ${dm[0]}`)) + "0.3 g\n" + pdfText(sx + sw + 1.3, t, 8, ascii(dm[1]).slice(0, cols === 2 ? 16 : 45)) + "0.1 g\n" + pdfText(x0 + colW - 0.6, t, 9, String(counts[v]));
+    c += "0.1 g\n" + pdfText(sx + sw + 0.12, t, 10, letter.get(v)) + pdfText(sx + sw + 0.4, t, 9.5, ascii(dmcLabel(dm))) + "0.3 g\n" + pdfText(sx + sw + 1.3, t, 8, ascii(dm[1]).slice(0, cols === 2 ? 16 : 45)) + "0.1 g\n" + pdfText(x0 + colW - 0.6, t, 9, String(counts[v]));
   });
   c += "0.45 g\n" + pdfText(0.6, 10.7, 7, "Dot and paint colors are the colors the print uses; screen and print colors are approximate - check against real floss and paint. Made with Sookie's Canvas Press.");
   await saveFile(fileBase() + "-dots-cheat-sheet.pdf", buildPdf(c, imgs));
@@ -7094,7 +7229,7 @@ function splitPick(sx, sy) {
   if (!n) { toast("That spot is transparent."); return; }
   const col = [Math.round(rr / n), Math.round(gg / n), Math.round(bb / n)], L = rgb2lab(...col), dm = nearestDmc(col);
   let best = -1, bd = 1e9; d.pal.forEach((c, i) => { const M = rgb2lab(...c), e = Math.hypot(L[0] - M[0], L[1] - M[1], L[2] - M[2]); if (e < bd) { bd = e; best = i; } });
-  if (best >= 0 && bd < 4) { S.sel = best; setTool("paint"); renderPalette(); toast(`That's already in your palette (${dmcLabel(nearestDmc(d.pal[best]))}). Selected it for painting.`); return; }
+  if (best >= 0 && bd < 4) { S.sel = best; setTool("paint"); renderPalette(); toast(`That's already in your palette (${dmcLabel(threadOf(d.pal[best]))}). Selected it for painting.`); return; }
   pushUndo(); d.pal.push(col); S.sel = d.pal.length - 1; setTool("paint"); designDirty(); renderView();
   toast(`Added ${hex(col)} (closest ${dmcLabel(dm)} ${dm[1]}) and selected it. Paint with it on the right.`, 4500);
 }
@@ -8187,7 +8322,7 @@ $("libOpenFile").onchange = e => { const f = e.target.files[0]; e.target.value =
 $("libRestore").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreLibrary(f); };
 let toolBeforeMove = "paint";
 $("bigMove").onclick = () => { if (S.tool === "pan") setTool(toolBeforeMove || "paint"); else { toolBeforeMove = S.tool; setTool("pan"); } };
-$("dmcSearch").oninput = renderDmc; $("dmcCancel").onclick = () => $("dmcDlg").close();
+$("dmcSearch").oninput = renderDmc; myThreadsWire(); $("dmcCancel").onclick = () => $("dmcDlg").close();
 $("addDmc").onclick = () => S.design && openDmc(null, dm => { pushUndo(); S.edited = true; S.design.pal.push(unhex("#" + dm[2])); S.sel = S.design.pal.length - 1; setTool("paint"); designDirty(); });
 $("snapDmc").onclick = snapAllToDmc;
 $("saveKey").onclick = colorKeyPdf; $("saveKey2").onclick = colorKeyPdf; $("savePattern").onclick = patternPdf;
@@ -8309,8 +8444,10 @@ function guideAreas() {
   const d = S.design, g = S.sguide || (S.sguide = { title: "", by: "", areas: {} }), cnt = new Array(d.pal.length).fill(0);
   for (const v of d.px) if (v >= 0) cnt[v]++;
   return d.pal.map((c, i) => {
-    const k = hex(c), dm = nearestDmc(c); if (!cnt[i]) return null;
-    const a = g.areas[k] || (g.areas[k] = { name: dm[1] || "", stitch: "basketweave", thread: "DMC floss", code: dm[0], strands: "", notes: "" });
+    const k = hex(c), dm = threadOf(c); if (!cnt[i]) return null;
+    const a = g.areas[k] || (g.areas[k] = { name: dm[1] || "", stitch: "basketweave", thread: dm[4] || "DMC floss", code: dm[0], strands: "", notes: "" });
+    // A color later added as one of my threads: switch the untouched DMC default over to that thread.
+    if (dm[4] && a.thread === "DMC floss" && a.code === nearestDmc(c)[0]) { a.thread = dm[4]; a.code = dm[0]; if (a.name === nearestDmc(c)[1]) a.name = dm[1] || a.name; }
     return { i, k, c, dm, a, n: cnt[i] };
   }).filter(Boolean);
 }
@@ -8400,7 +8537,7 @@ function renderGuideDlg() {
     const strands = document.createElement("input"); strands.type = "text"; strands.className = "sgStr"; strands.value = ar.a.strands; strands.placeholder = sgStrands(ar.a.stitch, S.mesh) + " strands"; strands.setAttribute("aria-label", "Strands");
     const notes = document.createElement("input"); notes.type = "text"; notes.className = "sgNotes"; notes.value = ar.a.notes; notes.placeholder = "Notes (optional): stitch last, work diagonally…"; notes.setAttribute("aria-label", "Notes");
     const info = document.createElement("span"); info.className = "sgInfo";
-    const setInfo = () => { info.textContent = `${ar.n} squares · DMC ${ar.dm[0]}` + (sgSkeins(ar, S.mesh) ? " · " + sgSkeins(ar, S.mesh) : ""); const st = stockHas(ar.a); if (st != null) { const b = document.createElement("span"); b.className = st ? "ok" : "no"; b.textContent = st ? " · in your shop" : " · not in your Square list"; info.appendChild(b); } }; setInfo();
+    const setInfo = () => { info.textContent = `${ar.n} squares · ${dmcLabel(ar.dm)}` + (sgSkeins(ar, S.mesh) ? " · " + sgSkeins(ar, S.mesh) : ""); const st = stockHas(ar.a); if (st != null) { const b = document.createElement("span"); b.className = st ? "ok" : "no"; b.textContent = st ? " · in your shop" : " · not in your Square list"; info.appendChild(b); } }; setInfo();
     const close = document.createElement("label"); close.className = "sgClose" + (ar.a.close ? " has" : ""); close.textContent = ar.a.close ? "Close-up ✓" : "Close-up photo"; close.title = "A photo of this area stitched, for its section of the guide";
     const cf = document.createElement("input"); cf.type = "file"; cf.accept = "image/*"; close.appendChild(cf);
     cf.onchange = () => { const f = cf.files[0]; if (!f) return; shrinkPhoto(f, 700).then(u => { ar.a.close = u; saveGuide(); close.className = "sgClose has"; close.firstChild.textContent = "Close-up ✓"; toast("Close-up added to " + (ar.a.name || "this area") + "."); }).catch(e => toast(e.message)); };
