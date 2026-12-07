@@ -328,3 +328,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - Stitch guide **Pictures in the PDF** (kit safe by default, so nobody can paint the canvas from the guide):
   soft blurry cover picture and no area maps; your own cover photo and no maps; no pictures; or Full (stitched
   picture plus where each area goes).
+
+### 2026.12.07-c
+- Stitch guide pictures, like commercial guides: the blurry option is gone. **Kit safe: my photo** (the default) puts
+  your photo of the stitched model on the cover; tap an area in the list, then tap the photo to drop a numbered label
+  that matches the area's section. Also **No pictures** and **Full**.
+- **Close-up photo** per area: shown in that area's section ("Stitched").
+- **Load my Square item list** (Square: Items → Export library, CSV or Excel). Finds DMC colors and other thread brands
+  with stock counts; each area says "in your shop" or "not in your Square list"; **Match colors to my threads** picks
+  the closest in-stock DMC color for every area. The list stays on this device.

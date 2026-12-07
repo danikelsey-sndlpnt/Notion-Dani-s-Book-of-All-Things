@@ -230,11 +230,18 @@ dialog.dlg.sgDlg { width: min(900px, calc(100vw - 32px)); }
 .sgRow { padding: 4px; border-radius: 10px; border: 1px solid transparent; }
 .sgRow.on { border-color: var(--accent); }
 .sgRow input, .sgRow select { min-width: 0; width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
-.sgRow .sgNotes { grid-column: 2 / 5; }
+.sgRow .sgNotes { grid-column: 2 / 4; }
 .sgRow .sgInfo { grid-column: 5 / 7; font-size: 12px; color: var(--ink-2); }
+.sgRow .sgClose { grid-column: 4 / 5; }
 .sgSw { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
 .sgShow { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
 .sgShow canvas { width: 100%; height: auto; border-radius: 10px; display: block; }
+#sgPin { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 10px; cursor: crosshair; display: block; }
+.sgClose { font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; white-space: nowrap; text-align: center; }
+.sgClose input { display: none; }
+.sgClose.has { border-color: var(--accent); }
+.sgInfo .ok { color: #2e7d32; font-weight: 600; }
+.sgInfo .no { color: #b26a00; font-weight: 600; }
 #sgDiag { max-width: 240px; }
 #sgPrev { max-height: 46vh; object-fit: contain; }
 @media (max-width: 640px) { .sgHead { display: none; } .sgRow { grid-template-columns: 34px 1fr 1fr; } .sgRow .sgNotes { grid-column: 1 / -1; } .sgRow .sgInfo { grid-column: 1 / -1; } .sgShow { grid-template-columns: 1fr; } }
@@ -1108,14 +1115,24 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
     <p class="hint" id="sgSize"></p>
     <div class="row">
       <label class="f">Pictures in the PDF<select id="sgPics">
-        <option value="soft">Kit safe: soft blurry picture, no area maps</option>
-        <option value="photo">Kit safe: my own photo, no area maps</option>
+        <option value="photo">Kit safe: my photo of the stitched piece, with numbered labels</option>
         <option value="none">Kit safe: no pictures at all</option>
         <option value="full">Full: stitched picture and where each area goes</option>
       </select></label>
       <label class="btn small file-btn" id="sgPhotoBtn" hidden>Choose photo<input type="file" id="sgPhoto" accept="image/*"></label>
     </div>
     <p class="hint" id="sgPicsNote"></p>
+    <div id="sgPinBox" hidden>
+      <p class="hint">Numbered labels: tap an area in the list below, then tap where it is on your photo. The number matches that area's section in the guide. <button class="btn small" id="sgUnpin" type="button">Remove this area's label</button></p>
+      <canvas id="sgPin" aria-label="Your photo with numbered labels"></canvas>
+    </div>
+    <div class="sgStock">
+      <div class="row">
+        <label class="btn small file-btn">Load my Square item list<input type="file" id="sgStock" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+        <button class="btn small" id="sgMatch" type="button">Match colors to my threads</button>
+      </div>
+      <p class="hint" id="sgStockNote"></p>
+    </div>
     <label class="f">Use one stitch everywhere<select id="sgAll"><option value="">Choose…</option></select></label>
     <div class="sgHead" aria-hidden="true"><span></span><span>Area</span><span>Stitch</span><span>Thread</span><span>Color #</span><span>Strands</span></div>
     <div id="sgRows" class="sgRows"></div>
@@ -1291,7 +1308,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.07-b";
+const APP_VERSION = "2026.12.07-c";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8331,15 +8348,19 @@ function renderGuideDlg() {
     const code = document.createElement("input"); code.type = "text"; code.value = ar.a.code; code.className = "sgCode"; code.setAttribute("aria-label", "Thread color number"); code.placeholder = "Color #";
     const strands = document.createElement("input"); strands.type = "text"; strands.className = "sgStr"; strands.value = ar.a.strands; strands.placeholder = sgStrands(ar.a.stitch, S.mesh) + " strands"; strands.setAttribute("aria-label", "Strands");
     const notes = document.createElement("input"); notes.type = "text"; notes.className = "sgNotes"; notes.value = ar.a.notes; notes.placeholder = "Notes (optional): stitch last, work diagonally…"; notes.setAttribute("aria-label", "Notes");
-    const info = document.createElement("span"); info.className = "sgInfo"; const setInfo = () => info.textContent = `${ar.n} squares · DMC ${ar.dm[0]}` + (sgSkeins(ar, S.mesh) ? " · " + sgSkeins(ar, S.mesh) : ""); setInfo();
+    const info = document.createElement("span"); info.className = "sgInfo";
+    const setInfo = () => { info.textContent = `${ar.n} squares · DMC ${ar.dm[0]}` + (sgSkeins(ar, S.mesh) ? " · " + sgSkeins(ar, S.mesh) : ""); const st = stockHas(ar.a); if (st != null) { const b = document.createElement("span"); b.className = st ? "ok" : "no"; b.textContent = st ? " · in your shop" : " · not in your Square list"; info.appendChild(b); } }; setInfo();
+    const close = document.createElement("label"); close.className = "sgClose" + (ar.a.close ? " has" : ""); close.textContent = ar.a.close ? "Close-up ✓" : "Close-up photo"; close.title = "A photo of this area stitched, for its section of the guide";
+    const cf = document.createElement("input"); cf.type = "file"; cf.accept = "image/*"; close.appendChild(cf);
+    cf.onchange = () => { const f = cf.files[0]; if (!f) return; shrinkPhoto(f, 700).then(u => { ar.a.close = u; saveGuide(); close.className = "sgClose has"; close.firstChild.textContent = "Close-up ✓"; toast("Close-up added to " + (ar.a.name || "this area") + "."); }).catch(e => toast(e.message)); };
     name.oninput = () => { ar.a.name = name.value; saveGuide(); };
     sel.onchange = () => { ar.a.stitch = sel.value; strands.placeholder = sgStrands(sel.value, S.mesh) + " strands"; setInfo(); saveGuide(); sgFocus(ar.i); drawGuidePreview(); };
     th.oninput = () => { ar.a.thread = th.value; setInfo(); saveGuide(); };
-    code.oninput = () => { ar.a.code = code.value; saveGuide(); };
+    code.oninput = () => { ar.a.code = code.value; setInfo(); saveGuide(); };
     strands.oninput = () => { ar.a.strands = strands.value; setInfo(); saveGuide(); };
     notes.oninput = () => { ar.a.notes = notes.value; saveGuide(); };
     sw.onclick = () => sgFocus(ar.i); [name, sel, th, code, strands, notes].forEach(el => el.addEventListener("focus", () => sgFocus(ar.i)));
-    row.append(sw, name, sel, th, code, strands, notes, info); box.appendChild(row);
+    row.append(sw, name, sel, th, code, strands, notes, close, info); box.appendChild(row);
   });
   drawGuidePreview(); sgFocus(areas.length ? areas[0].i : null);
 }
@@ -8392,8 +8413,8 @@ async function guidePdf() {
     x.fillStyle = "#1d1a17"; x.font = `700 54px ${disp}`; x.fillText(title, M, y + 50); y += 90;
     x.fillStyle = "#b0305a"; x.font = `600 28px ${font}`; x.fillText("Stitch guide" + (g.by ? ` · by ${g.by}` : ""), M, y); y += 44;
     x.fillStyle = "#555"; x.font = `400 24px ${font}`; x.fillText(`${d.w} × ${d.h} stitches · ${(d.w / S.mesh).toFixed(2)} × ${(d.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh`, M, y); y += 40;
-    const pics = g.pics || "soft", prev = await guideCover(pics), maxW = PW - 2 * M, maxH = PH - y - 160;
-    if (prev) { const sc = Math.min(maxW / prev.width, maxH / prev.height), pw = prev.width * sc, ph = prev.height * sc; x.drawImage(prev, M + (maxW - pw) / 2, y, pw, ph); y += ph + 30; }
+    const pics = sgPicsMode(), prev = await guideCover(pics), maxW = PW - 2 * M, maxH = PH - y - 160;
+    if (prev) { const sc = Math.min(maxW / prev.width, maxH / prev.height), pw = prev.width * sc, ph = prev.height * sc, px0 = M + (maxW - pw) / 2; x.drawImage(prev, px0, y, pw, ph); if (pics === "photo") drawPins(x, px0, y, pw, ph, 26, font); y += ph + 30; }
     else y += 20;
     wrap(pics === "full" ? "The picture shows the stitches you'll use in each area. Stitch the areas in the order listed, starting with the details and finishing with the background." : "Stitch the areas in the order listed, starting with the details and finishing with the background. Each area is named for where it is on your painted canvas.", M, maxW, 22, 400, "#555");
     // Thread list (straight after the title when there's no cover picture).
@@ -8425,8 +8446,12 @@ async function guidePdf() {
       x.fillStyle = "#1d1a17"; x.font = `700 30px ${disp}`; x.fillText(`${k + 1}. ${ar.a.name || ar.dm[1]}`, M + 52, top + 30);
       drawDiagram(x, ar.a.stitch, M, top + 60, 300, ar.c);
       // Where: the design with this area in full color, the rest faded (full guides only: it shows the painting).
-      const showMap = (g.pics || "soft") === "full";
-      if (showMap) {
+      const showMap = sgPicsMode() === "full", closeUp = ar.a.close ? await imgCanvas(ar.a.close) : null;
+      if (closeUp) {
+        const cs = Math.min(300 / closeUp.width, 300 / closeUp.height), cw = closeUp.width * cs, ch = closeUp.height * cs;
+        x.drawImage(closeUp, PW - M - cw, top + 60, cw, ch);
+        x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("Stitched", PW - M - cw / 2, top + 60 + ch + 26); x.textAlign = "left";
+      } else if (showMap) {
       const mp = 300, s = Math.max(1, Math.floor(mp / Math.max(d.w, d.h))), mc = document.createElement("canvas"); mc.width = d.w * s; mc.height = d.h * s; const mx = mc.getContext("2d");
       mx.fillStyle = "#f4efe6"; mx.fillRect(0, 0, mc.width, mc.height);
       for (let i = 0; i < d.px.length; i++) { const v = d.px[i]; if (v < 0) continue; const col = d.pal[v]; mx.fillStyle = v === ar.i ? hex(col) : hex(col.map(t => Math.round(t * 0.18 + 235 * 0.82))); mx.fillRect((i % d.w) * s, ((i / d.w) | 0) * s, s, s); }
@@ -8434,7 +8459,7 @@ async function guidePdf() {
       x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("Where it goes", PW - M - mc.width * ms / 2, top + 60 + mc.height * ms + 26); x.textAlign = "left";
       }
       x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("How to stitch it", M + 150, top + 386); x.textAlign = "left";
-      const TX = M + 330, TW = PW - 2 * M - 330 - (showMap ? 330 : 0); y = top + 84;
+      const TX = M + 330, TW = PW - 2 * M - 330 - (showMap || closeUp ? 330 : 0); y = top + 84;
       wrap(st.name, TX, TW, 26, 700, "#b0305a");
       const strands = ar.a.strands || sgStrands(ar.a.stitch, S.mesh) + " strands";
       wrap(`${ar.a.thread}${ar.a.code ? " " + ar.a.code : ""}${/floss/i.test(ar.a.thread) ? ` · ${String(strands).replace(/\s*strands?$/i, "")} strands` : ar.a.strands ? " · " + ar.a.strands : ""}`, TX, TW, 22, 600, "#222");
@@ -8452,29 +8477,107 @@ async function guideCover(pics) {
   const g = S.guide;
   if (pics === "none") return null;
   if (pics === "photo") { if (!g.photo) return null; return await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c); }; im.onerror = () => res(null); im.src = g.photo; }); }
-  const full = stitchedCanvas(1500); if (pics === "full") return full;
-  // Soft: shrink to a few pixels across, then grow back smoothly: the look of the design, none of the squares.
-  let c = full, w = Math.max(8, Math.round(S.design.w / 5)), h = Math.max(8, Math.round(w * full.height / full.width));
-  const step = (src, W, H) => { const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = "high"; tx.drawImage(src, 0, 0, W, H); return t; };
-  while (c.width / 2 > w) c = step(c, Math.round(c.width / 2), Math.round(c.height / 2));
-  c = step(c, w, h);
-  while (c.width * 2 < 1200) c = step(c, c.width * 2, c.height * 2);
-  return step(c, 1200, Math.round(1200 * h / w));
+  return stitchedCanvas(1500);
+}
+const sgPicsMode = () => { const v = S.guide && S.guide.pics; return v === "none" || v === "full" ? v : "photo"; };
+function imgCanvas(url) { return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c); }; im.onerror = () => res(null); im.src = url; }); }
+async function shrinkPhoto(f, max) { const src = await loadImageFile(f), sc = Math.min(1, max / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); }
+// Numbered labels on the cover photo: number = the area's place in the guide.
+function drawPins(x, X, Y, W, H, r, font) {
+  guideAreas().forEach((ar, k) => {
+    const p = ar.a.pin; if (!p) return; const cx = X + p[0] * W, cy = Y + p[1] * H;
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = "#fff"; x.fill(); x.lineWidth = Math.max(2, r * 0.22); x.strokeStyle = (ar.c[0] + ar.c[1] + ar.c[2]) / 3 > 215 ? "#999" : ar.k; x.stroke();
+    x.fillStyle = "#111"; x.font = `800 ${Math.round(r * 1.05)}px ${font}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(k + 1), cx, cy + r * 0.05); x.textAlign = "left"; x.textBaseline = "alphabetic";
+  });
+}
+async function drawPinBox() {
+  const box = $("sgPinBox"), g = S.guide; box.hidden = !(sgPicsMode() === "photo" && g && g.photo); if (box.hidden) return;
+  const im = await imgCanvas(g.photo); if (!im) return; const c = $("sgPin"); c.width = im.width; c.height = im.height; const x = c.getContext("2d");
+  x.drawImage(im, 0, 0); drawPins(x, 0, 0, c.width, c.height, Math.max(12, c.width * 0.028), getComputedStyle(document.body).fontFamily);
 }
 function syncPics() {
-  const v = (S.guide && S.guide.pics) || "soft"; $("sgPics").value = v; $("sgPhotoBtn").hidden = v !== "photo";
-  $("sgPicsNote").textContent = v === "full" ? "Full shows every square's color: fine for your own records or a finished canvas, not for kits." : v === "photo" ? (S.guide && S.guide.photo ? "Your photo goes on the cover. Use a photo of the finished piece." : "Choose a photo for the cover, like the finished piece.") : v === "none" ? "No design pictures: just the stitches, threads and diagrams." : "The cover shows a soft, blurry picture so people know what it is, but can't count squares from it. No area maps.";
+  const v = sgPicsMode(); $("sgPics").value = v; $("sgPhotoBtn").hidden = v !== "photo"; $("sgPhotoBtn").firstChild.textContent = S.guide && S.guide.photo ? "Change photo" : "Choose photo";
+  $("sgPicsNote").textContent = v === "full" ? "Full shows every square's color: fine for your own records, not for kits (someone could paint the canvas from it)." : v === "photo" ? (S.guide && S.guide.photo ? "Your photo goes on the cover with a numbered label on each area." : "Choose a photo of your stitched model for the cover. You can then put a numbered label on each area.") : "No pictures: just the stitches, threads and diagrams.";
+  drawPinBox();
 }
+// ---- Your threads, from a Square item list (Items → Export library, CSV or Excel). Kept on this device.
+const BRANDS = ["DMC", "Silk & Ivory", "Pepper Pot", "Kreinik", "Neon Rays", "Rainbow Gallery", "Vineyard", "Planet Earth", "Appleton", "Splendor", "Silk Lame", "Silk Lamé", "Burmilana", "Fuzzy Stuff", "Very Velvet", "Entice", "ThreadworX", "Watercolours", "Caron", "Gloriana", "Felicity", "Dinky Dyes", "Paternayan", "Anchor", "Sajou", "Treenway"];
+S.stock = store.get("ccp-stock") || null;
+function parseCsv(t) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { row.push(cur); cur = ""; } else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; } else cur += ch; }
+  if (cur || row.length) { row.push(cur); rows.push(row); } return rows;
+}
+let xlsxP = null;
+function loadXlsx() { if (xlsxP) return xlsxP; xlsxP = new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = () => res(window.XLSX); sc.onerror = () => { xlsxP = null; rej(new Error("The Excel reader didn't load. Export the list as CSV instead.")); }; document.head.appendChild(sc); }); return xlsxP; }
+function stockFromRows(rows) {
+  const hi = rows.findIndex(r => r.some(c => /item name/i.test(c)) || r.some(c => /^name$/i.test(String(c).trim()))); if (hi < 0) throw new Error("That file doesn't look like a Square item list (no Item Name column).");
+  const H = rows[hi].map(c => String(c).trim()), col = re => H.findIndex(h => re.test(h));
+  const cName = col(/item name|^name$/i), cVar = col(/variation name/i), cSku = col(/^sku$/i), cCat = col(/^categor/i), cQty = col(/(current )?quantity|in stock|on hand/i);
+  const items = [];
+  for (const r of rows.slice(hi + 1)) {
+    const name = String(r[cName] || "").trim(), v = cVar >= 0 ? String(r[cVar] || "").trim() : "", sku = cSku >= 0 ? String(r[cSku] || "").trim() : "", cat = cCat >= 0 ? String(r[cCat] || "") : ""; if (!name) continue;
+    const all = `${name} ${v} ${sku} ${cat}`, brand = BRANDS.find(b => all.toLowerCase().includes(b.toLowerCase())) || "";
+    if (!brand && !/thread|floss|silk|wool|braid|fiber|fibre/i.test(all)) continue;
+    let code = "";
+    if (brand === "DMC") for (const src of [v, name, sku]) { const m = [...String(src).matchAll(/\b(B5200|BLANC|ECRU|White|\d{1,4})\b/gi)].map(m => m[1].toUpperCase().replace("WHITE", "BLANC")).find(k => dmcByCode(k)); if (m) { code = m; break; } }
+    if (!code) code = (v && !/^regular$/i.test(v) ? v : (name.match(/#?\s*([A-Z]?\d{1,4}[A-Z]?)\s*$/i) || [])[1] || "");
+    const qn = cQty >= 0 ? parseFloat(r[cQty]) : NaN;
+    items.push({ name: v && !/^regular$/i.test(v) ? `${name} ${v}` : name, brand: brand || "Other", code, qty: isNaN(qn) ? null : qn });
+  }
+  return items;
+}
+function stockHas(a) {
+  if (!S.stock || !S.stock.items.length) return null;
+  const code = String(a.code || "").trim().toUpperCase(); if (!code) return null;
+  const dmc = /dmc/i.test(a.thread);
+  return S.stock.items.some(it => String(it.code).toUpperCase() === code && (!dmc || it.brand === "DMC") && (it.qty == null || it.qty > 0));
+}
+function syncStock() {
+  const st = S.stock, n = st ? st.items.length : 0, dm = st ? st.items.filter(i => i.brand === "DMC" && dmcByCode(i.code)).length : 0;
+  $("sgStockNote").textContent = n ? `${n} threads from your Square list (${dm} DMC colors), loaded ${new Date(st.when).toLocaleDateString()}. Match colors picks the closest DMC color you stock for each area.` : "Load the item list you export from Square (Items → Export library, CSV or Excel) to see which threads you stock and match the design's colors to them.";
+  $("sgMatch").disabled = !dm;
+  const dl = $("sgThreadList"); dl.textContent = "";
+  const names = [...new Set([...(st ? st.items.map(i => i.brand === "DMC" ? "DMC floss" : i.brand === "Other" ? i.name.replace(/\s+\S+$/, "") : i.brand) : []), ...SG_THREADS])];
+  names.forEach(t => { const o = document.createElement("option"); o.value = t; dl.appendChild(o); });
+}
+$("sgStock").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    let rows;
+    if (/\.xlsx?$/i.test(f.name)) { const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), { type: "array" }); rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" }); }
+    else rows = parseCsv(await f.text());
+    const items = stockFromRows(rows); if (!items.length) throw new Error("No threads found in that list.");
+    S.stock = { items, when: Date.now() }; store.set("ccp-stock", S.stock); syncStock(); renderGuideDlg();
+    toast(`Loaded ${items.length} threads from your Square list.`);
+  } catch (err) { toast(err.message || String(err), 7000); }
+};
+$("sgMatch").onclick = () => {
+  const have = S.stock.items.filter(i => i.brand === "DMC" && dmcByCode(i.code) && (i.qty == null || i.qty > 0)).map(i => { const rgb = unhex("#" + dmcByCode(i.code)[2]); return { code: i.code, lab: rgb2lab(...rgb) }; });
+  if (!have.length) { toast("No DMC colors in stock in your list."); return; }
+  let exact = 0; const areas = guideAreas();
+  for (const ar of areas) { const L = rgb2lab(...ar.c); let b = null, bd = 1e9; for (const h of have) { const d = (h.lab[0] - L[0]) ** 2 + (h.lab[1] - L[1]) ** 2 + (h.lab[2] - L[2]) ** 2; if (d < bd) { bd = d; b = h; } } if (b.code === ar.dm[0]) exact++; ar.a.thread = "DMC floss"; ar.a.code = b.code === "BLANC" ? "Blanc" : b.code === "ECRU" ? "Ecru" : b.code; }
+  saveGuide(); renderGuideDlg(); toast(`Matched ${areas.length} areas to threads you stock (${exact} exact, ${areas.length - exact} closest).`, 5000);
+};
+$("sgPin").onclick = e => {
+  const ar = guideAreas().find(a => a.i === S.guideFocus); if (!ar) { toast("Tap an area in the list first."); return; }
+  const r = $("sgPin").getBoundingClientRect(), c = $("sgPin"), sc = Math.min(r.width / c.width, r.height / c.height), w = c.width * sc, h = c.height * sc, ox = (r.width - w) / 2, oy = (r.height - h) / 2;
+  const fx = (e.clientX - r.left - ox) / w, fy = (e.clientY - r.top - oy) / h; if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+  ar.a.pin = [fx, fy]; saveGuide(); drawPinBox();
+};
+$("sgUnpin").onclick = () => { const ar = guideAreas().find(a => a.i === S.guideFocus); if (ar) { delete ar.a.pin; saveGuide(); drawPinBox(); } };
 function openGuide() {
   if (!S.design) { toast("Open or start a design first, then make its stitch guide."); return; }
-  renderGuideDlg(); syncPics(); $("sgDlg").showModal();
+  renderGuideDlg(); syncPics(); syncStock(); $("sgDlg").showModal();
 }
 document.querySelectorAll("[data-sguide]").forEach(b => b.onclick = openGuide);
 $("sgTitle").oninput = saveGuide; $("sgBy").oninput = saveGuide;
 $("sgAll").onchange = () => { const v = $("sgAll").value; if (!v) return; guideAreas().forEach(ar => ar.a.stitch = v); $("sgAll").value = ""; saveGuide(); renderGuideDlg(); };
 $("sgPdf").onclick = guidePdf;
 $("sgPics").onchange = () => { S.guide.pics = $("sgPics").value; saveGuide(); syncPics(); };
-$("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.guide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added to the cover."); }).catch(err => toast(err.message)); e.target.value = ""; };
+$("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.guide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added. Now tap an area in the list, then tap where it is on the photo to label it."); }).catch(err => toast(err.message)); e.target.value = ""; };
 $("sgClose").onclick = () => $("sgDlg").close();
 { const dl = $("sgThreadList"); SG_THREADS.forEach(t => { const o = document.createElement("option"); o.value = t; dl.appendChild(o); }); const sa = $("sgAll"); for (const id in STITCHES) { const o = document.createElement("option"); o.value = id; o.textContent = STITCHES[id].name; sa.appendChild(o); } }
 </script>
