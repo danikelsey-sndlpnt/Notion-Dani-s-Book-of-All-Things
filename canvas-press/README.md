@@ -373,3 +373,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-g
 - Milan 2757 Space (~DMC 33 or 3607) built in. Butterfly made lighter (photos read dark); a saved Butterfly still in the old color updates itself.
+
+### 2026.12.08-h
+- The whole Tilli Tomas Milan line is built in: 265 colors with names, numbered like the cards (skein number + 1000). Colors come from Planet Earth's color card (scanned by Stitching Fox); the 11 cards photographed so far keep their own colors.
