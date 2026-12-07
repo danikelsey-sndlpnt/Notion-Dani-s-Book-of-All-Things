@@ -1106,6 +1106,16 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <label class="f">Designed by<input type="text" id="sgBy" maxlength="60" autocomplete="off" placeholder="Sookie's Needlepoint"></label>
     </div>
     <p class="hint" id="sgSize"></p>
+    <div class="row">
+      <label class="f">Pictures in the PDF<select id="sgPics">
+        <option value="soft">Kit safe: soft blurry picture, no area maps</option>
+        <option value="photo">Kit safe: my own photo, no area maps</option>
+        <option value="none">Kit safe: no pictures at all</option>
+        <option value="full">Full: stitched picture and where each area goes</option>
+      </select></label>
+      <label class="btn small file-btn" id="sgPhotoBtn" hidden>Choose photo<input type="file" id="sgPhoto" accept="image/*"></label>
+    </div>
+    <p class="hint" id="sgPicsNote"></p>
     <label class="f">Use one stitch everywhere<select id="sgAll"><option value="">Choose…</option></select></label>
     <div class="sgHead" aria-hidden="true"><span></span><span>Area</span><span>Stitch</span><span>Thread</span><span>Color #</span><span>Strands</span></div>
     <div id="sgRows" class="sgRows"></div>
@@ -1281,7 +1291,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.07-a";
+const APP_VERSION = "2026.12.07-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8382,12 +8392,13 @@ async function guidePdf() {
     x.fillStyle = "#1d1a17"; x.font = `700 54px ${disp}`; x.fillText(title, M, y + 50); y += 90;
     x.fillStyle = "#b0305a"; x.font = `600 28px ${font}`; x.fillText("Stitch guide" + (g.by ? ` · by ${g.by}` : ""), M, y); y += 44;
     x.fillStyle = "#555"; x.font = `400 24px ${font}`; x.fillText(`${d.w} × ${d.h} stitches · ${(d.w / S.mesh).toFixed(2)} × ${(d.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh`, M, y); y += 40;
-    const prev = stitchedCanvas(1500), maxW = PW - 2 * M, maxH = PH - y - 160, sc = Math.min(maxW / prev.width, maxH / prev.height);
-    const pw = prev.width * sc, ph = prev.height * sc; x.drawImage(prev, M + (maxW - pw) / 2, y, pw, ph); y += ph + 30;
-    wrap("The picture shows the stitches you'll use in each area. Stitch the areas in the order listed, starting with the details and finishing with the background.", M, maxW, 22, 400, "#555");
-    await endPage();
-    // Thread list
-    newPage(); x.fillStyle = "#1d1a17"; x.font = `700 36px ${disp}`; x.fillText("Threads and stitches", M, y + 30); y += 80;
+    const pics = g.pics || "soft", prev = await guideCover(pics), maxW = PW - 2 * M, maxH = PH - y - 160;
+    if (prev) { const sc = Math.min(maxW / prev.width, maxH / prev.height), pw = prev.width * sc, ph = prev.height * sc; x.drawImage(prev, M + (maxW - pw) / 2, y, pw, ph); y += ph + 30; }
+    else y += 20;
+    wrap(pics === "full" ? "The picture shows the stitches you'll use in each area. Stitch the areas in the order listed, starting with the details and finishing with the background." : "Stitch the areas in the order listed, starting with the details and finishing with the background. Each area is named for where it is on your painted canvas.", M, maxW, 22, 400, "#555");
+    // Thread list (straight after the title when there's no cover picture).
+    if (prev) { await endPage(); newPage(); } else y += 50;
+    x.fillStyle = "#1d1a17"; x.font = `700 36px ${disp}`; x.fillText("Threads and stitches", M, y + 30); y += 80;
     const cols = [M, M + 70, M + 330, M + 610, M + 850];
     x.font = `700 20px ${font}`; x.fillStyle = "#777"; ["", "Area", "Stitch", "Thread", "Strands · amount"].forEach((h, k) => x.fillText(h, cols[k], y)); y += 14;
     x.strokeStyle = "#ddd"; x.lineWidth = 2; x.beginPath(); x.moveTo(M, y); x.lineTo(PW - M, y); x.stroke(); y += 40;
@@ -8413,13 +8424,17 @@ async function guidePdf() {
       x.fillStyle = ar.k; x.fillRect(M, top, 36, 36); x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(M, top, 36, 36);
       x.fillStyle = "#1d1a17"; x.font = `700 30px ${disp}`; x.fillText(`${k + 1}. ${ar.a.name || ar.dm[1]}`, M + 52, top + 30);
       drawDiagram(x, ar.a.stitch, M, top + 60, 300, ar.c);
-      // Where: the design with this area in full color, the rest faded.
+      // Where: the design with this area in full color, the rest faded (full guides only: it shows the painting).
+      const showMap = (g.pics || "soft") === "full";
+      if (showMap) {
       const mp = 300, s = Math.max(1, Math.floor(mp / Math.max(d.w, d.h))), mc = document.createElement("canvas"); mc.width = d.w * s; mc.height = d.h * s; const mx = mc.getContext("2d");
       mx.fillStyle = "#f4efe6"; mx.fillRect(0, 0, mc.width, mc.height);
       for (let i = 0; i < d.px.length; i++) { const v = d.px[i]; if (v < 0) continue; const col = d.pal[v]; mx.fillStyle = v === ar.i ? hex(col) : hex(col.map(t => Math.round(t * 0.18 + 235 * 0.82))); mx.fillRect((i % d.w) * s, ((i / d.w) | 0) * s, s, s); }
       const ms = Math.min(mp / mc.width, mp / mc.height); x.imageSmoothingEnabled = false; x.drawImage(mc, PW - M - mc.width * ms, top + 60, mc.width * ms, mc.height * ms); x.imageSmoothingEnabled = true;
-      x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("Where it goes", PW - M - mc.width * ms / 2, top + 60 + mc.height * ms + 26); x.fillText("How to stitch it", M + 150, top + 386); x.textAlign = "left";
-      const TX = M + 330, TW = PW - 2 * M - 330 - 330; y = top + 84;
+      x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("Where it goes", PW - M - mc.width * ms / 2, top + 60 + mc.height * ms + 26); x.textAlign = "left";
+      }
+      x.fillStyle = "#888"; x.font = `500 18px ${font}`; x.textAlign = "center"; x.fillText("How to stitch it", M + 150, top + 386); x.textAlign = "left";
+      const TX = M + 330, TW = PW - 2 * M - 330 - (showMap ? 330 : 0); y = top + 84;
       wrap(st.name, TX, TW, 26, 700, "#b0305a");
       const strands = ar.a.strands || sgStrands(ar.a.stitch, S.mesh) + " strands";
       wrap(`${ar.a.thread}${ar.a.code ? " " + ar.a.code : ""}${/floss/i.test(ar.a.thread) ? ` · ${String(strands).replace(/\s*strands?$/i, "")} strands` : ar.a.strands ? " · " + ar.a.strands : ""}`, TX, TW, 22, 600, "#222");
@@ -8432,14 +8447,34 @@ async function guidePdf() {
     await saveFile(safeName(title) + " stitch guide.pdf", pdfFromCanvases(pages));
   } catch (e) { busy(false); toast("The stitch guide couldn't be made: " + (e && e.message || e), 6000); }
 }
+// Cover picture. Kit copies never show the design square by square, so nobody can paint the canvas from the guide.
+async function guideCover(pics) {
+  const g = S.guide;
+  if (pics === "none") return null;
+  if (pics === "photo") { if (!g.photo) return null; return await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c); }; im.onerror = () => res(null); im.src = g.photo; }); }
+  const full = stitchedCanvas(1500); if (pics === "full") return full;
+  // Soft: shrink to a few pixels across, then grow back smoothly: the look of the design, none of the squares.
+  let c = full, w = Math.max(8, Math.round(S.design.w / 5)), h = Math.max(8, Math.round(w * full.height / full.width));
+  const step = (src, W, H) => { const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = "high"; tx.drawImage(src, 0, 0, W, H); return t; };
+  while (c.width / 2 > w) c = step(c, Math.round(c.width / 2), Math.round(c.height / 2));
+  c = step(c, w, h);
+  while (c.width * 2 < 1200) c = step(c, c.width * 2, c.height * 2);
+  return step(c, 1200, Math.round(1200 * h / w));
+}
+function syncPics() {
+  const v = (S.guide && S.guide.pics) || "soft"; $("sgPics").value = v; $("sgPhotoBtn").hidden = v !== "photo";
+  $("sgPicsNote").textContent = v === "full" ? "Full shows every square's color: fine for your own records or a finished canvas, not for kits." : v === "photo" ? (S.guide && S.guide.photo ? "Your photo goes on the cover. Use a photo of the finished piece." : "Choose a photo for the cover, like the finished piece.") : v === "none" ? "No design pictures: just the stitches, threads and diagrams." : "The cover shows a soft, blurry picture so people know what it is, but can't count squares from it. No area maps.";
+}
 function openGuide() {
   if (!S.design) { toast("Open or start a design first, then make its stitch guide."); return; }
-  renderGuideDlg(); $("sgDlg").showModal();
+  renderGuideDlg(); syncPics(); $("sgDlg").showModal();
 }
 document.querySelectorAll("[data-sguide]").forEach(b => b.onclick = openGuide);
 $("sgTitle").oninput = saveGuide; $("sgBy").oninput = saveGuide;
 $("sgAll").onchange = () => { const v = $("sgAll").value; if (!v) return; guideAreas().forEach(ar => ar.a.stitch = v); $("sgAll").value = ""; saveGuide(); renderGuideDlg(); };
 $("sgPdf").onclick = guidePdf;
+$("sgPics").onchange = () => { S.guide.pics = $("sgPics").value; saveGuide(); syncPics(); };
+$("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.guide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added to the cover."); }).catch(err => toast(err.message)); e.target.value = ""; };
 $("sgClose").onclick = () => $("sgDlg").close();
 { const dl = $("sgThreadList"); SG_THREADS.forEach(t => { const o = document.createElement("option"); o.value = t; dl.appendChild(o); }); const sa = $("sgAll"); for (const id in STITCHES) { const o = document.createElement("option"); o.value = id; o.textContent = STITCHES[id].name; sa.appendChild(o); } }
 </script>

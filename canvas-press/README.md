@@ -323,3 +323,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   Kreinik, Rainbow Gallery…), color number, strands and notes. Shows a numbered diagram and a stitched preview.
 - **Save stitch guide (PDF)**: cover with the stitched picture, a threads-and-stitches table with strands and rough
   skein amounts for the mesh, and one block per area with its diagram, how-to and where it goes. Saved with the design.
+
+### 2026.12.07-b
+- Stitch guide **Pictures in the PDF** (kit safe by default, so nobody can paint the canvas from the guide):
+  soft blurry cover picture and no area maps; your own cover photo and no maps; no pictures; or Full (stitched
+  picture plus where each area goes).
