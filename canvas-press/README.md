@@ -337,3 +337,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - **Load my Square item list** (Square: Items → Export library, CSV or Excel). Finds DMC colors and other thread brands
   with stock counts; each area says "in your shop" or "not in your Square list"; **Match colors to my threads** picks
   the closest in-stock DMC color for every area. The list stays on this device.
+
+### 2026.12.07-d
+- **Outline** button in the tool row (next to Shapes), plus Circle / Box / Oval outline tiles in Shapes: turns on the
+  outline, picks the shape and scrolls to its size controls. **Stitch it in** makes it stitches.
+- Fix: the stitch guide (12.07-a to -c) shared its saved settings with the outline guide and could break the outline.
+  The stitch guide now keeps its own; guides saved in those versions still open.

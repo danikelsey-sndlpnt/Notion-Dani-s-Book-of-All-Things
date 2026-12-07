@@ -217,7 +217,8 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .sw { border: 1px solid var(--line); border-radius: 10px; padding: 5px; background: var(--surface); cursor: pointer; display: grid; gap: 3px; text-align: left; font: 500 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .sw i { display: block; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
-.guidebox { margin: 4px 0 8px; }
+.guidebox { margin: 4px 0 8px; border-radius: 12px; transition: box-shadow .3s; }
+.guidebox.flash { box-shadow: 0 0 0 3px var(--accent); }
 .shapes { margin: 6px 0 8px; }
 .shapeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
 .shapeGrid button { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 4px 4px; cursor: pointer; display: grid; justify-items: center; gap: 2px; font: 600 11px var(--body); color: var(--ink-2); }
@@ -339,6 +340,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button data-tool="select" aria-pressed="false">Select</button>
             <button class="qpaste" data-paste hidden>Paste</button>
             <button data-shapes>Shapes</button>
+            <button data-outline>Outline</button>
             <button data-logo>Logo</button>
             <button data-sguide>Stitch guide</button>
             <button data-tool="pan" aria-pressed="false">Move view</button>
@@ -575,6 +577,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button data-tool="text" aria-pressed="false">Text</button>
             <button data-tool="select" aria-pressed="false">Select &amp; copy</button>
             <button data-shapes>Shapes</button>
+            <button data-outline>Outline</button>
             <button data-logo>Logo</button>
             <button data-sguide>Stitch guide</button>
             <button data-paste disabled>Paste</button>
@@ -609,7 +612,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <p class="hint"><b>Crop</b>: drag a box over the part you want to keep. <b>Remove background</b> clears every color that runs along the outside edge, plus the blurry fringe and loose specks, so those stitches print as bare canvas. Raise <b>Background strength</b> to clear more shades, lower it to protect colors close to the background. <b>Magic erase</b>: tap any leftover patch to clear it and everything touching it in a similar color. Undo brings any of these back.</p>
           <p class="hint"><b>Move stitches</b>: drag the design to shift it. The original picture moves with it, so you can see what you moved. The frame grows if stitches go past the edge.</p>
           <div class="guidebox">
-            <label class="tog"><input type="checkbox" id="guideOn"> <b>Shape guide</b>: a circle, box or oval outline to check your ornament's shape (on screen only, never prints)</label>
+            <label class="tog"><input type="checkbox" id="guideOn"> <span><b>Outline</b> (circle, box or oval): shows on screen to check your shape. <b>Stitch it in</b> makes it real stitches in the selected color.</span></label>
             <div id="guideCtl" hidden>
               <div class="row">
                 <label class="f">Shape<select id="guideShape"><option value="circle">Circle</option><option value="box">Box</option><option value="oval">Oval</option></select></label>
@@ -1308,7 +1311,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.07-c";
+const APP_VERSION = "2026.12.07-d";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4024,7 +4027,7 @@ const idb = (() => {
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function plainDesign() {
   const d = S.design;
-  return { w: d.w, h: d.h, pal: d.pal.map(c => c.slice()), px: Array.from(d.px), sx: d.sx || 0, sy: d.sy || 0, mesh: S.mesh, example: S.exampleDesign, testing: !!S.testing, guide: S.guide || null, name: S.designName || "", origId: S.original && S.original.id || null, time: Date.now() };
+  return { w: d.w, h: d.h, pal: d.pal.map(c => c.slice()), px: Array.from(d.px), sx: d.sx || 0, sy: d.sy || 0, mesh: S.mesh, example: S.exampleDesign, testing: !!S.testing, sguide: S.sguide || null, name: S.designName || "", origId: S.original && S.original.id || null, time: Date.now() };
 }
 function persistOriginal() {
   const o = S.original; if (!o || o.example) return;
@@ -4081,7 +4084,7 @@ async function applySaved(rec, original) {
   if (rec.mesh) setMesh(rec.mesh);
   S.exampleDesign = !!rec.example; S.testing = !!rec.testing; S.designName = rec.name || "";
   S.layers = S.exampleDesign ? [Object.assign(layerDefaults("Strawberry (example)", exampleArtwork()), { example: true })] : [];
-  S.importFile = null; S.edited = true; S.guide = rec.guide || null;
+  S.importFile = null; S.edited = true; S.sguide = rec.sguide || (rec.guide && rec.guide.areas ? rec.guide : null);
   S.original = original || null;
   setDesign(rec.pal.map(c => c.slice()), Int16Array.from(rec.px), rec.w, rec.h, false, rec.sx || 0, rec.sy || 0);
   $("backToMine").hidden = !S.testing;
@@ -6011,6 +6014,13 @@ function renderShapeGrid() {
   const lc = document.createElement("canvas"); lc.width = 88; lc.height = 88; const lt = document.createElement("span"); lt.textContent = "My logo";
   lb.append(lc, lt); lb.onclick = () => startLogo(false); g.appendChild(lb);
   logoImage().then(im => { const lx = lc.getContext("2d"); if (im) { const sc = 80 / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc; lx.drawImage(im, (88 - w) / 2, (88 - h) / 2, w, h); const cb = document.createElement("button"); cb.type = "button"; cb.className = "logoNew"; cb.textContent = "New logo"; cb.onclick = () => startLogo(true); g.insertBefore(cb, lb.nextSibling); } else { lx.fillStyle = "#999"; lx.font = "bold 40px sans-serif"; lx.textAlign = "center"; lx.textBaseline = "middle"; lx.fillText("+", 44, 46); lt.textContent = "Add my logo"; } });
+  // Outlines (circle, box, oval) live in the shape guide; tiles here open it.
+  [["circle", "Circle outline"], ["box", "Box outline"], ["oval", "Oval outline"]].forEach(([shape, label]) => {
+    const b = document.createElement("button"); b.type = "button"; b.title = label;
+    const c = document.createElement("canvas"); c.width = 88; c.height = 88; const x = c.getContext("2d"); x.strokeStyle = "#c72b3b"; x.lineWidth = 6;
+    if (shape === "circle") { x.beginPath(); x.arc(44, 44, 36, 0, 7); x.stroke(); } else if (shape === "box") x.strokeRect(10, 14, 68, 60); else { x.beginPath(); x.ellipse(44, 44, 38, 28, 0, 0, 7); x.stroke(); }
+    const t = document.createElement("span"); t.textContent = label; b.append(c, t); b.onclick = () => openOutline(shape); g.appendChild(b);
+  });
   for (const id in MOTIFS) {
     if (id === "logo") continue;
     const b = document.createElement("button"); b.type = "button"; b.title = MOTIFS[id].name;
@@ -8008,6 +8018,17 @@ $("guideH").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.hIn
 $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(); };
 document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const [a, c] = b.dataset.gmove.split(",").map(Number); S.guide.dx += a; S.guide.dy += c; guideChanged(); });
 $("guideStitch").onclick = guideStitch;
+// Outline button / tiles: turn the shape guide on with that shape and bring its controls into view.
+function openOutline(shape) {
+  if (shape) { $("guideShape").value = shape; S.guide.shape = shape; guideShapeUI(); }
+  if (!$("guideOn").checked) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); } else guideChanged();
+  $("shapeBox").hidden = true;
+  if ($("tab1") && $("tab1").getAttribute("aria-selected") !== "true") setTab(1);
+  const box = document.querySelector(".guidebox"); let el = box; while (el && el !== document.body) { if (el.tagName === "DETAILS") el.open = true; if (el.hidden) el.hidden = false; el = el.parentElement; }
+  box.scrollIntoView({ block: "center", behavior: "smooth" }); box.classList.add("flash"); setTimeout(() => box.classList.remove("flash"), 1600);
+  toast("Outline on. Pick its size, move it with the arrows, then Stitch it in to make it real stitches.", 5000);
+}
+document.querySelectorAll("[data-outline]").forEach(b => b.onclick = () => openOutline(null));
 $("fitExact").onclick = fitExact;
 document.querySelectorAll("[data-shapes]").forEach(b => b.onclick = () => {
   renderShapeGrid(); const box = $("shapeBox"); box.hidden = !box.hidden;
@@ -8253,9 +8274,9 @@ const STITCHES = {
 const SG_THREADS = ["DMC floss", "DMC Pearl cotton #5", "DMC Pearl cotton #3", "Silk & Ivory", "Pepper Pot Silk", "Vineyard Silk", "Kreinik #12 braid (metallic)", "Kreinik #16 braid (metallic)", "Rainbow Gallery Neon Rays (shiny)", "Rainbow Gallery Fuzzy Stuff", "Rainbow Gallery Petite Very Velvet", "Silk Lamé Braid", "Planet Earth wool", "Appleton crewel wool"];
 // Floss strands for good coverage: diagonal stitches need fewer than upright ones.
 const sgStrands = (st, mesh) => { const up = ["gobelin", "brick", "parisian", "hungarian", "upright"].includes(st); const m = mesh >= 18 ? 18 : mesh >= 14 ? 14 : 13; return ({ 18: up ? 10 : 8, 14: up ? 12 : 10, 13: up ? 14 : 12 })[m]; };
-S.guide = null;
+S.sguide = null;
 function guideAreas() {
-  const d = S.design, g = S.guide || (S.guide = { title: "", by: "", areas: {} }), cnt = new Array(d.pal.length).fill(0);
+  const d = S.design, g = S.sguide || (S.sguide = { title: "", by: "", areas: {} }), cnt = new Array(d.pal.length).fill(0);
   for (const v of d.px) if (v >= 0) cnt[v]++;
   return d.pal.map((c, i) => {
     const k = hex(c), dm = nearestDmc(c); if (!cnt[i]) return null;
@@ -8336,7 +8357,7 @@ function sgSkeins(ar, mesh) {
 }
 function renderGuideDlg() {
   if (!S.design) return;
-  const g = S.guide || (S.guide = { title: "", by: "", areas: {} }), areas = guideAreas(), box = $("sgRows"); box.textContent = "";
+  const g = S.sguide || (S.sguide = { title: "", by: "", areas: {} }), areas = guideAreas(), box = $("sgRows"); box.textContent = "";
   $("sgTitle").value = g.title || (S.designName || "").replace(/\.[a-z0-9]+$/i, ""); $("sgBy").value = g.by || "";
   $("sgSize").textContent = `${S.design.w} × ${S.design.h} stitches · ${(S.design.w / S.mesh).toFixed(2)} × ${(S.design.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh · ${areas.length} areas (one per color)`;
   areas.forEach(ar => {
@@ -8364,7 +8385,7 @@ function renderGuideDlg() {
   });
   drawGuidePreview(); sgFocus(areas.length ? areas[0].i : null);
 }
-function saveGuide() { S.guide.title = $("sgTitle").value; S.guide.by = $("sgBy").value; if (typeof saveCurrent === "function") saveCurrent(); }
+function saveGuide() { S.sguide.title = $("sgTitle").value; S.sguide.by = $("sgBy").value; if (typeof saveCurrent === "function") saveCurrent(); }
 function sgFocus(i) {
   S.guideFocus = i; const areas = guideAreas(), ar = areas.find(a => a.i === i), c = $("sgDiag"), x = c.getContext("2d");
   x.clearRect(0, 0, c.width, c.height);
@@ -8400,7 +8421,7 @@ async function guidePdf() {
   if (!S.design) return; saveGuide();
   busy(true, "Making your stitch guide…", 0.2); await tick();
   try {
-    const d = S.design, g = S.guide, areas = guideAreas(), PW = 1275, PH = 1650, M = 90, font = getComputedStyle(document.body).fontFamily;
+    const d = S.design, g = S.sguide, areas = guideAreas(), PW = 1275, PH = 1650, M = 90, font = getComputedStyle(document.body).fontFamily;
     const disp = getComputedStyle(document.documentElement).getPropertyValue("--display") || font;
     const title = (g.title || "").trim() || "My design", pages = [];
     let c, x, y, pageNo = 0;
@@ -8474,12 +8495,12 @@ async function guidePdf() {
 }
 // Cover picture. Kit copies never show the design square by square, so nobody can paint the canvas from the guide.
 async function guideCover(pics) {
-  const g = S.guide;
+  const g = S.sguide;
   if (pics === "none") return null;
   if (pics === "photo") { if (!g.photo) return null; return await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c); }; im.onerror = () => res(null); im.src = g.photo; }); }
   return stitchedCanvas(1500);
 }
-const sgPicsMode = () => { const v = S.guide && S.guide.pics; return v === "none" || v === "full" ? v : "photo"; };
+const sgPicsMode = () => { const v = S.sguide && S.sguide.pics; return v === "none" || v === "full" ? v : "photo"; };
 function imgCanvas(url) { return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c); }; im.onerror = () => res(null); im.src = url; }); }
 async function shrinkPhoto(f, max) { const src = await loadImageFile(f), sc = Math.min(1, max / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); }
 // Numbered labels on the cover photo: number = the area's place in the guide.
@@ -8491,13 +8512,13 @@ function drawPins(x, X, Y, W, H, r, font) {
   });
 }
 async function drawPinBox() {
-  const box = $("sgPinBox"), g = S.guide; box.hidden = !(sgPicsMode() === "photo" && g && g.photo); if (box.hidden) return;
+  const box = $("sgPinBox"), g = S.sguide; box.hidden = !(sgPicsMode() === "photo" && g && g.photo); if (box.hidden) return;
   const im = await imgCanvas(g.photo); if (!im) return; const c = $("sgPin"); c.width = im.width; c.height = im.height; const x = c.getContext("2d");
   x.drawImage(im, 0, 0); drawPins(x, 0, 0, c.width, c.height, Math.max(12, c.width * 0.028), getComputedStyle(document.body).fontFamily);
 }
 function syncPics() {
-  const v = sgPicsMode(); $("sgPics").value = v; $("sgPhotoBtn").hidden = v !== "photo"; $("sgPhotoBtn").firstChild.textContent = S.guide && S.guide.photo ? "Change photo" : "Choose photo";
-  $("sgPicsNote").textContent = v === "full" ? "Full shows every square's color: fine for your own records, not for kits (someone could paint the canvas from it)." : v === "photo" ? (S.guide && S.guide.photo ? "Your photo goes on the cover with a numbered label on each area." : "Choose a photo of your stitched model for the cover. You can then put a numbered label on each area.") : "No pictures: just the stitches, threads and diagrams.";
+  const v = sgPicsMode(); $("sgPics").value = v; $("sgPhotoBtn").hidden = v !== "photo"; $("sgPhotoBtn").firstChild.textContent = S.sguide && S.sguide.photo ? "Change photo" : "Choose photo";
+  $("sgPicsNote").textContent = v === "full" ? "Full shows every square's color: fine for your own records, not for kits (someone could paint the canvas from it)." : v === "photo" ? (S.sguide && S.sguide.photo ? "Your photo goes on the cover with a numbered label on each area." : "Choose a photo of your stitched model for the cover. You can then put a numbered label on each area.") : "No pictures: just the stitches, threads and diagrams.";
   drawPinBox();
 }
 // ---- Your threads, from a Square item list (Items → Export library, CSV or Excel). Kept on this device.
@@ -8576,8 +8597,8 @@ document.querySelectorAll("[data-sguide]").forEach(b => b.onclick = openGuide);
 $("sgTitle").oninput = saveGuide; $("sgBy").oninput = saveGuide;
 $("sgAll").onchange = () => { const v = $("sgAll").value; if (!v) return; guideAreas().forEach(ar => ar.a.stitch = v); $("sgAll").value = ""; saveGuide(); renderGuideDlg(); };
 $("sgPdf").onclick = guidePdf;
-$("sgPics").onchange = () => { S.guide.pics = $("sgPics").value; saveGuide(); syncPics(); };
-$("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.guide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added. Now tap an area in the list, then tap where it is on the photo to label it."); }).catch(err => toast(err.message)); e.target.value = ""; };
+$("sgPics").onchange = () => { S.sguide.pics = $("sgPics").value; saveGuide(); syncPics(); };
+$("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.sguide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added. Now tap an area in the list, then tap where it is on the photo to label it."); }).catch(err => toast(err.message)); e.target.value = ""; };
 $("sgClose").onclick = () => $("sgDlg").close();
 { const dl = $("sgThreadList"); SG_THREADS.forEach(t => { const o = document.createElement("option"); o.value = t; dl.appendChild(o); }); const sa = $("sgAll"); for (const id in STITCHES) { const o = document.createElement("option"); o.value = id; o.textContent = STITCHES[id].name; sa.appendChild(o); } }
 </script>
