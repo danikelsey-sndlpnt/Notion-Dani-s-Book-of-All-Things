@@ -1352,7 +1352,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-b";
+const APP_VERSION = "2026.12.08-c";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -1938,6 +1938,17 @@ function renderDmc() {
    Saved as [number, name, hex, 0, brand], the same shape as a DMC entry plus the brand. A design color that is exactly
    one of these shows that thread's number; anything else shows the closest DMC. Exports for stitching apps stay DMC. */
 let MYT = (store.get("ccp-threads") || []).filter(t => Array.isArray(t) && t[0] && /^[0-9a-f]{6}$/i.test(t[2]) && t[4]);
+// Threads built into the app (Dani's Tilli Tomas Milan cards). Each is added once; if she removes one, it stays removed.
+// Colors are from photos of the cards (closest DMC noted), so they're close, not exact.
+const BUILTIN_THREADS = [
+  ["2526", "Begonia", "9e3b2e", 0, "Milan"],   // ~ DMC 355
+  ["2587", "Mai Tai", "c8644a", 0, "Milan"],   // ~ DMC 3830
+];
+(() => {
+  const seeded = new Set(store.get("ccp-threads-seeded") || []);
+  for (const t of BUILTIN_THREADS) { const k = t[4] + " " + t[0]; if (seeded.has(k)) continue; seeded.add(k); if (!MYT.some(m => m[4] === t[4] && m[0] === t[0])) MYT.push(t.slice()); }
+  store.set("ccp-threads-seeded", [...seeded]); store.set("ccp-threads", MYT);
+})();
 const myBrands = () => [...new Set(MYT.map(t => t[4]))];
 function saveMyThreads() { store.set("ccp-threads", MYT); myIdx = null; if (S.design) renderView(); }
 let myIdx = null;

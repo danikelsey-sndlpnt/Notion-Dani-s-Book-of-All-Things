@@ -358,3 +358,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - **My own threads (Milan and other brands)**: the color picker (Pick thread / Pick DMC) has a new **Add my own threads** section. Add a thread by brand, number, name and color; take the color from a photo of the card (tap the thread); copy a DMC color; or paste a list (`1520, Coral, DMC 351` or `1521, Sky, #8FB8DE`), or load a CSV. Threads are saved on this device, and **Save my threads as a file** moves them to the other app or another device. DMC stays: the picker has a tab per brand plus DMC.
 - A design color that is exactly one of your threads shows that brand and number on the palette, color key PDF, chart legend, kit thread list and stitch guide. Other colors show the closest DMC. Files for stitching apps (OXS, Stitchly) still use the closest DMC.
 - On a brand's tab, **Change every design color to the closest of these** turns a whole design into that brand's threads (Undo takes it back). Tick **Tap a color to remove it** to delete a thread.
+
+### 2026.12.08-c
+- Milan threads built in: Tilli Tomas Milan 2526 Begonia (~DMC 355) and 2587 Mai Tai (~DMC 3830) are already in the color picker's **Milan** tab. Colors come from photos of the cards.
