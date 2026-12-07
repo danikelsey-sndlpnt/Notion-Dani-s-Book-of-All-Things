@@ -1362,7 +1362,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-e";
+const APP_VERSION = "2026.12.08-f";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -1955,6 +1955,12 @@ const BUILTIN_THREADS = [
   ["2587", "Mai Tai", "c8644a", 0, "Milan"],   // ~ DMC 3830
   ["2767", "Gopher", "7a675d", 0, "Milan"],    // ~ DMC 645
   ["2599", "Auburn", "8c4a1c", 0, "Milan"],    // ~ DMC 975
+  ["2642", "Bell Bottom", "58779c", 0, "Milan"], // ~ DMC 3838
+  ["2586", "Peach", "d9785c", 0, "Milan"],     // ~ DMC 356
+  ["2659", "Waltz", "4658a6", 0, "Milan"],     // ~ DMC 31 / 797
+  ["2750", "Butterfly", "c890c4", 0, "Milan"], // ~ DMC 210
+  ["2861", "Foxtrot", "bf9cb0", 0, "Milan"],   // ~ DMC 3836
+  ["2862", "Lindy", "a06a92", 0, "Milan"],     // ~ DMC 553
 ];
 (() => {
   const seeded = new Set(store.get("ccp-threads-seeded") || []);

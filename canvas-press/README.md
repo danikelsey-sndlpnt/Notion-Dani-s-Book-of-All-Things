@@ -367,3 +367,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-e
 - Milan 2599 Auburn (~DMC 975) built in.
+
+### 2026.12.08-f
+- Milan built in: 2642 Bell Bottom (~DMC 3838), 2586 Peach (~356), 2659 Waltz (~31/797), 2750 Butterfly (~210), 2861 Foxtrot (~3836), 2862 Lindy (~553).
