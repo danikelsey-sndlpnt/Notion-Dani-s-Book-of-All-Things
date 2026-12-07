@@ -361,3 +361,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-c
 - Milan threads built in: Tilli Tomas Milan 2526 Begonia (~DMC 355) and 2587 Mai Tai (~DMC 3830) are already in the color picker's **Milan** tab. Colors come from photos of the cards.
+
+### 2026.12.08-d
+- Milan 2767 Gopher (~DMC 645) built in.
