@@ -1125,6 +1125,10 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <label class="btn small file-btn" id="sgPhotoBtn" hidden>Choose photo<input type="file" id="sgPhoto" accept="image/*"></label>
     </div>
     <p class="hint" id="sgPicsNote"></p>
+    <div class="row" style="align-items:center">
+      <label class="tog" style="flex:1 1 260px"><input type="checkbox" id="sgChart"> <span><b>Include the full chart</b> (beginner kits): a color and symbol in every square, a key, and a how-to page for continental stitch</span></label>
+      <button class="btn small" id="sgBeginner" type="button">Set up a beginner kit</button>
+    </div>
     <div id="sgPinBox" hidden>
       <p class="hint">Numbered labels: tap an area in the list below, then tap where it is on your photo. The number matches that area's section in the guide. <button class="btn small" id="sgUnpin" type="button">Remove this area's label</button></p>
       <canvas id="sgPin" aria-label="Your photo with numbered labels"></canvas>
@@ -1311,7 +1315,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.07-d";
+const APP_VERSION = "2026.12.07-e";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8383,7 +8387,7 @@ function renderGuideDlg() {
     sw.onclick = () => sgFocus(ar.i); [name, sel, th, code, strands, notes].forEach(el => el.addEventListener("focus", () => sgFocus(ar.i)));
     row.append(sw, name, sel, th, code, strands, notes, close, info); box.appendChild(row);
   });
-  drawGuidePreview(); sgFocus(areas.length ? areas[0].i : null);
+  $("sgChart").checked = !!g.chart; drawGuidePreview(); sgFocus(areas.length ? areas[0].i : null);
 }
 function saveGuide() { S.sguide.title = $("sgTitle").value; S.sguide.by = $("sgBy").value; if (typeof saveCurrent === "function") saveCurrent(); }
 function sgFocus(i) {
@@ -8396,6 +8400,105 @@ function sgFocus(i) {
 }
 function drawGuidePreview() { const c = stitchedCanvas(900), v = $("sgPrev"); v.width = c.width; v.height = c.height; v.getContext("2d").drawImage(c, 0, 0); }
 
+// ---- Beginner kits: chart symbols, the chart pages and the continental how-to.
+// Symbols are drawn as shapes (not font characters) so they print the same everywhere.
+function drawSym(x, k, cx, cy, sz, bg) {
+  const ink = bg && (bg[0] * 0.3 + bg[1] * 0.59 + bg[2] * 0.11) < 120 ? "#fff" : "#000", r = sz * 0.36, lw = Math.max(1, sz * 0.11);
+  x.save(); x.fillStyle = x.strokeStyle = ink; x.lineWidth = lw; x.lineJoin = "round"; x.lineCap = "round";
+  const P = pts => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(cx + a * r, cy + b * r) : x.moveTo(cx + a * r, cy + b * r)); x.closePath(); };
+  const tri = [[0, -1], [0.95, 0.8], [-0.95, 0.8]], dia = [[0, -1.05], [1, 0], [0, 1.05], [-1, 0]], sq = [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]];
+  const star = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.45 : 1.05; star.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+  const shapes = [
+    () => { x.beginPath(); x.arc(cx, cy, r * 0.85, 0, 7); x.fill(); },
+    () => { P(sq); x.fill(); }, () => { P(tri); x.fill(); }, () => { P(dia); x.fill(); }, () => { P(star); x.fill(); },
+    () => { x.beginPath(); x.moveTo(cx - r, cy); x.lineTo(cx + r, cy); x.moveTo(cx, cy - r); x.lineTo(cx, cy + r); x.lineWidth = lw * 1.6; x.stroke(); },
+    () => { x.beginPath(); x.moveTo(cx - r * 0.8, cy - r * 0.8); x.lineTo(cx + r * 0.8, cy + r * 0.8); x.moveTo(cx + r * 0.8, cy - r * 0.8); x.lineTo(cx - r * 0.8, cy + r * 0.8); x.lineWidth = lw * 1.6; x.stroke(); },
+    () => { x.beginPath(); x.arc(cx, cy, r * 0.8, 0, 7); x.stroke(); }, () => { P(sq); x.stroke(); }, () => { P(tri); x.stroke(); }, () => { P(dia); x.stroke(); }, () => { P(star); x.stroke(); },
+    () => { x.beginPath(); x.moveTo(cx - r, cy + r * 0.2); x.lineTo(cx, cy - r * 0.8); x.lineTo(cx + r, cy + r * 0.2); x.lineWidth = lw * 1.4; x.stroke(); },
+    () => { x.fillRect(cx - r, cy - r * 0.3, r * 2, r * 0.6); }, () => { x.fillRect(cx - r * 0.3, cy - r, r * 0.6, r * 2); },
+    () => { x.beginPath(); x.arc(cx - r * 0.5, cy, r * 0.38, 0, 7); x.arc(cx + r * 0.5, cy, r * 0.38, 0, 7); x.fill(); },
+    () => { x.beginPath(); x.moveTo(cx - r, cy + r); x.lineTo(cx + r, cy - r); x.lineTo(cx + r, cy + r); x.closePath(); x.fill(); },
+    () => { x.beginPath(); x.arc(cx, cy, r * 0.85, Math.PI / 2, Math.PI * 1.5); x.closePath(); x.fill(); x.beginPath(); x.arc(cx, cy, r * 0.85, 0, 7); x.stroke(); },
+  ];
+  if (k < shapes.length) shapes[k](); else { x.font = `800 ${Math.round(sz * 0.7)}px sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("ABCDEFGHJKLMNPRSTUVWXYZ"[(k - shapes.length) % 23], cx, cy + sz * 0.03); }
+  x.restore();
+}
+function chartPages(areas, PW, PH, M, font, disp, title) {
+  const d = S.design, idx = new Map(areas.map((ar, k) => [ar.i, k])), top = M + 110, availW = PW - 2 * M - 50, availH = PH - top - 120;
+  // Squares at least 20 px (about 1/8 in) so they're easy to read; bigger when the design is small.
+  // One page if the squares can be at least 16 px; otherwise 20 px squares split evenly over pages.
+  let cs = Math.min(40, Math.floor(Math.min(availW / d.w, availH / d.h))); if (cs < 16) cs = 20;
+  const nx = Math.ceil(d.w / Math.floor(availW / cs)), ny = Math.ceil(d.h / Math.floor(availH / cs)), perW = Math.ceil(d.w / nx), perH = Math.ceil(d.h / ny), out = [];
+  const cxm = d.w / 2, cym = d.h / 2;
+  for (let py = 0; py < ny; py++) for (let px = 0; px < nx; px++) {
+    const c = document.createElement("canvas"); c.width = PW; c.height = PH; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH);
+    const c0 = px * perW, r0 = py * perH, cw = Math.min(perW, d.w - c0), rh = Math.min(perH, d.h - r0), X = M + 50, Y = top;
+    x.fillStyle = "#1d1a17"; x.font = `700 34px ${disp}`; x.fillText(nx * ny > 1 ? `Chart, part ${py * nx + px + 1} of ${nx * ny}` : "Chart", M, M + 30);
+    x.fillStyle = "#666"; x.font = `400 20px ${font}`; x.fillText(`Columns ${c0 + 1}–${c0 + cw}, rows ${r0 + 1}–${r0 + rh} of ${d.w} × ${d.h}. One square = one stitch. Bold lines every 10 squares; red arrows mark the center.`, M, M + 66);
+    for (let r = 0; r < rh; r++) for (let q = 0; q < cw; q++) {
+      const v = d.px[(r0 + r) * d.w + c0 + q], sx = X + q * cs, sy = Y + r * cs; if (v < 0) continue;
+      const col = d.pal[v]; x.fillStyle = hex(col); x.fillRect(sx, sy, cs, cs); drawSym(x, idx.get(v), sx + cs / 2, sy + cs / 2, cs, col);
+    }
+    for (let q = 0; q <= cw; q++) { const g = c0 + q, bold = g % 10 === 0; x.strokeStyle = bold ? "#222" : "#aaa"; x.lineWidth = bold ? 2.5 : 1; x.beginPath(); x.moveTo(X + q * cs, Y); x.lineTo(X + q * cs, Y + rh * cs); x.stroke(); }
+    for (let r = 0; r <= rh; r++) { const g = r0 + r, bold = g % 10 === 0; x.strokeStyle = bold ? "#222" : "#aaa"; x.lineWidth = bold ? 2.5 : 1; x.beginPath(); x.moveTo(X, Y + r * cs); x.lineTo(X + cw * cs, Y + r * cs); x.stroke(); }
+    x.strokeStyle = "#222"; x.lineWidth = 2.5; x.strokeRect(X, Y, cw * cs, rh * cs);
+    // Numbers every 10 along the top and left.
+    x.fillStyle = "#333"; x.font = `600 ${Math.max(14, Math.min(20, cs * 0.7))}px ${font}`; x.textAlign = "center";
+    for (let g = Math.ceil((c0 + 1) / 10) * 10; g <= c0 + cw; g += 10) x.fillText(String(g), X + (g - c0) * cs, Y - 10);
+    x.textAlign = "right"; x.textBaseline = "middle";
+    for (let g = Math.ceil((r0 + 1) / 10) * 10; g <= r0 + rh; g += 10) x.fillText(String(g), X - 8, Y + (g - r0) * cs);
+    x.textAlign = "left"; x.textBaseline = "alphabetic";
+    // Center arrows.
+    x.fillStyle = "#d22"; const arrow = (ax, ay, dir) => { x.beginPath(); if (dir === "down") { x.moveTo(ax - 9, ay - 16); x.lineTo(ax + 9, ay - 16); x.lineTo(ax, ay - 2); } else { x.moveTo(ax - 16, ay - 9); x.lineTo(ax - 16, ay + 9); x.lineTo(ax - 2, ay); } x.fill(); };
+    if (cxm >= c0 && cxm <= c0 + cw) arrow(X + (cxm - c0) * cs, Y - 30, "down");
+    if (cym >= r0 && cym <= r0 + rh) arrow(X - 40, Y + (cym - r0) * cs, "right");
+    // Key strip.
+    let kx = M, ky = Y + rh * cs + 50; x.font = `500 18px ${font}`;
+    for (const ar of areas) { const lbl = `${ar.a.code || ar.dm[0]} ${ar.a.name || ""}`.trim(), w = 40 + x.measureText(lbl).width + 26; if (kx + w > PW - M) { kx = M; ky += 40; } if (ky > PH - 80) break; x.fillStyle = ar.k; x.fillRect(kx, ky - 22, 30, 30); x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(kx, ky - 22, 30, 30); drawSym(x, idx.get(ar.i), kx + 15, ky - 7, 30, ar.c); x.fillStyle = "#333"; x.fillText(lbl, kx + 38, ky); kx += w; }
+    out.push(c);
+  }
+  return out;
+}
+function drawHowTo(x, M, y, PW, PH, font, disp, areas) {
+  const W = PW - 2 * M, strands = sgStrands("continental", S.mesh);
+  x.fillStyle = "#1d1a17"; x.font = `700 36px ${disp}`; x.fillText("How to stitch: continental stitch", M, y + 30); y += 70;
+  // A row of continental stitches worked right to left, numbered.
+  const n = 12, cell = Math.floor(Math.min(W, 900) / n), X = M, Y = y, rows = 5;
+  x.fillStyle = "#fbf8f2"; x.fillRect(X, Y, n * cell, rows * cell);
+  x.strokeStyle = "#cfc6b8"; x.lineWidth = 3;
+  for (let i = 0; i < n; i++) { x.beginPath(); x.moveTo(X + (i + 0.5) * cell, Y); x.lineTo(X + (i + 0.5) * cell, Y + rows * cell); x.stroke(); }
+  for (let j = 0; j < rows; j++) { x.beginPath(); x.moveTo(X, Y + (j + 0.5) * cell); x.lineTo(X + n * cell, Y + (j + 0.5) * cell); x.stroke(); }
+  x.lineCap = "round";
+  const hole = (i, j) => [X + i * cell, Y + j * cell];
+  // Finished stitches on the row below (light), the working row above (dark, numbered).
+  for (let i = 1; i < n - 1; i++) { const [ax, ay] = hole(i, 4), [bx, by] = hole(i + 1, 3); x.strokeStyle = "#e8a0ad"; x.lineWidth = cell * 0.26; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); }
+  let num = 1; x.font = `700 ${Math.round(cell * 0.32)}px ${font}`; x.textAlign = "center"; x.textBaseline = "middle";
+  for (let i = n - 2; i >= n - 6; i--) {
+    const [ax, ay] = hole(i, 2), [bx, by] = hole(i + 1, 1); x.strokeStyle = "#c72b3b"; x.lineWidth = cell * 0.3; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke();
+    [[ax - cell * 0.2, ay + cell * 0.2, num], [bx + cell * 0.2, by - cell * 0.2, num + 1]].forEach(([tx, ty, t]) => { x.fillStyle = "#fff"; x.beginPath(); x.arc(tx, ty, cell * 0.2, 0, 7); x.fill(); x.fillStyle = t % 2 ? "#111" : "#666"; x.fillText(String(t), tx, ty); });
+    num += 2;
+  }
+  // Arrow showing the direction of work.
+  x.strokeStyle = "#333"; x.lineWidth = 4; const ay = Y + cell * 0.35, ax0 = X + (n - 1.5) * cell, ax1 = X + (n - 6.5) * cell; x.beginPath(); x.moveTo(ax0, ay); x.lineTo(ax1, ay); x.stroke(); x.fillStyle = "#333"; x.beginPath(); x.moveTo(ax1 - 14, ay); x.lineTo(ax1 + 6, ay - 10); x.lineTo(ax1 + 6, ay + 10); x.fill();
+  x.textAlign = "left"; x.textBaseline = "alphabetic"; x.strokeStyle = "#9a8f80"; x.lineWidth = 1.5; x.strokeRect(X, Y, n * cell, rows * cell);
+  x.fillStyle = "#666"; x.font = `500 18px ${font}`; x.fillText("Odd numbers: needle comes up from the back. Even numbers: needle goes down. Work right to left.", X, Y + rows * cell + 30);
+  y = Y + rows * cell + 80;
+  const steps = [
+    ["Thread up", `Cut about 18 inches of floss and separate it into ${strands} strands for ${S.mesh} mesh (pull the strands apart one at a time, then put them back together so they lie flat). Thread your tapestry needle.`],
+    ["Read the chart", "Every square on the chart is one stitch on your canvas, over one crossing of the canvas threads. The color and symbol tell you which thread to use. Count from the bold lines (every 10 squares) or start at the center, where the red arrows point."],
+    ["Start without a knot", "Make a knot, go down from the front about an inch away along the row you'll stitch, and stitch toward it so your first stitches cover the thread on the back. Snip the knot off when you reach it."],
+    ["Make a stitch", "Come up at 1 (the bottom left of the square), go down at 2 (the top right). Come up at 3, just left of 1, and go down at 4. Keep going right to left. Every stitch slants the same way: bottom left to top right."],
+    ["Next row", "At the end of the row, turn your canvas upside down and stitch the next row the same way, right to left. Turning keeps every stitch slanting the same direction."],
+    ["Finish a thread", "When about 4 inches are left, take the needle to the back and slide it under 5 or 6 stitches on the back, then snip the end close."],
+    ["Tips", "Don't pull too tight: the stitches should lie flat and cover the canvas. Let the needle hang every few stitches to untwist the thread. Stitch the small details first and the background last."],
+  ];
+  steps.forEach(([h, t], k) => {
+    x.fillStyle = "#b0305a"; x.font = `700 26px ${font}`; x.fillText(`${k + 1}. ${h}`, M, y); y += 34;
+    x.fillStyle = "#333"; x.font = `400 22px ${font}`; const words = t.split(/\s+/); let line = "";
+    for (const w of words) { const tt = line ? line + " " + w : w; if (x.measureText(tt).width > W && line) { x.fillText(line, M, y); y += 30; line = w; } else line = tt; }
+    if (line) { x.fillText(line, M, y); y += 30; } y += 14;
+  });
+}
 // ---- PDF: each page drawn on a canvas at 150 dpi and saved as a JPEG page.
 function pdfFromCanvases(pages) {
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
@@ -8425,6 +8528,7 @@ async function guidePdf() {
     const disp = getComputedStyle(document.documentElement).getPropertyValue("--display") || font;
     const title = (g.title || "").trim() || "My design", pages = [];
     let c, x, y, pageNo = 0;
+    const footer = () => { const x = c.getContext("2d"); x.fillStyle = "#8a8072"; x.font = `500 20px ${font}`; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText(`${title} · Stitch guide${g.by ? " · " + g.by : ""}`, M, PH - 50); x.textAlign = "right"; x.fillText(`Page ${pageNo}`, PW - M, PH - 50); x.textAlign = "left"; };
     const newPage = () => { c = document.createElement("canvas"); c.width = PW; c.height = PH; x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH); y = M; pageNo++;
       x.fillStyle = "#8a8072"; x.font = `500 20px ${font}`; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText(`${title} · Stitch guide${g.by ? " · " + g.by : ""}`, M, PH - 50); x.textAlign = "right"; x.fillText(`Page ${pageNo}`, PW - M, PH - 50); x.textAlign = "left"; };
     const endPage = async () => { const b = await canvasBlob(c, "image/jpeg", 0.9); pages.push({ w: PW, h: PH, jpg: new Uint8Array(await b.arrayBuffer()) }); };
@@ -8439,6 +8543,7 @@ async function guidePdf() {
     else y += 20;
     wrap(pics === "full" ? "The picture shows the stitches you'll use in each area. Stitch the areas in the order listed, starting with the details and finishing with the background." : "Stitch the areas in the order listed, starting with the details and finishing with the background. Each area is named for where it is on your painted canvas.", M, maxW, 22, 400, "#555");
     // Thread list (straight after the title when there's no cover picture).
+    const chartOn = !!g.chart;
     if (prev) { await endPage(); newPage(); } else y += 50;
     x.fillStyle = "#1d1a17"; x.font = `700 36px ${disp}`; x.fillText("Threads and stitches", M, y + 30); y += 80;
     const cols = [M, M + 70, M + 330, M + 610, M + 850];
@@ -8447,6 +8552,7 @@ async function guidePdf() {
     for (const ar of areas) {
       if (y > PH - 160) { await endPage(); newPage(); y += 20; }
       x.fillStyle = ar.k; x.fillRect(cols[0], y - 30, 44, 44); x.strokeStyle = "#999"; x.lineWidth = 1; x.strokeRect(cols[0], y - 30, 44, 44);
+      if (chartOn) drawSym(x, areas.indexOf(ar), cols[0] + 22, y - 8, 30, ar.c);
       const st = STITCHES[ar.a.stitch] || STITCHES.basketweave, fit = (t, w) => { let s = String(t); while (s.length > 3 && x.measureText(s).width > w) s = s.slice(0, -2); return s === String(t) ? s : s.trim() + "…"; };
       x.fillStyle = "#222"; x.font = `600 22px ${font}`; x.fillText(fit(ar.a.name || ar.dm[1], 250), cols[1], y);
       x.font = `400 22px ${font}`; x.fillText(fit(st.name, 270), cols[2], y);
@@ -8456,10 +8562,14 @@ async function guidePdf() {
       y += 66;
     }
     y += 10; wrap(`Strand counts are for ${S.mesh} mesh: add a strand or two if the canvas shows through. Amounts are rough: buy a little extra.`, M, PW - 2 * M, 20, 400, "#777");
+    if (chartOn) y += 6, wrap("The symbol in each color box is the one used for that color on the chart.", M, PW - 2 * M, 20, 400, "#777");
     await endPage();
-    // One block per area: diagram, how-to and where it goes.
-    newPage();
-    for (let k = 0; k < areas.length; k++) {
+    // Beginner kits: how-to page and the whole chart.
+    if (chartOn) { newPage(); drawHowTo(x, M, y, PW, PH, font, disp, areas); await endPage(); for (const pg of chartPages(areas, PW, PH, M, font, disp, title)) { c = pg; pageNo++; footer(); await endPage(); } }
+    // One block per area: diagram, how-to and where it goes (with the chart, only areas in other stitches need one).
+    const sec = areas.map((ar, k) => k).filter(k => !chartOn || !["continental", "basketweave"].includes(areas[k].a.stitch));
+    if (sec.length) newPage();
+    for (const k of sec) {
       const ar = areas[k], st = STITCHES[ar.a.stitch] || STITCHES.basketweave, blockH = 420;
       if (y + blockH > PH - 100) { await endPage(); newPage(); }
       const top = y;
@@ -8488,7 +8598,7 @@ async function guidePdf() {
       if (ar.a.notes) { y += 4; wrap("Note: " + ar.a.notes, TX, TW, 20, 600, "#333"); }
       y = top + blockH; x.strokeStyle = "#eee"; x.lineWidth = 2; x.beginPath(); x.moveTo(M, y - 14); x.lineTo(PW - M, y - 14); x.stroke(); y += 10;
     }
-    await endPage();
+    if (sec.length) await endPage();
     busy(false);
     await saveFile(safeName(title) + " stitch guide.pdf", pdfFromCanvases(pages));
   } catch (e) { busy(false); toast("The stitch guide couldn't be made: " + (e && e.message || e), 6000); }
@@ -8591,12 +8701,14 @@ $("sgPin").onclick = e => {
 $("sgUnpin").onclick = () => { const ar = guideAreas().find(a => a.i === S.guideFocus); if (ar) { delete ar.a.pin; saveGuide(); drawPinBox(); } };
 function openGuide() {
   if (!S.design) { toast("Open or start a design first, then make its stitch guide."); return; }
-  renderGuideDlg(); syncPics(); syncStock(); $("sgDlg").showModal();
+  renderGuideDlg(); syncPics(); syncStock(); $("sgChart").checked = !!S.sguide.chart; $("sgDlg").showModal();
 }
 document.querySelectorAll("[data-sguide]").forEach(b => b.onclick = openGuide);
 $("sgTitle").oninput = saveGuide; $("sgBy").oninput = saveGuide;
 $("sgAll").onchange = () => { const v = $("sgAll").value; if (!v) return; guideAreas().forEach(ar => ar.a.stitch = v); $("sgAll").value = ""; saveGuide(); renderGuideDlg(); };
 $("sgPdf").onclick = guidePdf;
+$("sgChart").onchange = () => { S.sguide.chart = $("sgChart").checked; saveGuide(); };
+$("sgBeginner").onclick = () => { guideAreas().forEach(ar => { ar.a.stitch = "continental"; ar.a.strands = ""; }); S.sguide.chart = true; S.sguide.pics = "full"; saveGuide(); renderGuideDlg(); syncPics(); toast("Beginner kit: continental stitch everywhere, full chart and a how-to page are in the PDF.", 5000); };
 $("sgPics").onchange = () => { S.sguide.pics = $("sgPics").value; saveGuide(); syncPics(); };
 $("sgPhoto").onchange = e => { const f = e.target.files[0]; if (!f) return; loadImageFile(f).then(src => { const sc = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement("canvas"); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); S.sguide.photo = c.toDataURL("image/jpeg", 0.85); saveGuide(); syncPics(); toast("Photo added. Now tap an area in the list, then tap where it is on the photo to label it."); }).catch(err => toast(err.message)); e.target.value = ""; };
 $("sgClose").onclick = () => $("sgDlg").close();

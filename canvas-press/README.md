@@ -343,3 +343,10 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   outline, picks the shape and scrolls to its size controls. **Stitch it in** makes it stitches.
 - Fix: the stitch guide (12.07-a to -c) shared its saved settings with the outline guide and could break the outline.
   The stitch guide now keeps its own; guides saved in those versions still open.
+
+### 2026.12.07-e
+- Stitch guide for **beginner kits**: **Include the full chart** adds a how-to page for continental stitch (numbered
+  diagram plus 7 steps: threading, reading the chart, starting without a knot, the stitch, turning for the next row,
+  finishing, tips) and the whole chart: each square in its color with a symbol, bold lines every 10, numbers, red
+  center arrows and a key on every page. Small designs fit one page; big ones split evenly. The thread table shows each
+  color's symbol. **Set up a beginner kit** sets every area to continental and turns the chart on.
