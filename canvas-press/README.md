@@ -370,3 +370,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-f
 - Milan built in: 2642 Bell Bottom (~DMC 3838), 2586 Peach (~356), 2659 Waltz (~31/797), 2750 Butterfly (~210), 2861 Foxtrot (~3836), 2862 Lindy (~553).
+
+### 2026.12.08-g
+- Milan 2757 Space (~DMC 33 or 3607) built in. Butterfly made lighter (photos read dark); a saved Butterfly still in the old color updates itself.

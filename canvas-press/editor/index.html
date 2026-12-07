@@ -1362,7 +1362,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-f";
+const APP_VERSION = "2026.12.08-g";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -1958,13 +1958,20 @@ const BUILTIN_THREADS = [
   ["2642", "Bell Bottom", "58779c", 0, "Milan"], // ~ DMC 3838
   ["2586", "Peach", "d9785c", 0, "Milan"],     // ~ DMC 356
   ["2659", "Waltz", "4658a6", 0, "Milan"],     // ~ DMC 31 / 797
-  ["2750", "Butterfly", "c890c4", 0, "Milan"], // ~ DMC 210
+  ["2750", "Butterfly", "d49ccf", 0, "Milan"], // ~ DMC 210 (lightened: photos read dark)
+  ["2757", "Space", "a94fb8", 0, "Milan"],     // ~ DMC 33 / 3607
   ["2861", "Foxtrot", "bf9cb0", 0, "Milan"],   // ~ DMC 3836
   ["2862", "Lindy", "a06a92", 0, "Milan"],     // ~ DMC 553
 ];
 (() => {
   const seeded = new Set(store.get("ccp-threads-seeded") || []);
-  for (const t of BUILTIN_THREADS) { const k = t[4] + " " + t[0]; if (seeded.has(k)) continue; seeded.add(k); if (!MYT.some(m => m[4] === t[4] && m[0] === t[0])) MYT.push(t.slice()); }
+  // Colors a built-in thread used to have: a saved copy still in an old color (not changed by hand) gets the new one.
+  const OLD_HEX = { "Milan 2750": ["c890c4"] };
+  for (const t of BUILTIN_THREADS) {
+    const k = t[4] + " " + t[0], have = MYT.find(m => m[4] === t[4] && m[0] === t[0]);
+    if (have && (OLD_HEX[k] || []).includes(have[2])) have[2] = t[2];
+    if (seeded.has(k)) continue; seeded.add(k); if (!have) MYT.push(t.slice());
+  }
   store.set("ccp-threads-seeded", [...seeded]); store.set("ccp-threads", MYT);
 })();
 const myBrands = () => [...new Set(MYT.map(t => t[4]))];
