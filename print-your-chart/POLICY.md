@@ -137,14 +137,14 @@ Customers have to tick all of these before they can pay:
 The no-refund terms go on the estimate or invoice instead ("Before you pay" note in WEBSITE-FORM.md): paying it means agreeing to them.
 - [ ] If anyone makes a claim about this design, I'm responsible.
 
-Plus one required question: **"Where did this chart come from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).
+Plus one required question: **"Where did you get your chart from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).
 
 ---
 
 ## How Sookie's reviews each order (internal)
 
 0. Open the file in Sookie's Stitch Editor with **Open a chart PDF** or **Open stitch file**. If it won't read cleanly, send it back.
-1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back.
+1. Read the "where did you get your chart from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back.
 2. In the editor's **Copyright check** panel: run **Check with Claude**, then copy the design picture into Google Lens (or TinEye) for a reverse image search.
 3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
 4. Any doubt: ask the customer, or decline and refund. Decline is the safe default.

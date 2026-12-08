@@ -32,7 +32,7 @@ These are approximate. Your final cost is emailed to you once we accept your cha
 5. **Mesh** (dropdown, required): 13 mesh / 18 mesh
 6. **Design size** (short text, required)
    Help text: Width × height in inches, or in stitches if you know it.
-7. **Where did this chart come from?** (dropdown, required)
+7. **Where did you get your chart from?** (dropdown, required)
    - I charted it myself
    - I bought it, and the designer allows printing
    - It's public domain artwork
