@@ -88,9 +88,9 @@ We review every chart before printing. We can decline any order, for any reason,
 
 ## 9. Your chart is the proof
 
-- We don't send a proof. **We print your chart exactly as you send it**, square for square.
+- We don't send a proof. We print the chart you send.
 - Check your chart before you order: colors, spelling, size and stitch count. We don't fix mistakes in the chart.
-- Printed colors can look a little different from your screen. That isn't a defect.
+- Printed colors may vary slightly from your chart or screen. That isn't a defect.
 - This is a **printed** canvas, not hand-painted.
 
 ## 10. Refunds
@@ -131,7 +131,7 @@ Customers have to tick all of these before they can pay:
 - [ ] It isn't a copy of, or close to, another designer's work.
 - [ ] It has no logos, team or school marks, characters or brands that I don't have a license for.
 - [ ] I'll stitch it, keep it or gift it. I won't resell it.
-- [ ] I checked my chart. It will be printed exactly as I send it.
+- [ ] I checked my chart before sending it.
 
 The no-refund terms go on the estimate or invoice instead ("Before you pay" note in WEBSITE-FORM.md): paying it means agreeing to them.
 - [ ] If anyone makes a claim about this design, I'm responsible.
