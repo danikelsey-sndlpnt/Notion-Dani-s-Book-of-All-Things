@@ -75,7 +75,11 @@ We review every chart before printing. We can decline any order, for any reason,
 
 ## 8. Files we need
 
-- **File types:** [whatever Stitch Align imports cleanly: PDF, PNG?]. One chart per file.
+- **File types:** one chart per file, as one of these:
+  - **Chart PDF** with a DMC color key. Color-block charts work best; symbol-only charts may need a color copy.
+  - **Stitchly file** (.stitchly)
+  - **OXS file** (.oxs)
+  - **Stitch image** (PNG with one pixel or one block per stitch)
 - **A real chart:** a stitch-by-stitch grid, one color per square. We won't take photos or pictures of a design.
 - **Clear grid:** every stitch visible. Blurry, cropped or warped charts (like a phone photo of a paper chart) get sent back. [Or: offer a cleanup fee?]
 - **Stitch count:** tell us the width and height in stitches.
@@ -127,7 +131,8 @@ Plus one required question: **"Where did this chart come from?"** (Drop-down: I 
 
 ## How Sookie's reviews each order (internal)
 
-1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back.
+0. Open the file in Canvas Press with **Open a chart PDF** or **Open stitch file**. If it won't read cleanly, send it back.
+1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back. Never use **Read a painted canvas** on a customer's file: that's the knock-off route this service rules out.
 2. Run a reverse image search on the chart (Google Lens or similar).
 3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
 4. Any doubt: ask the customer, or decline and refund. Decline is the safe default.
