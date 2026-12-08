@@ -111,6 +111,10 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .qbar button { flex: none; border: 0; background: transparent; color: #EEE9F3; font: 600 12px var(--body); padding: 7px 9px; border-radius: 8px; cursor: pointer; min-height: 34px; }
 .qbar button[aria-pressed=true] { background: #EEE9F3; color: #17121C; }
 .qbar .qsw { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 2px solid transparent; }
+.tbangle { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); color: #EEE9F3; padding: 0 6px; }
+.tbangle input { accent-color: #F06292; }
+.tbangle input { width: 110px; }
+.tbangle span { min-width: 36px; text-align: right; }
 .qbar .qsw[aria-pressed=true] { border-color: #fff; box-shadow: 0 0 0 2px #F06292; background-clip: padding-box; }
 .qbar .qsep { width: 1px; background: rgba(255,255,255,.2); margin: 4px 2px; flex: none; }
 .qbar .qsize { display: flex; align-items: center; gap: 8px; color: #EEE9F3; font: 600 12px var(--body); padding: 6px 10px; }
@@ -359,6 +363,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button id="selCopy">Copy</button>
             <button id="selCut">Cut</button>
             <button id="selDel">Delete</button>
+            <button id="selTurn" title="Turn the stitches in the box to any angle">Turn</button>
             <button id="selFlipH" title="Flip the stitches in the box left to right">Flip ↔</button>
             <button id="selFlipV" title="Flip the stitches in the box upside down">Flip ↕</button>
             <button id="selAll">Select all</button>
@@ -368,9 +373,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <div class="qsize" id="qsizeRow"><span id="qsizeLbl">Brush 1</span><input type="range" id="qsize" min="1" max="15" value="1" aria-label="Brush size"></div>
         </div>
         <div class="textbar" id="textBar" hidden role="toolbar" aria-label="Adjust text">
-          <button id="tbRotL" title="Rotate left 15°">⟲ 15°</button>
-          <button id="tbRotR" title="Rotate right 15°">⟳ 15°</button>
+          <button id="tbRotL5" title="Turn left a little (5°)">⟲ 5°</button>
+          <button id="tbRotR5" title="Turn right a little (5°)">⟳ 5°</button>
+          <button id="tbRotL" title="Turn left 15°">⟲ 15°</button>
+          <button id="tbRotR" title="Turn right 15°">⟳ 15°</button>
           <button id="tbRot90" title="Turn 90°">90°</button>
+          <label class="tbangle" title="Turn to any angle"><span id="tbAngleLbl">0°</span><input type="range" id="tbAngle" min="-180" max="180" step="1" value="0" aria-label="Angle"></label>
           <button id="tbFlipH" title="Flip side to side" hidden>Flip ↔</button>
           <button id="tbFlipV" title="Flip top to bottom" hidden>Flip ↕</button>
           <span class="qsep"></span>
@@ -1362,7 +1370,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-h";
+const APP_VERSION = "2026.12.08-i";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4808,6 +4816,38 @@ function rotateCells(C, deg) {
   for (let y = 0; y < h2; y++) for (let xx = 0; xx < w2; xx++) out[y * w2 + xx] = cells[(y + y0) * W + xx + x0];
   return { w: w2, h: h2, cells: out };
 }
+// Turns a copied piece (each stitch keeps its own color): every new stitch takes the color of the old stitch it lands on.
+function rotateColored(C, colors, deg) {
+  const a = ((deg % 360) + 360) % 360; if (!a) return { cells: C, colors };
+  const r = a * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), cx = C.w / 2, cy = C.h / 2;
+  const W = Math.ceil(Math.abs(C.w * cs) + Math.abs(C.h * sn)) + 2, H = Math.ceil(Math.abs(C.w * sn) + Math.abs(C.h * cs)) + 2;
+  const m = new Uint8Array(W * H), c = new Array(W * H).fill(null);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = x + 0.5 - W / 2, dy = y + 0.5 - H / 2;
+    const sx = Math.floor(cx + dx * cs + dy * sn + 1e-6), sy = Math.floor(cy - dx * sn + dy * cs + 1e-6);
+    if (sx < 0 || sy < 0 || sx >= C.w || sy >= C.h || !C.cells[sy * C.w + sx]) continue;
+    m[y * W + x] = 1; c[y * W + x] = colors[sy * C.w + sx];
+  }
+  let x0 = W, x1 = -1, y0 = H, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return { cells: C, colors };
+  const w2 = x1 - x0 + 1, h2 = y1 - y0 + 1, om = new Uint8Array(w2 * h2), oc = new Array(w2 * h2).fill(null);
+  for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { om[y * w2 + x] = m[(y + y0) * W + x + x0]; oc[y * w2 + x] = c[(y + y0) * W + x + x0]; }
+  return { cells: { w: w2, h: h2, cells: om }, colors: oc };
+}
+// A copy or shape keeps its straight version; the angle is always turned from that, so turning back and forth loses nothing.
+function applyClipAngle() {
+  const st = S.stamp; if (!st || !st.clip) return;
+  if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
+  const R = rotateColored(st.straight.cells, st.straight.colors, st.angle || 0);
+  st.cells = R.cells; st.colors = R.colors;
+}
+function setStampAngle(deg) {
+  const st = S.stamp; if (!st) return;
+  let a = Math.round(deg) % 360; if (a > 180) a -= 360; if (a <= -180) a += 360;
+  st.angle = a; $("tbAngle").value = a; $("tbAngleLbl").textContent = a + "°";
+  if (st.clip) { applyClipAngle(); textBarInfo(); renderView(); } else rebuildStamp();
+}
 async function rebuildStamp() {
   const st = S.stamp; if (!st) return;
   const base = await initialsCells(st.opts); if (!base) return;
@@ -4820,7 +4860,8 @@ function textBarInfo() {
 }
 function showTextBar(on) {
   const clip = !!(S.stamp && S.stamp.clip);
-  ["tbRotL", "tbRotR"].forEach(id => $(id).hidden = clip); $("tbFit").hidden = clip && !(S.stamp && S.stamp.motif);
+  if (S.stamp) { $("tbAngle").value = S.stamp.angle || 0; $("tbAngleLbl").textContent = (S.stamp.angle || 0) + "°"; }
+  $("tbFit").hidden = clip && !(S.stamp && S.stamp.motif);
   const motif = !!(S.stamp && S.stamp.motif); ["tbSmaller", "tbBigger"].forEach(id => $(id).hidden = clip && !motif);
   $("tbFlipH").hidden = $("tbFlipV").hidden = !clip;
   $("textBar").setAttribute("aria-label", motif ? "Place the shape" : clip ? "Place the copy" : "Adjust text");
@@ -5107,7 +5148,8 @@ function startPaste(at) {
 }
 function transformClip(kind) {
   const st = S.stamp; if (!st || !st.clip) return;
-  const { w, h, cells } = st.cells, cols = st.colors;
+  const src = st.straight || { cells: st.cells, colors: st.colors };
+  const { w, h, cells } = src.cells, cols = src.colors;
   const W = kind === "rot" ? h : w, H = kind === "rot" ? w : h, m = new Uint8Array(W * H), c = new Array(W * H).fill(null);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let X = x, Y = y;
@@ -5116,6 +5158,7 @@ function transformClip(kind) {
   }
   st.cells = { w: W, h: H, cells: m }; st.colors = c;
   if (st.motif && !transformClip.replaying) st.motif.ops.push(kind);
+  if (st.straight) { st.straight = { cells: st.cells, colors: st.colors }; if (kind !== "rot" && !transformClip.replaying) { st.angle = -(st.angle || 0); $("tbAngle").value = st.angle; $("tbAngleLbl").textContent = st.angle + "°"; } applyClipAngle(); }
   textBarInfo(); renderView();
 }
 /* ---- Panel: hide/show, fold sections, search tools ---- */
@@ -6432,8 +6475,9 @@ $("logoFile").onchange = e => {
 document.querySelectorAll("[data-logo]").forEach(b => b.onclick = () => startLogo(false));
 function buildMotifStamp() {
   const st = S.stamp, m = st.motif, r = rasterMotif(m.id, m.h, m.main);
-  st.cells = { w: r.w, h: r.h, cells: r.mask }; st.colors = r.colors;
+  st.cells = { w: r.w, h: r.h, cells: r.mask }; st.colors = r.colors; st.straight = null;
   transformClip.replaying = true; for (const op of m.ops) transformClip(op); transformClip.replaying = false;
+  if (st.angle) applyClipAngle();
   textBarInfo(); renderView();
 }
 function startMotif(id) {
@@ -8538,9 +8582,9 @@ $("brushPaint").oninput = e => { S.brush.paint = +e.target.value; syncBrushUI();
 $("brushErase").oninput = e => { S.brush.erase = +e.target.value; syncBrushUI(); };
 $("qsize").oninput = e => { if (S.tool === "erase") S.brush.erase = +e.target.value; else S.brush.paint = +e.target.value; syncBrushUI(); };
 { const sb = store.get("ccp-brush"); if (sb && sb.paint && sb.erase) S.brush = sb; syncBrushUI(); }
-$("tbRotL").onclick = () => { if (!S.stamp) return; S.stamp.angle = (S.stamp.angle || 0) - 15; rebuildStamp(); };
-$("tbRotR").onclick = () => { if (!S.stamp) return; S.stamp.angle = (S.stamp.angle || 0) + 15; rebuildStamp(); };
-$("tbRot90").onclick = () => { if (!S.stamp) return; if (S.stamp.clip) { transformClip("rot"); return; } S.stamp.angle = (S.stamp.angle || 0) + 90; rebuildStamp(); };
+[["tbRotL5", -5], ["tbRotR5", 5], ["tbRotL", -15], ["tbRotR", 15]].forEach(([id, n]) => $(id).onclick = () => { if (S.stamp) setStampAngle((S.stamp.angle || 0) + n); });
+$("tbAngle").oninput = e => { if (S.stamp) setStampAngle(+e.target.value); };
+$("tbRot90").onclick = () => { if (!S.stamp) return; if (S.stamp.clip) { transformClip("rot"); return; } setStampAngle((S.stamp.angle || 0) + 90); };
 const resizeStamp = dir => { if (!S.stamp) return;
   if (S.stamp.motif) { const m = S.stamp.motif; m.h = clamp(m.h + dir * Math.max(1, Math.round(m.h * 0.12)), 3, 300); buildMotifStamp(); return; }
   // Text grows or shrinks one stitch of letter height per click. Block letters only come in whole sizes (7, 14, 21…).
@@ -8570,6 +8614,8 @@ $("tbFlipH").onclick = () => transformClip("h"); $("tbFlipV").onclick = () => tr
 $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("Copied. Drag the copy where you want it, then Done."); } };
 $("selCut").onclick = () => { if (copySelection(true)) { startPaste(S.clipboard.at); toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
+$("selTurn").onclick = () => { if (!S.selection) { toast("Drag a box with Select first."); return; } if (!selCount()) { toast("There are no stitches in that box."); return; }
+  if (copySelection(true)) { startPaste(S.clipboard.at); toast("Turn it with ⟲ ⟳ or the angle slider, drag it if you like, then Done. Undo puts it back.", 6000); } };
 $("selFlipH").onclick = () => flipSelection(true);
 $("selFlipV").onclick = () => flipSelection(false);
 $("selAll").onclick = () => { if (!S.design) return; S.selection = { x0: 0, y0: 0, x1: S.design.w, y1: S.design.h }; syncSelUI(); renderView(); };

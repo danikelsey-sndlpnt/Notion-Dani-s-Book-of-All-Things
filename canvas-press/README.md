@@ -376,3 +376,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-h
 - The whole Tilli Tomas Milan line is built in: 265 colors with names, numbered like the cards (skein number + 1000). Colors come from Planet Earth's color card (scanned by Stitching Fox); the 11 cards photographed so far keep their own colors.
+
+### 2026.12.08-i
+- Turn things a little: ⟲ 5° / ⟳ 5° buttons and an angle slider (any angle) next to the 15° and 90° turns, for text, shapes and copies.
+- New **Turn** button in Select: turns the stitches in the box right where they are (picks them up, you turn and Done; Undo puts them back). Copies keep every stitch color when turned.
