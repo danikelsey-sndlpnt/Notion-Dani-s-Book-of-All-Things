@@ -108,9 +108,19 @@ We review every chart before printing. We can decline any order, for any reason,
 
 ## 12. Price and timing
 
-- Price: [$__ per canvas, by size and mesh]
-- Turnaround: [__ business days] after your order is accepted
-- Shipping: [__]
+Approximate prices (13 or 18 mesh, 2 in border included):
+
+| Design size | About |
+|---|---|
+| Up to 4 × 4 in | $25 |
+| Up to 6 × 6 in | $35 |
+| Up to 8 × 10 in | $48 |
+| Up to 12 × 12 in | $68 |
+| Bigger | Ask us |
+
+These are approximate. Once we accept your chart, we email you the final cost. You pay that, then we print.
+
+Turnaround is typically a week or less after you pay.
 
 ---
 
