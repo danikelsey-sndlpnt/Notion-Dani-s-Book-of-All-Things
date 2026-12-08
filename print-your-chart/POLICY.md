@@ -87,17 +87,17 @@ We review every chart before printing. We can decline any order, for any reason,
 - **Size:** finished design size, max [__ × __ inches]. We add [2 inches] of blank canvas on every side.
 - **Color key:** include your thread or color key if you have one. [Do we print the key on the margin?]
 
-## 9. Proof, then print
+## 9. Your chart is the proof
 
-- We send you a digital proof before we print.
-- **Check it carefully.** Once you approve the proof, we print exactly that.
+- We don't send a proof. **We print your chart exactly as you send it**, square for square.
+- Check your chart before you order: colors, spelling, size and stitch count. We don't fix mistakes in the chart.
 - Printed colors can look a little different from your screen. That isn't a defect.
-- This is a **printed, stitch-aligned** canvas, not hand-painted. [Decide whether to state stitch-guide or no stitch-guide.]
+- This is a **printed, stitch-aligned** canvas, not hand-painted.
 
 ## 10. Refunds
 
 - Declined before printing: full refund.
-- After you approve the proof: custom items **can't be returned or refunded**.
+- Once we've printed it: custom items **can't be returned or refunded**, including for mistakes that were in your chart.
 - Our mistake (printed wrong, damaged in shipping): we reprint it. Tell us within [7] days with a photo.
 
 ## 11. Your design stays yours
@@ -122,7 +122,7 @@ Customers have to tick all of these before they can pay:
 - [ ] It isn't a copy of, or close to, another designer's work.
 - [ ] It has no logos, team or school marks, characters or brands that I don't have a license for.
 - [ ] I'll stitch it, keep it or gift it. I won't resell it.
-- [ ] I understand Sookie's can decline my order, and that once I approve the proof it can't be refunded.
+- [ ] I checked my chart. Sookie's prints it exactly as I sent it, can decline my order, and can't refund it once it's printed.
 - [ ] If anyone makes a claim about this design, I'm responsible.
 
 Plus one required question: **"Where did this chart come from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).
