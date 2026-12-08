@@ -384,3 +384,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.08-j
 - Copies can be made **Bigger** or **Smaller** (about a tenth at a time) and **Fit** fills the design; the size shows as a percent. Select's button is now **Turn / Size**. Always resized from the original, so going up and down loses nothing.
 - **Cancel** after Cut or Turn / Size now puts the stitches back where they were (before, they stayed cut).
+
+### 2026.12.08-k
+- Reshape shapes and copies: **Wider**, **Narrower**, **Taller**, **Shorter** stretch one way only (about a tenth a click), **Reset shape** puts the proportions back. Shapes are redrawn at the new proportions so their outline stays smooth.

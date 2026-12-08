@@ -385,6 +385,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <button id="tbSmaller" title="Smaller">Smaller</button>
           <button id="tbBigger" title="Bigger">Bigger</button>
           <button id="tbFit" title="Biggest size that fits inside your design">Fit</button>
+          <span class="qsep" id="tbStretchSep"></span>
+          <button id="tbWider" title="Stretch it wider">↔ Wider</button>
+          <button id="tbNarrower" title="Squeeze it narrower">→← Narrower</button>
+          <button id="tbTaller" title="Stretch it taller">↕ Taller</button>
+          <button id="tbShorter" title="Squeeze it shorter">Shorter</button>
+          <button id="tbUnstretch" title="Back to its own shape">Reset shape</button>
           <span class="qsep"></span>
           <button id="tbCancel">Cancel</button>
           <button id="tbDone" class="done">Done</button>
@@ -1370,7 +1376,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-j";
+const APP_VERSION = "2026.12.08-k";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4850,7 +4856,8 @@ function applyClipAngle() {
   const st = S.stamp; if (!st || !st.clip) return;
   if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
   let B = st.straight;
-  if (!st.motif && st.scale && st.scale !== 1) B = resizeColored(B.cells, B.colors, Math.max(1, Math.round(B.cells.w * st.scale)), Math.max(1, Math.round(B.cells.h * st.scale)));
+  if (!st.motif && ((st.scale || 1) !== 1 || (st.sx || 1) !== 1 || (st.sy || 1) !== 1)) { const k = st.scale || 1;
+    B = resizeColored(B.cells, B.colors, Math.max(1, Math.round(B.cells.w * k * (st.sx || 1))), Math.max(1, Math.round(B.cells.h * k * (st.sy || 1)))); }
   const R = rotateColored(B.cells, B.colors, st.angle || 0);
   st.cells = R.cells; st.colors = R.colors;
 }
@@ -4874,6 +4881,7 @@ function showTextBar(on) {
   const clip = !!(S.stamp && S.stamp.clip);
   if (S.stamp) { $("tbAngle").value = S.stamp.angle || 0; $("tbAngleLbl").textContent = (S.stamp.angle || 0) + "°"; }
   const motif = !!(S.stamp && S.stamp.motif);
+  ["tbStretchSep", "tbWider", "tbNarrower", "tbTaller", "tbShorter", "tbUnstretch"].forEach(id => $(id).hidden = !clip);
   $("tbFlipH").hidden = $("tbFlipV").hidden = !clip;
   $("textBar").setAttribute("aria-label", motif ? "Place the shape" : clip ? "Place the copy" : "Adjust text");
   $("textBar").hidden = !on; $("qbar").hidden = on || S.view !== "design"; if (on) textBarInfo();
@@ -6417,9 +6425,9 @@ function motifColor(spec, main) {
   if (spec === "dark") return main.map(v => Math.round(v * 0.68));
   const e = dmcByCode(spec); return e ? unhex("#" + e[2]) : main.slice();
 }
-function rasterMotif(id, H, main) {
+function rasterMotif(id, H, main, wide = 1) {
   if (id === "logo") return rasterLogo(H, main);
-  const M = MOTIFS[id], W = Math.max(2, Math.round(H * M.aspect)), k = 12, cvs = document.createElement("canvas"); cvs.width = W * k; cvs.height = H * k;
+  const M = MOTIFS[id], W = Math.max(2, Math.round(H * M.aspect * wide)), k = 12, cvs = document.createElement("canvas"); cvs.width = W * k; cvs.height = H * k;
   const x = cvs.getContext("2d"), sx = cvs.width / 100, sy = cvs.height / 100;
   const cov = M.parts.map(part => {
     if (part.minW && W < part.minW) return new Float32Array(W * H);
@@ -6485,7 +6493,8 @@ $("logoFile").onchange = e => {
 };
 document.querySelectorAll("[data-logo]").forEach(b => b.onclick = () => startLogo(false));
 function buildMotifStamp() {
-  const st = S.stamp, m = st.motif, r = rasterMotif(m.id, m.h, m.main);
+  const st = S.stamp, m = st.motif; let r = rasterMotif(m.id, m.h, m.main, m.wide || 1);
+  if (m.id === "logo" && m.wide && m.wide !== 1 && r && r.w) { const R = resizeColored({ w: r.w, h: r.h, cells: r.mask }, r.colors, Math.max(2, Math.round(r.w * m.wide)), r.h); r = { w: R.cells.w, h: R.cells.h, mask: R.cells.cells, colors: R.colors }; }
   st.cells = { w: r.w, h: r.h, cells: r.mask }; st.colors = r.colors; st.straight = null;
   transformClip.replaying = true; for (const op of m.ops) transformClip(op); transformClip.replaying = false;
   if (st.angle) applyClipAngle();
@@ -8599,11 +8608,33 @@ $("tbRot90").onclick = () => { if (!S.stamp) return; if (S.stamp.clip) { transfo
 // Copies grow or shrink about a tenth at a time (at least one stitch), always redrawn from the original so nothing gets blurrier.
 function scaleClip(dir) {
   const st = S.stamp; if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
-  const h0 = st.straight.cells.h, cur = Math.max(1, Math.round(h0 * (st.scale || 1)));
+  const h0 = st.straight.cells.h * (st.sy || 1), cur = Math.max(1, Math.round(h0 * (st.scale || 1)));
   const nh = cur + dir * Math.max(1, Math.round(cur * 0.1));
   if (nh < 2) { toast("That's as small as it goes."); return; }
   if (nh > 400) { toast("That's as big as it goes."); return; }
   st.scale = nh / h0; applyClipAngle(); textBarInfo(); renderView();
+}
+// Stretch or squeeze one way only, about a tenth at a time (at least one stitch). Shapes are redrawn at the new
+// proportions so their outline stays smooth; copies are redrawn from the original.
+function stretchStamp(axis, dir) {
+  const st = S.stamp; if (!st || !st.clip) return;
+  const turned = st.motif ? st.motif.ops.filter(o => o === "rot").length % 2 === 1 : false, ax = turned ? (axis === "w" ? "h" : "w") : axis;
+  if (st.motif) {
+    const m = st.motif, baseW = h => (rasterMotif(m.id, h, m.main, 1) || { w: h }).w, W = Math.max(2, Math.round(baseW(m.h) * (m.wide || 1)));
+    if (ax === "w") { const nw = W + dir * Math.max(1, Math.round(W * 0.1)); if (nw < 3 || nw > 400) { toast(nw < 3 ? "That's as narrow as it goes." : "That's as wide as it goes."); return; } m.wide = nw / baseW(m.h); }
+    else { const nh = m.h + dir * Math.max(1, Math.round(m.h * 0.1)); if (nh < 3 || nh > 300) { toast(nh < 3 ? "That's as short as it goes." : "That's as tall as it goes."); return; } m.wide = W / baseW(nh); m.h = nh; }
+    buildMotifStamp(); return;
+  }
+  if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
+  const k = st.scale || 1, base = ax === "w" ? st.straight.cells.w : st.straight.cells.h, key = ax === "w" ? "sx" : "sy";
+  const cur = Math.max(1, Math.round(base * k * (st[key] || 1))), n = cur + dir * Math.max(1, Math.round(cur * 0.1));
+  if (n < 2 || n > 400) { toast(n < 2 ? "That's as small as it goes." : "That's as big as it goes."); return; }
+  st[key] = n / (base * k); applyClipAngle(); textBarInfo(); renderView();
+}
+function unstretchStamp() {
+  const st = S.stamp; if (!st || !st.clip) return;
+  if (st.motif) { const m = st.motif; m.wide = 1; buildMotifStamp(); return; }
+  st.sx = st.sy = 1; applyClipAngle(); textBarInfo(); renderView();
 }
 const resizeStamp = dir => { if (!S.stamp) return;
   if (S.stamp.clip && !S.stamp.motif) { scaleClip(dir); return; }
@@ -8613,13 +8644,16 @@ const resizeStamp = dir => { if (!S.stamp) return;
   if (block) { const sc = Math.max(1, Math.round(o.h / unit)) + dir; if (sc < 1) { toast("That's the smallest size for block letters."); return; } o.h = sc * unit; if (dir > 0) toast(`Block letters come in whole sizes only: now ${o.h} stitches tall. For in-between sizes pick another font.`, 5000); }
   else o.h = clamp(o.h + dir, 4, 120);
   rebuildStamp(); };
+$("tbWider").onclick = () => stretchStamp("w", 1); $("tbNarrower").onclick = () => stretchStamp("w", -1);
+$("tbTaller").onclick = () => stretchStamp("h", 1); $("tbShorter").onclick = () => stretchStamp("h", -1);
+$("tbUnstretch").onclick = unstretchStamp;
 $("tbSmaller").onclick = () => resizeStamp(-1); $("tbBigger").onclick = () => resizeStamp(1);
 $("tbFit").onclick = async () => {
   const st = S.stamp, d = S.design; if (!st || !d) return;
   if (st.motif) { const m = st.motif, fits = h => { m.h = h; buildMotifStamp(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
     let lo = 3, hi = 300; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo); return; }
-  if (st.clip) { if (!st.straight) st.straight = { cells: st.cells, colors: st.colors }; const h0 = st.straight.cells.h;
+  if (st.clip) { if (!st.straight) st.straight = { cells: st.cells, colors: st.colors }; const h0 = st.straight.cells.h * (st.sy || 1);
     const fits = h => { st.scale = h / h0; applyClipAngle(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
     let lo = 2, hi = 400; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo);
