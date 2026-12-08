@@ -109,7 +109,7 @@ We review every chart before printing. We can decline any order, for any reason,
 ## 12. Price and timing
 
 - Price: [$__ per canvas, by size and mesh]
-- Turnaround: [__ business days] after you approve the proof
+- Turnaround: [__ business days] after your order is accepted
 - Shipping: [__]
 
 ---
