@@ -1,0 +1,131 @@
+# Print Your Chart: Rules and Terms (DRAFT)
+
+*Sookie's Needlepoint. Draft for Dani to edit. Anything in [brackets] still needs a decision. Have a lawyer read this before it goes live.*
+
+---
+
+## What this service is
+
+You send us a needlepoint chart you already have. We print it on canvas for you to stitch. We print what you send: we don't redraw, fix or finish designs.
+
+We love designers and the work they do. These rules exist to protect them, and to protect you and us.
+
+---
+
+## 1. The design has to be yours to print
+
+We print a chart only if it is one of these:
+
+1. **Your own original design.** You drew or charted it yourself, from your own idea.
+2. **Made from your own photo.** A photo you took yourself (your pet, your house, your kids).
+3. **A chart you bought, and the designer allows printing.** You show us both:
+   - proof you bought it (receipt or order confirmation), and
+   - the designer's written terms or permission that allow it to be printed on canvas.
+   If the chart's terms say "for personal stitching only" with no mention of printing, we treat that as **no** until the designer says yes in writing.
+4. **Public domain artwork.** Old enough that the copyright has run out. Tell us the source, and we decide.
+
+## 2. No knock-offs. Ever.
+
+We will not print:
+
+- A copy of another designer's canvas or chart, in whole or in part.
+- A design "inspired by" someone else's canvas that is close enough to be mistaken for theirs. Changing colors, flipping it, resizing it, or adding a monogram doesn't make it new.
+- A chart made from a photo or screenshot of someone else's painted canvas, finished piece or product listing.
+- A chart made by tracing, or by running through a "photo to chart" app, someone else's art, illustration or design.
+- Designs from Pinterest, Etsy, Instagram or anywhere online that you didn't make, unless you have the creator's written permission.
+
+If we recognize a design, or it looks like a known designer's style or work, we'll ask questions or decline it.
+
+## 3. No logos, characters or brands
+
+Unless you show us a license, we won't print:
+
+- Sports teams, colleges, sororities and fraternities, or schools (logos, mascots, marks)
+- Cartoon, movie, TV, book or video game characters
+- Brand names, logos, packaging or products (designer bags, drinks, cars, etc.)
+- Celebrities or public figures
+- Song lyrics or long quotes from books or films
+
+## 4. Content we won't print
+
+- Anything hateful, harassing or explicit
+- Anything that's illegal, or that targets a real private person
+- Anything else we're not comfortable printing. It's our name on it.
+
+## 5. Personal use only
+
+- Canvases printed through this service are for **you to stitch, keep or give as a gift**.
+- They **may not be resold**, painted over and sold, or listed as your own product.
+- We don't print for other shops, or for resale, through this service. [Wholesale or designer printing: ask us separately.]
+
+## 6. You promise it's okay
+
+When you order, you confirm that:
+
+- you have the right to have this design printed;
+- everything you told us about where it came from is true; and
+- if a designer or rights owner makes a claim about your design, **you are responsible**, not Sookie's Needlepoint. [Lawyer: check the wording of this indemnity.]
+
+If we later find out a design broke these rules, we may cancel the order, and we won't print for that account again.
+
+## 7. We can say no
+
+We review every chart before printing. We can decline any order, for any reason, and we don't always have to explain why. If we decline **before printing**, you get a full refund.
+
+## 8. Files we need
+
+- **File types:** [PDF, PNG, JPG]. One chart per file.
+- **Clear grid:** every stitch visible. Blurry or cropped charts get sent back.
+- **Mesh size:** tell us which one: [13 / 18 mesh, others?]
+- **Size:** finished design size, max [__ × __ inches]. We add [2 inches] of blank canvas on every side.
+- **Color key:** include your thread or color key if you have one. [Do we print the key on the margin?]
+
+## 9. Proof, then print
+
+- We send you a digital proof before we print.
+- **Check it carefully.** Once you approve the proof, we print exactly that.
+- Printed colors can look a little different from your screen. That isn't a defect.
+- This is a **printed** canvas, not hand-painted. [Decide whether to state stitch-guide or no stitch-guide.]
+
+## 10. Refunds
+
+- Declined before printing: full refund.
+- After you approve the proof: custom items **can't be returned or refunded**.
+- Our mistake (printed wrong, damaged in shipping): we reprint it. Tell us within [7] days with a photo.
+
+## 11. Your design stays yours
+
+- We don't add your design to our shop, reuse it, or sell it.
+- We don't post photos of it without asking you first.
+- We delete your file [90 days] after your order ships. [Or: keep it for reorders if you ask.]
+
+## 12. Price and timing
+
+- Price: [$__ per canvas, by size and mesh]
+- Turnaround: [__ business days] after you approve the proof
+- Shipping: [__]
+
+---
+
+## Checkboxes for the order form
+
+Customers have to tick all of these before they can pay:
+
+- [ ] This is my own original design, my own photo, or a chart I bought whose designer allows printing (proof attached).
+- [ ] It isn't a copy of, or close to, another designer's work.
+- [ ] It has no logos, team or school marks, characters or brands that I don't have a license for.
+- [ ] I'll stitch it, keep it or gift it. I won't resell it.
+- [ ] I understand Sookie's can decline my order, and that once I approve the proof it can't be refunded.
+- [ ] If anyone makes a claim about this design, I'm responsible.
+
+Plus one required question: **"Where did this design come from?"** (Drop-down: I made it / My photo / Bought it (upload receipt + permission) / Public domain (name the source)).
+
+---
+
+## How Sookie's reviews each order (internal)
+
+1. Read the "where did this come from" answer and look at any uploads.
+2. Run a reverse image search on the chart (Google Lens or similar).
+3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
+4. Any doubt: ask the customer, or decline and refund. Decline is the safe default.
+5. Keep the customer's answers and uploads with the order record.
