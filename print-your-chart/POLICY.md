@@ -6,7 +6,9 @@
 
 ## What this service is
 
-You send us a needlepoint chart you already have. We print it on canvas for you to stitch. We print what you send: we don't redraw, fix or finish designs.
+You send us a needlepoint chart you already have. We print it in-house on canvas, lined up stitch by stitch with the mesh, so every square on your chart lands on its own stitch.
+
+**Charts only.** We don't turn photos, drawings or artwork into charts, and we don't redraw, fix or finish designs. We print the chart you send.
 
 We love designers and the work they do. These rules exist to protect them, and to protect you and us.
 
@@ -16,13 +18,12 @@ We love designers and the work they do. These rules exist to protect them, and t
 
 We print a chart only if it is one of these:
 
-1. **Your own original design.** You drew or charted it yourself, from your own idea.
-2. **Made from your own photo.** A photo you took yourself (your pet, your house, your kids).
-3. **A chart you bought, and the designer allows printing.** You show us both:
+1. **A chart you made yourself.** Your own idea, or charted from a photo you took yourself (your pet, your house, your kids).
+2. **A chart you bought, and the designer allows printing.** You show us both:
    - proof you bought it (receipt or order confirmation), and
    - the designer's written terms or permission that allow it to be printed on canvas.
    If the chart's terms say "for personal stitching only" with no mention of printing, we treat that as **no** until the designer says yes in writing.
-4. **Public domain artwork.** Old enough that the copyright has run out. Tell us the source, and we decide.
+3. **A chart of public domain artwork.** Art old enough that the copyright has run out. Tell us the source, and we decide.
 
 ## 2. No knock-offs. Ever.
 
@@ -74,8 +75,10 @@ We review every chart before printing. We can decline any order, for any reason,
 
 ## 8. Files we need
 
-- **File types:** [PDF, PNG, JPG]. One chart per file.
-- **Clear grid:** every stitch visible. Blurry or cropped charts get sent back.
+- **File types:** [whatever Stitch Align imports cleanly: PDF, PNG?]. One chart per file.
+- **A real chart:** a stitch-by-stitch grid, one color per square. We won't take photos or pictures of a design.
+- **Clear grid:** every stitch visible. Blurry, cropped or warped charts (like a phone photo of a paper chart) get sent back. [Or: offer a cleanup fee?]
+- **Stitch count:** tell us the width and height in stitches.
 - **Mesh size:** tell us which one: [13 / 18 mesh, others?]
 - **Size:** finished design size, max [__ × __ inches]. We add [2 inches] of blank canvas on every side.
 - **Color key:** include your thread or color key if you have one. [Do we print the key on the margin?]
@@ -85,7 +88,7 @@ We review every chart before printing. We can decline any order, for any reason,
 - We send you a digital proof before we print.
 - **Check it carefully.** Once you approve the proof, we print exactly that.
 - Printed colors can look a little different from your screen. That isn't a defect.
-- This is a **printed** canvas, not hand-painted. [Decide whether to state stitch-guide or no stitch-guide.]
+- This is a **printed, stitch-aligned** canvas, not hand-painted. [Decide whether to state stitch-guide or no stitch-guide.]
 
 ## 10. Refunds
 
@@ -111,20 +114,20 @@ We review every chart before printing. We can decline any order, for any reason,
 
 Customers have to tick all of these before they can pay:
 
-- [ ] This is my own original design, my own photo, or a chart I bought whose designer allows printing (proof attached).
+- [ ] This chart is my own, or I bought it and the designer allows printing (proof attached).
 - [ ] It isn't a copy of, or close to, another designer's work.
 - [ ] It has no logos, team or school marks, characters or brands that I don't have a license for.
 - [ ] I'll stitch it, keep it or gift it. I won't resell it.
 - [ ] I understand Sookie's can decline my order, and that once I approve the proof it can't be refunded.
 - [ ] If anyone makes a claim about this design, I'm responsible.
 
-Plus one required question: **"Where did this design come from?"** (Drop-down: I made it / My photo / Bought it (upload receipt + permission) / Public domain (name the source)).
+Plus one required question: **"Where did this chart come from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).
 
 ---
 
 ## How Sookie's reviews each order (internal)
 
-1. Read the "where did this come from" answer and look at any uploads.
+1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back.
 2. Run a reverse image search on the chart (Google Lens or similar).
 3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
 4. Any doubt: ask the customer, or decline and refund. Decline is the safe default.
