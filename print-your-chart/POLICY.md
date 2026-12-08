@@ -132,7 +132,9 @@ Customers have to tick all of these before they can pay:
 - [ ] It isn't a copy of, or close to, another designer's work.
 - [ ] It has no logos, team or school marks, characters or brands that I don't have a license for.
 - [ ] I'll stitch it, keep it or gift it. I won't resell it.
-- [ ] I checked my chart. Sookie's prints it exactly as I sent it, can decline my order, and can't refund it once it's printed.
+- [ ] I checked my chart. It will be printed exactly as I send it.
+
+The no-refund terms go on the estimate or invoice instead ("Before you pay" note in WEBSITE-FORM.md): paying it means agreeing to them.
 - [ ] If anyone makes a claim about this design, I'm responsible.
 
 Plus one required question: **"Where did this chart come from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).

@@ -46,7 +46,7 @@ These are approximate. Your final cost is emailed to you once we accept your cha
    - [ ] It isn't a copy of, or close to, another designer's work.
    - [ ] It has no logos, team or school marks, characters or brands I don't have a license for.
    - [ ] I'll stitch it, keep it or gift it. I won't resell it.
-   - [ ] I checked my chart. It's printed exactly as I send it, Sookie's can decline it, and printed canvases can't be refunded.
+   - [ ] I checked my chart. It will be printed exactly as I send it.
    - [ ] If anyone makes a claim about this design, I'm responsible.
 
 Submit button: **Send my chart**
@@ -59,4 +59,7 @@ Thanks! We'll check your chart and email you the final cost, usually within [1â€
 ## Your side, after a request comes in
 1. Open the chart in the Stitch Editor and run the Copyright check.
 2. Decline: email the customer (no charge, nothing to refund).
-3. Accept: send the final cost as a Square invoice (or a Square Estimate from your Dashboard) using the **Custom Chart Printing** item. Print once it's paid.
+3. Accept: send the final cost as a Square invoice (or a Square Estimate from your Dashboard) using the **Custom Chart Printing** item, with the "Before you pay" note below. Print once it's paid.
+
+## "Before you pay" note (on every estimate or invoice)
+By paying, you confirm your chart is ready to print. We print it exactly as you sent it, so mistakes in the chart are printed too. Custom canvases can't be returned or refunded once printed. If we make a mistake or it's damaged in shipping, we'll reprint it.
