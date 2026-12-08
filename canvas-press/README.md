@@ -380,3 +380,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.08-i
 - Turn things a little: ⟲ 5° / ⟳ 5° buttons and an angle slider (any angle) next to the 15° and 90° turns, for text, shapes and copies.
 - New **Turn** button in Select: turns the stitches in the box right where they are (picks them up, you turn and Done; Undo puts them back). Copies keep every stitch color when turned.
+
+### 2026.12.08-j
+- Copies can be made **Bigger** or **Smaller** (about a tenth at a time) and **Fit** fills the design; the size shows as a percent. Select's button is now **Turn / Size**. Always resized from the original, so going up and down loses nothing.
+- **Cancel** after Cut or Turn / Size now puts the stitches back where they were (before, they stayed cut).

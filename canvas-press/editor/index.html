@@ -363,7 +363,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <button id="selCopy">Copy</button>
             <button id="selCut">Cut</button>
             <button id="selDel">Delete</button>
-            <button id="selTurn" title="Turn the stitches in the box to any angle">Turn</button>
+            <button id="selTurn" title="Turn the stitches in the box, or make them bigger or smaller">Turn / Size</button>
             <button id="selFlipH" title="Flip the stitches in the box left to right">Flip ↔</button>
             <button id="selFlipV" title="Flip the stitches in the box upside down">Flip ↕</button>
             <button id="selAll">Select all</button>
@@ -1370,7 +1370,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-i";
+const APP_VERSION = "2026.12.08-j";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4835,11 +4835,23 @@ function rotateColored(C, colors, deg) {
   for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { om[y * w2 + x] = m[(y + y0) * W + x + x0]; oc[y * w2 + x] = c[(y + y0) * W + x + x0]; }
   return { cells: { w: w2, h: h2, cells: om }, colors: oc };
 }
+// Makes a copied piece bigger or smaller: each new stitch takes the color of the old stitch under its middle.
+function resizeColored(C, colors, W, H) {
+  if (W === C.w && H === C.h) return { cells: C, colors };
+  const m = new Uint8Array(W * H), c = new Array(W * H).fill(null);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = Math.min(C.w - 1, Math.floor((x + 0.5) * C.w / W)), sy = Math.min(C.h - 1, Math.floor((y + 0.5) * C.h / H));
+    if (C.cells[sy * C.w + sx]) { m[y * W + x] = 1; c[y * W + x] = colors[sy * C.w + sx]; }
+  }
+  return { cells: { w: W, h: H, cells: m }, colors: c };
+}
 // A copy or shape keeps its straight version; the angle is always turned from that, so turning back and forth loses nothing.
 function applyClipAngle() {
   const st = S.stamp; if (!st || !st.clip) return;
   if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
-  const R = rotateColored(st.straight.cells, st.straight.colors, st.angle || 0);
+  let B = st.straight;
+  if (!st.motif && st.scale && st.scale !== 1) B = resizeColored(B.cells, B.colors, Math.max(1, Math.round(B.cells.w * st.scale)), Math.max(1, Math.round(B.cells.h * st.scale)));
+  const R = rotateColored(B.cells, B.colors, st.angle || 0);
   st.cells = R.cells; st.colors = R.colors;
 }
 function setStampAngle(deg) {
@@ -4856,13 +4868,12 @@ async function rebuildStamp() {
 }
 function textBarInfo() {
   const st = S.stamp; if (!st) return;
-  $("tbInfo").textContent = st.motif ? `${MOTIFS[st.motif.id].name} ${st.cells.w} × ${st.cells.h} stitches · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : st.clip ? `Copy ${st.cells.w} × ${st.cells.h} · drag it, then Done` : `Letter height ${st.opts.h} · whole text ${st.cells.w} × ${st.cells.h} stitches` + (S.design ? (st.cells.w <= S.design.w && st.cells.h <= S.design.h ? ` · fits your ${S.design.w} × ${S.design.h} design` : ` · too big for your ${S.design.w} × ${S.design.h} design: click Smaller or Fit`) : "") + (((st.angle || 0) % 360 + 360) % 360 ? ` · turned ${((st.angle || 0) % 360 + 360) % 360}°` : "");
+  $("tbInfo").textContent = st.motif ? `${MOTIFS[st.motif.id].name} ${st.cells.w} × ${st.cells.h} stitches · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : st.clip ? `Copy ${st.cells.w} × ${st.cells.h} stitches` + (st.scale && st.scale !== 1 ? ` (${Math.round(st.scale * 100)}%)` : "") + ` · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : `Letter height ${st.opts.h} · whole text ${st.cells.w} × ${st.cells.h} stitches` + (S.design ? (st.cells.w <= S.design.w && st.cells.h <= S.design.h ? ` · fits your ${S.design.w} × ${S.design.h} design` : ` · too big for your ${S.design.w} × ${S.design.h} design: click Smaller or Fit`) : "") + (((st.angle || 0) % 360 + 360) % 360 ? ` · turned ${((st.angle || 0) % 360 + 360) % 360}°` : "");
 }
 function showTextBar(on) {
   const clip = !!(S.stamp && S.stamp.clip);
   if (S.stamp) { $("tbAngle").value = S.stamp.angle || 0; $("tbAngleLbl").textContent = (S.stamp.angle || 0) + "°"; }
-  $("tbFit").hidden = clip && !(S.stamp && S.stamp.motif);
-  const motif = !!(S.stamp && S.stamp.motif); ["tbSmaller", "tbBigger"].forEach(id => $(id).hidden = clip && !motif);
+  const motif = !!(S.stamp && S.stamp.motif);
   $("tbFlipH").hidden = $("tbFlipV").hidden = !clip;
   $("textBar").setAttribute("aria-label", motif ? "Place the shape" : clip ? "Place the copy" : "Adjust text");
   $("textBar").hidden = !on; $("qbar").hidden = on || S.view !== "design"; if (on) textBarInfo();
@@ -8585,7 +8596,17 @@ $("qsize").oninput = e => { if (S.tool === "erase") S.brush.erase = +e.target.va
 [["tbRotL5", -5], ["tbRotR5", 5], ["tbRotL", -15], ["tbRotR", 15]].forEach(([id, n]) => $(id).onclick = () => { if (S.stamp) setStampAngle((S.stamp.angle || 0) + n); });
 $("tbAngle").oninput = e => { if (S.stamp) setStampAngle(+e.target.value); };
 $("tbRot90").onclick = () => { if (!S.stamp) return; if (S.stamp.clip) { transformClip("rot"); return; } setStampAngle((S.stamp.angle || 0) + 90); };
+// Copies grow or shrink about a tenth at a time (at least one stitch), always redrawn from the original so nothing gets blurrier.
+function scaleClip(dir) {
+  const st = S.stamp; if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
+  const h0 = st.straight.cells.h, cur = Math.max(1, Math.round(h0 * (st.scale || 1)));
+  const nh = cur + dir * Math.max(1, Math.round(cur * 0.1));
+  if (nh < 2) { toast("That's as small as it goes."); return; }
+  if (nh > 400) { toast("That's as big as it goes."); return; }
+  st.scale = nh / h0; applyClipAngle(); textBarInfo(); renderView();
+}
 const resizeStamp = dir => { if (!S.stamp) return;
+  if (S.stamp.clip && !S.stamp.motif) { scaleClip(dir); return; }
   if (S.stamp.motif) { const m = S.stamp.motif; m.h = clamp(m.h + dir * Math.max(1, Math.round(m.h * 0.12)), 3, 300); buildMotifStamp(); return; }
   // Text grows or shrinks one stitch of letter height per click. Block letters only come in whole sizes (7, 14, 21…).
   const o = S.stamp.opts, block = o.font === "block" || o.font === "tiny", unit = o.font === "tiny" ? 5 : 7;
@@ -8598,11 +8619,18 @@ $("tbFit").onclick = async () => {
   if (st.motif) { const m = st.motif, fits = h => { m.h = h; buildMotifStamp(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
     let lo = 3, hi = 300; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo); return; }
+  if (st.clip) { if (!st.straight) st.straight = { cells: st.cells, colors: st.colors }; const h0 = st.straight.cells.h;
+    const fits = h => { st.scale = h / h0; applyClipAngle(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
+    let lo = 2, hi = 400; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo);
+    S.stampPos = [Math.floor(d.w / 2), Math.floor(d.h / 2)]; textBarInfo(); renderView(); return; }
   const o = st.opts, block = o.font === "block" || o.font === "tiny", unit = o.font === "tiny" ? 5 : 7;
   for (let h = 120; h >= 4; h -= block ? unit : 1) { if (block && h % unit) continue; const C = rotateCells(await initialsCells({ ...o, h }), st.angle || 0); if (C && C.w <= d.w - 2 && C.h <= d.h - 2) { o.h = h; rebuildStamp(); return; } }
   toast("Even the smallest size doesn't fit. Try a shorter word, another layout, or Block letters.", 6000);
 };
-$("tbCancel").onclick = endText;
+// Cancel after Cut or Turn / Size puts the stitches back where they were.
+$("tbCancel").onclick = () => { const box = S.stamp && S.stamp.lifted; endText();
+  if (box && S.undo.length) { restore(S.undo, S.redo); S.redo.pop(); S.selection = box; setTool("select"); S.selection = box; syncSelUI(); renderView(); } };
 document.querySelectorAll("[data-nd]").forEach(b => {
   const [dx, dy] = b.dataset.nd.split(",").map(Number); let t1 = 0, t2 = 0;
   const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = 0; };
@@ -8612,10 +8640,10 @@ document.querySelectorAll("[data-nd]").forEach(b => {
 });
 $("tbFlipH").onclick = () => transformClip("h"); $("tbFlipV").onclick = () => transformClip("v");
 $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("Copied. Drag the copy where you want it, then Done."); } };
-$("selCut").onclick = () => { if (copySelection(true)) { startPaste(S.clipboard.at); toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
+$("selCut").onclick = () => { const box = S.selection && { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
 $("selTurn").onclick = () => { if (!S.selection) { toast("Drag a box with Select first."); return; } if (!selCount()) { toast("There are no stitches in that box."); return; }
-  if (copySelection(true)) { startPaste(S.clipboard.at); toast("Turn it with ⟲ ⟳ or the angle slider, drag it if you like, then Done. Undo puts it back.", 6000); } };
+  const box = { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Turn it with ⟲ ⟳ or the slider, make it Bigger or Smaller, drag it if you like, then Done. Undo puts it back.", 6000); } };
 $("selFlipH").onclick = () => flipSelection(true);
 $("selFlipV").onclick = () => flipSelection(false);
 $("selAll").onclick = () => { if (!S.design) return; S.selection = { x0: 0, y0: 0, x1: S.design.w, y1: S.design.h }; syncSelUI(); renderView(); };
