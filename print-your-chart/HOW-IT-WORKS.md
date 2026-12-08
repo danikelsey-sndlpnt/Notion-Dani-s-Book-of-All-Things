@@ -14,7 +14,7 @@
 - Up to 12 × 12 in: about $68
 - Bigger: just ask
 
-13 or 18 mesh, with 2 in of bare canvas around your design.
+13 or 18 mesh, with a 2 inch margin around your design.
 
 **Good to know**
 - Charts only, not photos or pictures.
