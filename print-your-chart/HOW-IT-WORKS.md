@@ -20,5 +20,5 @@
 - Charts only, not photos or pictures.
 - It has to be your own chart, or one you bought where the seller allows printing.
 - No copies of other designers' work, logos, team or school marks, or characters.
-- We print your chart exactly as you send it, so check it first.
+- Printed colors may vary slightly from your chart or screen.
 - Printed canvases can't be returned.

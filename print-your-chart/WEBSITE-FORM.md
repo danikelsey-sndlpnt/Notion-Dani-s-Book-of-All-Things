@@ -8,7 +8,7 @@ Square Online can't take file uploads, so build this form in **Jotform** (free p
 Print Your Chart
 
 ## Intro text (above the form)
-Have a needlepoint chart? We'll have it printed on canvas for you, exactly as charted. Send it below and we'll check it and email you the final cost. Nothing to pay until then.
+Have a needlepoint chart? We'll have it printed on canvas for you. Send it below and we'll check it and email you the final cost. Nothing to pay until then.
 
 **Approximate prices** (13 or 18 mesh, 2 in of bare canvas on every side)
 - Up to 4 × 4 in: about $25
