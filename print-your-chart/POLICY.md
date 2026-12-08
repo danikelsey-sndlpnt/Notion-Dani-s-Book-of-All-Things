@@ -131,7 +131,7 @@ Plus one required question: **"Where did this chart come from?"** (Drop-down: I 
 
 ## How Sookie's reviews each order (internal)
 
-0. Open the file in Canvas Press with **Open a chart PDF** or **Open stitch file**. If it won't read cleanly, send it back.
+0. Open the file in Sookie's Stitch Editor with **Open a chart PDF** or **Open stitch file**. If it won't read cleanly, send it back.
 1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back. Never use **Read a painted canvas** on a customer's file: that's the knock-off route this service rules out.
 2. Run a reverse image search on the chart (Google Lens or similar).
 3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
