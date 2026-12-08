@@ -34,10 +34,10 @@ These are approximate. Your final cost is emailed to you once we accept your cha
    Help text: Width × height in inches, or in stitches if you know it.
 7. **Where did you get your chart from?** (dropdown, required)
    - I charted it myself
-   - I bought it, and the designer allows printing
-   - It's public domain artwork
+   - I bought it on Etsy, and the seller allows printing
+   - I bought it somewhere else, and the designer allows printing
 8. **Designer or source** (short text)
-   Help text: If you bought it, who designed it?
+   Help text: If you bought it, the Etsy shop or designer's name.
 9. **Receipt and designer's permission** (File Upload)
    Help text: Required if you bought the chart.
 10. **Anything else?** (long text, optional)

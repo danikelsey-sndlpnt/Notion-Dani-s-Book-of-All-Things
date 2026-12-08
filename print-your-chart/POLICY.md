@@ -19,11 +19,10 @@ We love designers and the work they do. These rules exist to protect them, and t
 We print a chart only if it is one of these:
 
 1. **A chart you made yourself.** Your own idea, or charted from a photo you took yourself (your pet, your house, your kids).
-2. **A chart you bought, and the designer allows printing.** You show us both:
+2. **A chart you bought (on Etsy or anywhere else), and the designer allows printing.** You show us both:
    - proof you bought it (receipt or order confirmation), and
    - the designer's written terms or permission that allow it to be printed on canvas.
-   If the chart's terms say "for personal stitching only" with no mention of printing, we treat that as **no** until the designer says yes in writing.
-3. **A chart of public domain artwork.** Art old enough that the copyright has run out. Tell us the source, and we decide.
+   Etsy chart listings often say in their description whether printing is allowed: we need to see that. If the chart's terms say "for personal stitching only" with no mention of printing, we treat that as **no** until the designer says yes in writing.
 
 ## 2. No knock-offs. Ever.
 
@@ -137,7 +136,7 @@ Customers have to tick all of these before they can pay:
 The no-refund terms go on the estimate or invoice instead ("Before you pay" note in WEBSITE-FORM.md): paying it means agreeing to them.
 - [ ] If anyone makes a claim about this design, I'm responsible.
 
-Plus one required question: **"Where did you get your chart from?"** (Drop-down: I charted it myself / I bought it (upload receipt + permission) / Public domain artwork (name the source)).
+Plus one required question: **"Where did you get your chart from?"** (Drop-down: I charted it myself / I bought it on Etsy, and the seller allows printing / I bought it somewhere else, and the designer allows printing). Bought charts: upload the receipt and the listing's terms or the designer's OK.
 
 ---
 
