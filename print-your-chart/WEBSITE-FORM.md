@@ -30,6 +30,11 @@ These are approximate. Your final cost is emailed to you once we accept your cha
    Allowed: pdf, png, jpg, jpeg, stitchly, oxs. Up to 3 files.
    Help text: A chart PDF with its color key, a Stitchly file, an OXS file or a stitch image. Not photos or artwork.
 5. **Mesh** (dropdown, required): 13 mesh / 18 mesh
+5b. **How would you like the edges finished?** (Single choice, required)
+   - Taped edges
+   - Bias tape (sewn fabric binding)
+   - No tape (raw edges)
+   Help text: Finished edges keep the canvas from fraying while you stitch.
 6. **Design size** (short text, required)
    Help text: Width × height in inches, or in stitches if you know it.
 7. **Where did you get your chart from?** (dropdown, required)
