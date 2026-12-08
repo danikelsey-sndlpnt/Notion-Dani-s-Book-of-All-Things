@@ -1,12 +1,12 @@
 # Print Your Chart: Rules and Terms (DRAFT)
 
-*Sookie's Needlepoint. Draft for Dani to edit. Anything in [brackets] still needs a decision. Have a lawyer read this before it goes live.*
+*Sookie's Needlepoint. Draft for Dani to edit. Customer-facing wording never says where or how canvases are printed. Anything in [brackets] still needs a decision. Have a lawyer read this before it goes live.*
 
 ---
 
 ## What this service is
 
-You send us a needlepoint chart you already have. We print it in-house on canvas, lined up stitch by stitch with the mesh, so every square on your chart lands on its own stitch.
+You send us a needlepoint chart you already have. We have it printed on needlepoint canvas, with every square on your chart landing on its own stitch.
 
 **Charts only.** We don't turn photos, drawings or artwork into charts, and we don't redraw, fix or finish designs. We print the chart you send.
 
@@ -92,7 +92,7 @@ We review every chart before printing. We can decline any order, for any reason,
 - We don't send a proof. **We print your chart exactly as you send it**, square for square.
 - Check your chart before you order: colors, spelling, size and stitch count. We don't fix mistakes in the chart.
 - Printed colors can look a little different from your screen. That isn't a defect.
-- This is a **printed, stitch-aligned** canvas, not hand-painted.
+- This is a **printed** canvas, not hand-painted.
 
 ## 10. Refunds
 
