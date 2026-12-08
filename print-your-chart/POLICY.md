@@ -133,7 +133,7 @@ Plus one required question: **"Where did this chart come from?"** (Drop-down: I 
 
 0. Open the file in Sookie's Stitch Editor with **Open a chart PDF** or **Open stitch file**. If it won't read cleanly, send it back.
 1. Read the "where did this chart come from" answer and look at any uploads. If it's a photo or picture, not a chart, send it back.
-2. Run a reverse image search on the chart (Google Lens or similar).
+2. In the editor's **Copyright check** panel: run **Check with Claude**, then copy the design picture into Google Lens (or TinEye) for a reverse image search.
 3. Ask: does this look like a designer I know? Does it have a logo, character or brand?
 4. Any doubt: ask the customer, or decline and refund. Decline is the safe default.
-5. Keep the customer's answers and uploads with the order record.
+5. Pick **Print it**, **Ask the customer** or **Decline**. That copies the whole check; paste it into the order with the customer's answers and uploads.
