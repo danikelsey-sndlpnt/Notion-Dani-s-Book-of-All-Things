@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Needlepoint Kit Calculator</title>
-<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out yards and skeins to pack. Can read colors and areas from a photo of a painted canvas, and includes a tap counter for counting stitches and a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
+<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out how many yards and cut strands to pull from each skein per kit. Can read colors and areas from a photo of a painted canvas, and includes a tap counter for counting stitches and a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -98,12 +98,13 @@ input[type=checkbox]{accent-color:var(--rasp)}
 <body>
 <header class="band"><div class="wrap">
   <h1>Kit calculator</h1>
-  <p>Add each color on the canvas, enter its stitch count or area, and see how many skeins to pack.</p>
+  <p>Add each color on the canvas, enter its stitch count or area, and see how many yards to pull from the skein for each kit.</p>
   <div class="set">
     <div style="flex:2 1 240px;max-width:320px"><label for="kname">Kit name</label><input id="kname" placeholder="e.g. Christmas stocking"></div>
-    <div style="max-width:260px;flex-basis:240px"><label>Canvas mesh</label><div class="mesh" id="mesh"></div></div>
+    <div style="max-width:none;flex:0 0 auto"><label>Canvas mesh</label><div class="mesh" id="mesh"></div></div>
     <div><label for="dstitch">Default stitch</label><select id="dstitch"></select></div>
     <div style="max-width:140px"><label for="waste">Extra for waste</label><select id="waste"><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></div>
+    <div style="max-width:150px"><label for="strand">Cut strands at</label><select id="strand"><option value="18">18 in</option><option value="24">24 in</option><option value="36">36 in (1 yd)</option></select></div>
     <div style="max-width:140px"><label for="kits">Kits to pack</label><input id="kits" type="number" min="1" step="1" inputmode="numeric"></div>
   </div>
   <div class="ref" id="ref"></div>
@@ -119,11 +120,11 @@ input[type=checkbox]{accent-color:var(--rasp)}
       <button class="btn ghost" id="clear">Start a new kit</button>
     </div>
     <details><summary>How the math works</summary>
-      <p>Thread per stitch = (front + back length of the stitch) ÷ mesh + a little for passing through the canvas. Front of a tent stitch is the diagonal of one mesh square; the back is longest for continental, a bit shorter for basketweave, shortest for half cross. Decorative stitches are estimated at 1.5× basketweave. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails. Yardages per skein are typical label figures — check your supplier's card and edit the yards if it differs.</p>
+      <p>Thread per stitch = (front + back length of the stitch) ÷ mesh + a little for passing through the canvas. Front of a tent stitch is the diagonal of one mesh square; the back is longest for continental, a bit shorter for basketweave, shortest for half cross. Decorative stitches are estimated at 1.5× basketweave. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails, and the amount to pull is then rounded up to the next half yard. Yardages per skein are typical label figures — check your supplier's card and edit the yards if it differs.</p>
     </details>
   </div>
   <aside aria-live="polite">
-    <div class="tot"><div class="big" id="bigt">0</div><small id="smt">skeins per kit</small></div>
+    <div class="tot"><div class="big" id="bigt">0</div><small id="smt">yards to pull per kit</small></div>
     <div class="kit">
       <ul class="kl" id="kl"></ul>
       <div class="acts" style="margin-top:14px"><button class="btn" id="copy">Copy kit list</button></div>
@@ -220,7 +221,7 @@ function defPly(t){if(t.p===1)return 1;const m=S.mesh;
 function renderSet(){
   $('#mesh').innerHTML=MESHES.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===S.mesh}">${m}</button>`).join('');
   $('#dstitch').innerHTML=Object.entries(STITCH).map(([k,v])=>`<option value="${k}"${k===S.stitch?' selected':''}>${v.n}</option>`).join('');
-  $('#waste').value=S.waste;$('#kits').value=S.kits;$('#kname').value=S.name||'';
+  $('#waste').value=S.waste;$('#strand').value=String(S.strand||18);$('#kits').value=S.kits;$('#kname').value=S.name||'';
   const st=STITCH[S.stitch],ips=(st.f+st.b)/S.mesh+0.06;
   $('#ref').textContent=`${S.mesh} mesh: ${S.mesh*S.mesh} stitches per sq in · ${st.n.toLowerCase()} uses about ${(ips*S.mesh*S.mesh/36).toFixed(1)} yd per sq in before waste`;
 }
@@ -229,7 +230,7 @@ function rowHTML(r){
   const modes=[['count','Stitch count'],['wh','Width × height (stitches)'],['area','Area (sq in)']];
   return `<div class="row" data-id="${r.id}">
    <div><label for="c${r.id}" style="visibility:hidden">Color</label><input class="sw" type="color" id="c${r.id}" data-k="col" value="${esc(r.col)}" aria-label="Swatch color"></div>
-   <div class="f"><label for="n${r.id}">Color name / number</label><input id="n${r.id}" data-k="name" value="${esc(r.name)}" placeholder="e.g. DMC 321"></div>
+   <div class="f"><label for="n${r.id}">Color name</label><input id="n${r.id}" data-k="name" value="${esc(r.name)}" placeholder="e.g. DMC 321"></div>
    <div class="f"><label for="t${r.id}">Thread</label><select id="t${r.id}" data-k="thread">${THREADS.map(x=>`<option value="${x.id}"${x.id===r.thread?' selected':''}>${x.n}</option>`).join('')}</select></div>
    <div class="f"><label for="m${r.id}">Measure by</label><select id="m${r.id}" data-k="mode">${modes.map(([k,v])=>`<option value="${k}"${k===r.mode?' selected':''}>${v}</option>`).join('')}</select></div>
    <div class="f" style="display:flex;gap:6px;align-items:end">
@@ -245,20 +246,24 @@ function rowHTML(r){
    <div class="out" data-out></div>
   </div>`;
 }
-function outText(r){const c=calc(r);return `<span>${c.n.toLocaleString()} stitches</span><span><b>${c.yd.toFixed(1)} yd</b> → <b>${c.sk} skein${c.sk===1?'':'s'}</b> per kit</span>`}
+const SL=()=>+S.strand||18;
+function pull(c){const yd=c.yd>0?Math.ceil(c.yd*2)/2:0;return{yd,str:Math.ceil(yd*36/SL()),per:yd?Math.floor(c.sy/yd):0}}
+const kitsN=()=>Math.max(1,Math.round(num(S.kits))||1);
+function outText(r){const c=calc(r),q=pull(c);return `<span>${c.n.toLocaleString()} stitches · needs ${c.yd.toFixed(1)} yd</span><span>Pull <b>${q.yd} yd</b> = <b>${q.str} × ${SL()}″</b> per kit</span>`}
 function renderRows(){
   $('#rows').innerHTML=S.rows.length?S.rows.map(rowHTML).join(''):'<p class="empty">No colors yet. Add the first one.</p>';
   S.rows.forEach(r=>{const el=document.querySelector(`.row[data-id="${r.id}"] [data-out]`);if(el)el.innerHTML=outText(r)});
 }
 function renderKit(){
-  const k=Math.max(1,Math.round(num(S.kits))||1);
-  const cs=S.rows.map(r=>({r,c:calc(r)}));
-  const tot=cs.reduce((s,x)=>s+x.c.sk,0),maxY=Math.max(1,...cs.map(x=>x.c.yd));
-  $('#bigt').textContent=(tot*k).toLocaleString();
-  $('#smt').textContent=k>1?`skeins for ${k} kits · ${tot} per kit`:`skeins per kit · ${cs.length} color${cs.length===1?'':'s'}`;
-  $('#kl').innerHTML=cs.length?cs.map(({r,c})=>`<li><div class="top"><span class="nm">${esc(r.name||'Unnamed color')}</span><span class="sk">${c.sk*k} skein${c.sk*k===1?'':'s'}</span></div>
+  const k=kitsN();
+  const cs=S.rows.map(r=>{const c=calc(r);return{r,c,q:pull(c)}});
+  const tot=cs.reduce((s,x)=>s+x.q.yd,0),maxY=Math.max(1,...cs.map(x=>x.c.yd));
+  const brk=cs.reduce((s,x)=>s+(x.q.yd?Math.ceil(x.q.yd*k/x.c.sy):0),0);
+  $('#bigt').textContent=tot.toLocaleString()+' yd';
+  $('#smt').textContent=`to pull per kit · ${cs.length} color${cs.length===1?'':'s'} · ${k>1?`${k} kits use `:'uses '}${brk} skein${brk===1?'':'s'} to break up`;
+  $('#kl').innerHTML=cs.length?cs.map(({r,c,q})=>`<li><div class="top"><span class="nm">${esc(r.name||'Unnamed color')}</span><span class="sk">${q.yd} yd · ${q.str} × ${SL()}″</span></div>
    <div class="yarn" style="width:${Math.max(6,c.yd/maxY*100)}%;background-color:${esc(r.col)};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)"></div>
-   <div class="sub">${esc(c.t.n)}${c.t.p>1?`, ${c.ply} ply`:''} · ${c.yd.toFixed(1)} yd per kit</div></li>`).join(''):'<li class="empty">Your kit list will appear here.</li>';
+   <div class="sub">${esc(c.t.n)}${c.t.p>1?`, ${c.ply} ply`:''} · ${q.per>=1?`one skein makes ${q.per} kit${q.per===1?'':'s'}`:`uses ${Math.ceil(q.yd/c.sy)} skeins per kit`}${k>1&&q.yd?` · break ${Math.ceil(q.yd*k/c.sy)} for ${k}`:''}</div></li>`).join(''):'<li class="empty">Your kit list will appear here.</li>';
   $('#dest').innerHTML=S.rows.map((r,i)=>`<option value="${r.id}">${esc(r.name||'Color '+(i+1))}</option>`).join('')||'<option value="">Add a color first</option>';
 }
 function all(){renderSet();renderRows();renderKit();renderCount();save()}
@@ -267,6 +272,7 @@ function renderCount(){$('#tap').firstChild.nodeValue=S.count.toLocaleString()}
 $('#mesh').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mesh=+b.dataset.m;all()});
 $('#dstitch').addEventListener('change',e=>{S.stitch=e.target.value;all()});
 $('#waste').addEventListener('change',e=>{S.waste=+e.target.value;all()});
+$('#strand').addEventListener('change',e=>{S.strand=+e.target.value;all()});
 $('#kits').addEventListener('input',e=>{S.kits=e.target.value;renderKit();save()});
 $('#kname').addEventListener('input',e=>{S.name=e.target.value;save()});
 const rowsEl=$('#rows');
@@ -286,10 +292,10 @@ $('#clear').addEventListener('click',e=>{if(!pend){pend=true;e.target.textConten
 
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)};
 $('#copy').addEventListener('click',async()=>{
-  const k=Math.max(1,Math.round(num(S.kits))||1);
-  const lines=S.rows.map(r=>{const c=calc(r);return `• ${r.name||'Unnamed color'} — ${c.t.n}${c.t.p>1?` (${c.ply} ply)`:''}: ${c.sk*k} skein${c.sk*k===1?'':'s'} (${(c.yd*k).toFixed(1)} yd)`});
-  const tot=S.rows.reduce((s,r)=>s+calc(r).sk,0)*k;
-  const txt=`${S.name||'Kit'} — ${S.mesh} mesh, ${STITCH[S.stitch].n.toLowerCase()}, +${S.waste}% waste${k>1?`, ${k} kits`:''}\n${lines.join('\n')}\nTotal: ${tot} skeins`;
+  const k=kitsN();
+  const lines=S.rows.map(r=>{const c=calc(r),q=pull(c);return `• ${r.name||'Unnamed color'} — ${c.t.n}${c.t.p>1?` (${c.ply} ply)`:''}: pull ${q.yd} yd (${q.str} × ${SL()}" strands)${k>1&&q.yd?`, break ${Math.ceil(q.yd*k/c.sy)} skein(s) for ${k} kits`:''}`});
+  const tot=S.rows.reduce((s,r)=>s+pull(calc(r)).yd,0);
+  const txt=`${S.name||'Kit'} — ${S.mesh} mesh, ${STITCH[S.stitch].n.toLowerCase()}, +${S.waste}% waste${k>1?`, ${k} kits`:''}\n${lines.join('\n')}\nTotal per kit: ${tot} yd`;
   try{await navigator.clipboard.writeText(txt);toast('Kit list copied')}catch(err){toast('Copy blocked — select the list to copy')}});
 
 const bump=d=>{S.count=Math.max(0,S.count+d);renderCount();save()};
