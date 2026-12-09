@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quick Thread Calculator</title>
-<meta name="claude:search" content="A simple needlepoint thread calculator: type the width and height of an area in inches, multiply by yards of thread per square inch for your mesh and stitch, add 20% extra, and see the yards to pull. Keeps a running list of colors with a total. Looks like a big shop calculator on a raspberry canvas-grid background.">
+<meta name="claude:search" content="A simple needlepoint thread calculator with three modes: an area (width times height), an outline or border (length times rows), and the background (whole canvas minus the design). Pick mesh and stitch, add 20% extra, and see the yards to pull with the math written out below. Keeps a running list of colors with a total. Looks like a big shop calculator on a raspberry canvas-grid background.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -12,7 +12,7 @@
    IDEA: a stitched canvas card; each step is a line of the sum, the answer is the stitched total.
    PICTURE: the big yards answer with the sum written out under it.
    COLOUR and TYPE: raspberry wool ground with white mesh, white card, mustard accent; Young Serif + Figtree.
-   LAYOUT: one column card: size, multiply, extra, answer; running list below. */
+   LAYOUT: one column card: tabs, measure, multiply, extra, answer; running list below. */
 :root{color-scheme:light dark;--bg:light-dark(#9e1446,#3a0a1c);--card:light-dark(#fff,#1d1517);--ink:light-dark(#22161a,#f4ece8);
 --mute:light-dark(#6d5a60,#b9a8ad);--line:light-dark(#eadfe2,#3a2c30);--rasp:light-dark(#9e1446,#d23a72);--gold:#f2b705;--field:light-dark(#fbf7f8,#151012)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -20,9 +20,12 @@
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;
  background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);background-size:13px 13px;
  padding:clamp(16px,4vw,48px) max(4vw,12px)}
-.card{max-width:560px;margin:0 auto;background:var(--card);border-radius:20px;padding:clamp(20px,4vw,32px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
-h1{font:400 clamp(28px,5vw,36px)/1.1 "Young Serif",Georgia,serif;margin:0 0 4px}
-.lead{margin:0 0 20px;color:var(--mute)}
+.card{max-width:580px;margin:0 auto;background:var(--card);border-radius:20px;padding:clamp(20px,4vw,32px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+h1{font:400 clamp(28px,5vw,36px)/1.1 "Young Serif",Georgia,serif;margin:0 0 14px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:4px;margin-bottom:6px}
+.tabs button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--ink);font:700 15px Figtree,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--rasp);color:#fff}
+.lead{margin:8px 0 14px;color:var(--mute);font-size:15px}
 .step{padding:16px 0;border-top:1px solid var(--line)}
 .step h2{font:700 15px Figtree,sans-serif;margin:0 0 10px;display:flex;gap:10px;align-items:center}
 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--rasp);color:#fff;font-size:14px;flex:none}
@@ -33,12 +36,14 @@ input{font:600 22px Figtree,sans-serif;min-height:52px;width:100%;border:1.5px s
 input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .val{font:600 22px Figtree,sans-serif;white-space:nowrap}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.chips button{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.lnk{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer}
 .chips button[aria-pressed=true]{background:var(--rasp);border-color:var(--rasp);color:#fff}
+.sub{font-size:13px;color:var(--mute);margin:8px 0 0}
 .ans{margin-top:4px;background:var(--rasp);color:#fff;border-radius:16px;padding:20px 22px}
 .ans .big{font:400 clamp(48px,12vw,72px)/1 "Young Serif",serif}
-.ans .sum{margin-top:8px;font-size:15px;opacity:.92;overflow-wrap:anywhere}
+.ans .sum{margin-top:10px;font-size:15px;opacity:.95;display:grid;gap:2px}
+.ans .sum div{overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--gold);color:#3b1020;font:700 16px Figtree,sans-serif;cursor:pointer}
 .btn.g{background:transparent;color:var(--rasp);border:1.5px solid currentColor}
@@ -49,39 +54,77 @@ li .t{flex:1;overflow-wrap:anywhere}li b{white-space:nowrap}
 li button{width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;border-radius:8px}
 .tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding-top:10px}
 .note{font-size:13px;color:var(--mute);margin:16px 0 0}
+[hidden]{display:none!important}
 @media(max-width:420px){.wh{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.wh .eq{display:none}.wh .area{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <div class="card">
   <h1>Thread calculator</h1>
-  <p class="lead">Measure the area, multiply, add extra. That's how much to pull.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-m="area" aria-selected="true">Area</button>
+    <button role="tab" data-m="line" aria-selected="false">Outline</button>
+    <button role="tab" data-m="bg" aria-selected="false">Background</button>
+  </div>
+  <p class="lead" id="lead"></p>
 
   <div class="step">
-    <h2><span class="n">1</span>Measure the area (inches)</h2>
-    <div class="wh">
-      <div><label for="w">Width</label><input id="w" type="number" min="0" step="0.25" inputmode="decimal" value="3"></div>
-      <span class="op" aria-hidden="true">×</span>
-      <div><label for="h">Height</label><input id="h" type="number" min="0" step="0.25" inputmode="decimal" value="4"></div>
-      <span class="op eq" aria-hidden="true">=</span>
-      <div class="area"><label>Square inches</label><div class="val" id="sq">12</div></div>
+    <h2><span class="n">1</span><span id="s1">Measure</span></h2>
+    <div data-for="area">
+      <div class="wh">
+        <div><label for="w">Width (in)</label><input id="w" type="number" min="0" step="0.25" inputmode="decimal"></div>
+        <span class="op" aria-hidden="true">×</span>
+        <div><label for="h">Height (in)</label><input id="h" type="number" min="0" step="0.25" inputmode="decimal"></div>
+        <span class="op eq" aria-hidden="true">=</span>
+        <div class="area"><label>Square inches</label><div class="val" id="sqA">0</div></div>
+      </div>
+    </div>
+    <div data-for="line" hidden>
+      <div class="chips" id="lk" style="margin-bottom:12px">
+        <button type="button" data-k="len">I measured the length</button>
+        <button type="button" data-k="rect">Rectangle border</button>
+      </div>
+      <div id="lenBox"><label for="len">Outline length (in)</label><input id="len" type="number" min="0" step="0.25" inputmode="decimal"><p class="sub">Lay a string along the outline, then measure the string.</p></div>
+      <div id="rectBox" class="wh" style="grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)">
+        <div><label for="bw">Border width (in)</label><input id="bw" type="number" min="0" step="0.25" inputmode="decimal"></div>
+        <span class="op" aria-hidden="true">×</span>
+        <div><label for="bh">Border height (in)</label><input id="bh" type="number" min="0" step="0.25" inputmode="decimal"></div>
+      </div>
+      <div style="margin-top:12px;max-width:200px"><label for="rows">Rows of stitches</label><input id="rows" type="number" min="1" step="1" inputmode="numeric"></div>
+    </div>
+    <div data-for="bg" hidden>
+      <div class="wh">
+        <div><label for="cw">Canvas width (in)</label><input id="cw" type="number" min="0" step="0.25" inputmode="decimal"></div>
+        <span class="op" aria-hidden="true">×</span>
+        <div><label for="ch">Canvas height (in)</label><input id="ch" type="number" min="0" step="0.25" inputmode="decimal"></div>
+        <span class="op eq" aria-hidden="true">=</span>
+        <div class="area"><label>Whole area</label><div class="val" id="sqC">0</div></div>
+      </div>
+      <div style="margin-top:12px"><label for="dz">Minus the design (sq in)</label>
+        <div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="op">−</span><input id="dz" type="number" min="0" step="0.5" inputmode="decimal"><button type="button" class="lnk" id="useList">Use list</button></div>
+        <p class="sub" id="dzHint">Only the stitched part of the canvas, not the blank margin. "Use list" fills in the square inches of the colors in your list below.</p>
+      </div>
     </div>
   </div>
 
   <div class="step">
     <h2><span class="n">2</span>Multiply by yards per square inch</h2>
-    <div class="row"><span class="op">×</span><input id="f" type="number" min="0" step="0.05" inputmode="decimal" value="1.5" aria-label="Yards per square inch"></div>
-    <div class="chips" id="chips"></div>
+    <label>Mesh</label>
+    <div class="chips" id="mesh" style="margin-bottom:10px"></div>
+    <label>Stitch</label>
+    <div class="chips" id="sti" style="margin-bottom:12px"></div>
+    <div class="row"><span class="op">×</span><input id="f" type="number" min="0" step="0.05" inputmode="decimal" aria-label="Yards per square inch"></div>
+    <p class="sub">Picking mesh and stitch fills this in. Type your own number from a test square to override it.</p>
   </div>
 
   <div class="step">
     <h2><span class="n">3</span>Add extra for waste</h2>
-    <div class="row"><span class="op">+</span><div style="display:flex;align-items:center;gap:8px"><input id="x" type="number" min="0" step="5" inputmode="numeric" value="20" aria-label="Extra percent" style="max-width:120px"><span class="val">%</span></div></div>
+    <div class="row"><span class="op">+</span><div style="display:flex;align-items:center;gap:8px"><input id="x" type="number" min="0" step="5" inputmode="numeric" aria-label="Extra percent" style="max-width:120px"><span class="val">%</span></div></div>
   </div>
 
-  <div style="margin-bottom:14px"><div><label for="nm">Color name (optional)</label><input id="nm" placeholder="e.g. DMC 321" style="font-size:16px;font-weight:500"></div></div>
+  <div style="margin-bottom:14px"><label for="nm">Color name (optional)</label><input id="nm" placeholder="e.g. DMC 321" style="font-size:16px;font-weight:500"></div>
   <div class="ans" aria-live="polite">
-    <div class="big" id="ans">21.6 yd</div>
+    <div class="big" id="ans">0 yd</div>
     <div class="sum" id="sum"></div>
     <div class="acts">
       <button class="btn" id="add">Add to list</button>
@@ -92,51 +135,83 @@ li button{width:36px;height:36px;border:0;background:none;color:var(--mute);font
   <div class="step" style="border:0;padding-bottom:0">
     <h2>Colors pulled</h2>
     <ul id="list"></ul>
+    <p class="sub" id="empty">Nothing added yet.</p>
     <div class="tot" id="tot" hidden><span>Total</span><span id="totv"></span></div>
     <div class="acts" id="la" hidden><button class="btn g" id="copy">Copy list</button><button class="btn g" id="wipe">Clear list</button></div>
   </div>
 
-  <p class="note">The yards per square inch are averages from needlepoint shop guides, before extra. Your own test square is best: stitch 1 square inch, measure the thread, and type that number in step 2.</p>
+  <p class="note">Yards per square inch are averages from needlepoint shop guides (basketweave about 1.5 on 13 mesh and 2.0 on 18 mesh; continental a little less), before extra. An outline is worked out as a strip one stitch wide per row: length × rows ÷ mesh = square inches. Your own test square beats any average.</p>
 </div>
 
 <script>
 {
-const PRE=[['13 mesh basketweave',1.5],['13 mesh continental',1.4],['18 mesh basketweave',2.0],['18 mesh continental',1.85],['10 mesh basketweave',1.2],['14 mesh basketweave',1.6]];
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
-const r1=n=>Math.round(n*10)/10;
+const r1=n=>Math.round(n*10)/10, r2=n=>Math.round(n*100)/100;
+const MESH=[10,12,13,14,18],STI={bw:['Basketweave',1],cont:['Continental',0.92],half:['Half cross',0.67]};
+const factor=(m,s)=>Math.round(1.5*Math.pow(m/13,0.88)*STI[s][1]*20)/20;
+const LEAD={area:'For a block of color: width × height.',line:'For an outline or border: how long it is × how many rows of stitches.',bg:'For the background: the whole design area minus the parts stitched in other colors.'};
+const S1={area:'Measure the area',line:'Measure the outline',bg:'Measure the background'};
 const KEY='quickthread.v1';
-let st={w:3,h:4,f:1.5,x:20,list:[]};
+const IDS=['w','h','len','bw','bh','rows','cw','ch','dz','f','x'];
+let st={mode:'area',lk:'len',mesh:13,sti:'bw',w:3,h:4,len:'',bw:'',bh:'',rows:1,cw:'',ch:'',dz:'',f:1.5,x:20,list:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.list))st=Object.assign(st,s)}catch(e){}
+st.list.forEach(i=>{if(i.sq==null)i.sq=num(i.w)*num(i.h);if(!i.d)i.d=`${i.w}×${i.h} in`});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-$('#w').value=st.w;$('#h').value=st.h;$('#f').value=st.f;$('#x').value=st.x;
-$('#chips').innerHTML=PRE.map(([n,v])=>`<button type="button" data-v="${v}">${n} · ${v}</button>`).join('');
+IDS.forEach(id=>$('#'+id).value=st[id]);
+$('#mesh').innerHTML=MESH.map(m=>`<button type="button" data-v="${m}">${m}</button>`).join('');
+$('#sti').innerHTML=Object.entries(STI).map(([k,v])=>`<button type="button" data-v="${k}">${v[0]}</button>`).join('');
+
 function calc(){
-  const w=num($('#w').value),h=num($('#h').value),f=num($('#f').value),x=parseFloat($('#x').value)||0;
-  const sq=w*h,base=sq*f,yd=base*(1+x/100);
-  return{w,h,f,x,sq,base,yd};
+  const v=id=>num($('#'+id).value),f=v('f'),x=parseFloat($('#x').value)||0,m=st.mesh;
+  let sq=0,lines=[],d='';
+  if(st.mode==='area'){const w=v('w'),h=v('h');sq=w*h;lines.push(`${w} × ${h} = ${r2(sq)} sq in`);d=`${w}×${h} in`}
+  else if(st.mode==='line'){
+    const rows=Math.max(1,Math.round(v('rows'))||1);let L;
+    if(st.lk==='rect'){const a=v('bw'),b=v('bh');L=2*(a+b);lines.push(`Border: 2 × (${a} + ${b}) = ${r2(L)} in around`)}
+    else L=v('len');
+    sq=L*rows/m;lines.push(`${r2(L)} in × ${rows} row${rows===1?'':'s'} ÷ ${m} mesh = ${r2(sq)} sq in`);d=`outline ${r2(L)} in × ${rows} row${rows===1?'':'s'}`}
+  else{const a=v('cw'),b=v('ch'),dz=v('dz'),all=a*b;sq=Math.max(0,all-dz);
+    lines.push(`${a} × ${b} = ${r2(all)} sq in`,`${r2(all)} − ${r2(dz)} design = ${r2(sq)} sq in background`);d=`background ${r2(sq)} sq in`}
+  const base=sq*f,yd=base*(1+x/100);
+  lines.push(`${r2(sq)} sq in × ${f} = ${r1(base)} yd`,`${r1(base)} yd + ${x}% = ${r1(yd)} yd`);
+  return{sq,yd,lines,d};
 }
 function render(){
+  IDS.forEach(id=>st[id]=$('#'+id).value);
+  for(const b of $$('.tabs button'))b.setAttribute('aria-selected',String(b.dataset.m===st.mode));
+  for(const el of $$('[data-for]'))el.hidden=el.dataset.for!==st.mode;
+  for(const b of $$('#lk button'))b.setAttribute('aria-pressed',String(b.dataset.k===st.lk));
+  $('#lenBox').hidden=st.lk!=='len';$('#rectBox').hidden=st.lk!=='rect';
+  for(const b of $$('#mesh button'))b.setAttribute('aria-pressed',String(+b.dataset.v===st.mesh));
+  for(const b of $$('#sti button'))b.setAttribute('aria-pressed',String(b.dataset.v===st.sti&&factor(st.mesh,st.sti)===num($('#f').value)));
+  $('#lead').textContent=LEAD[st.mode];$('#s1').textContent=S1[st.mode];
+  $('#sqA').textContent=r2(num($('#w').value)*num($('#h').value));
+  $('#sqC').textContent=r2(num($('#cw').value)*num($('#ch').value));
   const c=calc();
-  st.w=$('#w').value;st.h=$('#h').value;st.f=$('#f').value;st.x=$('#x').value;
-  $('#sq').textContent=r1(c.sq);
   $('#ans').textContent=r1(c.yd)+' yd';
-  $('#sum').textContent=`${c.w} × ${c.h} = ${r1(c.sq)} sq in  ×  ${c.f} = ${r1(c.base)} yd  +  ${c.x}% = ${r1(c.yd)} yd`;
-  for(const b of document.querySelectorAll('#chips button'))b.setAttribute('aria-pressed',String(+b.dataset.v===c.f));
+  $('#sum').innerHTML=c.lines.map(l=>`<div>${esc(l)}</div>`).join('');
+  const listSq=st.list.filter(i=>i.mode!=='bg').reduce((s,i)=>s+i.sq,0);
+  $('#useList').disabled=!listSq;$('#useList').textContent=listSq?`Use list (${r1(listSq)})`:'Use list';
   const tot=st.list.reduce((s,i)=>s+i.yd,0);
-  $('#list').innerHTML=st.list.map((i,k)=>`<li><span class="t">${esc(i.n||'Color '+(k+1))} <span style="color:var(--mute);font-size:14px">${esc(i.w)}×${esc(i.h)} in</span></span><b>${r1(i.yd)} yd</b><button data-k="${k}" aria-label="Remove">×</button></li>`).join('');
-  $('#tot').hidden=$('#la').hidden=!st.list.length;$('#totv').textContent=r1(tot)+' yd';
+  $('#list').innerHTML=st.list.map((i,k)=>`<li><span class="t">${esc(i.n||'Color '+(k+1))} <span style="color:var(--mute);font-size:14px">${esc(i.d)}</span></span><b>${r1(i.yd)} yd</b><button data-k="${k}" aria-label="Remove">×</button></li>`).join('');
+  $('#tot').hidden=$('#la').hidden=!st.list.length;$('#empty').hidden=!!st.list.length;$('#totv').textContent=r1(tot)+' yd';
   save();
 }
-for(const id of ['w','h','f','x'])$('#'+id).addEventListener('input',render);
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;$('#f').value=b.dataset.v;render()});
-$('#add').addEventListener('click',()=>{const c=calc();if(!c.yd)return;st.list.push({n:$('#nm').value.trim(),w:c.w,h:c.h,yd:c.yd});$('#nm').value='';render();$('#w').focus();$('#w').select()});
-$('#clr').addEventListener('click',()=>{$('#w').value='';$('#h').value='';render();$('#w').focus()});
+const setF=()=>{$('#f').value=factor(st.mesh,st.sti);render()};
+for(const id of IDS)$('#'+id).addEventListener('input',render);
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;st.mode=b.dataset.m;render()});
+$('#lk').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;st.lk=b.dataset.k;render()});
+$('#mesh').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;st.mesh=+b.dataset.v;setF()});
+$('#sti').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;st.sti=b.dataset.v;setF()});
+$('#useList').addEventListener('click',()=>{$('#dz').value=r2(st.list.filter(i=>i.mode!=='bg').reduce((s,i)=>s+i.sq,0));render()});
+$('#add').addEventListener('click',()=>{const c=calc();if(!c.yd)return;st.list.push({n:$('#nm').value.trim(),mode:st.mode,d:c.d,sq:c.sq,yd:c.yd});$('#nm').value='';render()});
+$('#clr').addEventListener('click',()=>{const ids={area:['w','h'],line:['len','bw','bh'],bg:['cw','ch','dz']}[st.mode];ids.forEach(id=>$('#'+id).value='');render()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;st.list.splice(+b.dataset.k,1);render()});
 let pend=false;
 $('#wipe').addEventListener('click',e=>{if(!pend){pend=true;e.target.textContent='Tap again to clear';setTimeout(()=>{pend=false;e.target.textContent='Clear list'},3000);return}pend=false;e.target.textContent='Clear list';st.list=[];render()});
-$('#copy').addEventListener('click',async e=>{const t=st.list.map((i,k)=>`${i.n||'Color '+(k+1)}: ${r1(i.yd)} yd`).join('\n')+`\nTotal: ${r1(st.list.reduce((s,i)=>s+i.yd,0))} yd`;
+$('#copy').addEventListener('click',async e=>{const t=st.list.map((i,k)=>`${i.n||'Color '+(k+1)} (${i.d}): ${r1(i.yd)} yd`).join('\n')+`\nTotal: ${r1(st.list.reduce((s,i)=>s+i.yd,0))} yd`;
   try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch(err){e.target.textContent='Copy blocked'}setTimeout(()=>e.target.textContent='Copy list',1600)});
 render();
 }
