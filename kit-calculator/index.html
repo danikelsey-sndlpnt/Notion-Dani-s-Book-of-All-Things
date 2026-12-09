@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Needlepoint Kit Calculator</title>
-<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out yards and skeins to pack. Includes a tap counter for counting stitches and a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
+<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out yards and skeins to pack. Can read colors and areas from a photo of a painted canvas, and includes a tap counter for counting stitches and a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -76,6 +76,22 @@ aside{position:sticky;top:16px;border:1px solid var(--line);border-radius:16px;o
 details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600;min-height:32px}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;order:-1}}
 @media(max-width:600px){.row{grid-template-columns:44px minmax(0,1fr) 44px}.row>.f{grid-column:1/-1}.row .more{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.counter{grid-template-columns:minmax(0,1fr)}.set>div{max-width:none}}
+.photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.pv{border-radius:16px;background:var(--card);border:1px dashed var(--line);min-height:260px;display:grid;place-items:center;overflow:hidden;padding:12px}
+.pv canvas{max-width:100%;max-height:520px;image-rendering:pixelated;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.pv p{color:var(--mute);text-align:center;max-width:32ch;margin:0}
+.file{display:inline-flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:0}
+input[type=checkbox]{accent-color:var(--rasp)}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.pl{list-style:none;margin:12px 0 0;padding:0}
+.pl li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.pl input{width:22px;height:22px;min-height:0;flex:none}
+.pl .s{width:28px;height:28px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.pl .v{margin-left:auto;white-space:nowrap;font-size:14px;color:var(--mute)}
+.chk{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;margin:0}
+.chk input{width:22px;height:22px;min-height:0}
+@media(max-width:700px){.photo{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.tap:active{transform:none}}
 </style>
 </head>
@@ -115,6 +131,25 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:600;mi
   </aside>
 </main></div></section>
 
+<section class="band" id="photo" style="border-top:1px solid var(--line)"><div class="wrap photo">
+  <div class="pv" id="pv"><p>Your photo will show here as stitches, one square per stitch, in the colors found.</p></div>
+  <div>
+    <h2>Colors from a photo</h2>
+    <p style="margin:0 0 14px;color:var(--mute)">Snap the painted canvas straight on, cropped to just the design. It finds the main colors and how much area each covers.</p>
+    <label class="btn file" style="display:inline-flex;margin-bottom:14px">Take or choose a photo<input type="file" id="pf" accept="image/*"></label>
+    <div class="ctl">
+      <div><label for="pw">Design width (in)</label><input id="pw" type="number" min="0.5" step="0.25" inputmode="decimal" value="8"></div>
+      <div><label for="ph">Design height (in)</label><input id="ph" type="number" min="0.5" step="0.25" inputmode="decimal"></div>
+      <div><label for="pk">How many colors</label><select id="pk"></select></div>
+    </div>
+    <ul class="pl" id="pl"></ul>
+    <div class="ctl" style="margin-top:14px;align-items:center" id="pact" hidden>
+      <button class="btn" id="padd" style="flex:none">Add checked colors to kit</button>
+      <label class="chk"><input type="checkbox" id="prep"> Replace current colors</label>
+    </div>
+    <p class="note">Glare, shadows and painted shading can show up as extra colors: lower "How many colors" or untick them. Rename each one to your thread number after adding.</p>
+  </div>
+</div></section>
 <section class="band" style="border-top:1px solid var(--line)"><div class="wrap counter">
   <button class="tap" id="tap" aria-label="Add one stitch">0<span>tap or press space to count</span></button>
   <div>
@@ -265,6 +300,48 @@ $('#reset').addEventListener('click',()=>{S.count=0;renderCount();save()});
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.closest('input,select,textarea,button'))return;e.preventDefault();bump(1)});
 $('#send').addEventListener('click',()=>{const r=S.rows.find(x=>x.id==$('#dest').value);if(!r||!S.count){toast(r?'Count some stitches first':'Add a color first');return}
   if(r.mode!=='count'){r.mode='count';r.a=0;r.b=''}r.a=num(r.a)+S.count;toast(`Added ${S.count} to ${r.name||'color'}`);S.count=0;all()});
+
+const PH={img:null,res:[]};
+$('#pk').innerHTML=[3,4,5,6,7,8,10,12,14,16].map(k=>`<option${k===8?' selected':''}>${k}</option>`).join('');
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+function runPhoto(){
+  const img=PH.img;if(!img)return;
+  const W=num($('#pw').value),H=num($('#ph').value);if(!W||!H)return;
+  let gw=Math.round(W*S.mesh),gh=Math.round(H*S.mesh);const sc=Math.min(1,180/Math.max(gw,gh));gw=Math.max(4,Math.round(gw*sc));gh=Math.max(4,Math.round(gh*sc));
+  const cv=document.createElement('canvas');cv.width=gw;cv.height=gh;const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.imageSmoothingQuality='high';cx.drawImage(img,0,0,gw,gh);
+  const d=cx.getImageData(0,0,gw,gh).data,N=gw*gh,px=new Float32Array(N*3);
+  for(let i=0;i<N;i++){px[i*3]=d[i*4];px[i*3+1]=d[i*4+1];px[i*3+2]=d[i*4+2]}
+  const K=+$('#pk').value,cen=[],lab=new Uint8Array(N),dist=new Float32Array(N).fill(1e12);
+  const dd=(i,c)=>{const a=px[i*3]-c[0],b=px[i*3+1]-c[1],e=px[i*3+2]-c[2];return a*a*.3+b*b*.59+e*e*.11};
+  cen.push([px[0],px[1],px[2]]);
+  while(cen.length<K){let bi=0,bd=-1;const c=cen[cen.length-1];for(let i=0;i<N;i++){const v=dd(i,c);if(v<dist[i])dist[i]=v;if(dist[i]>bd){bd=dist[i];bi=i}}cen.push([px[bi*3],px[bi*3+1],px[bi*3+2]])}
+  for(let it=0;it<12;it++){
+    const sum=cen.map(()=>[0,0,0,0]);
+    for(let i=0;i<N;i++){let b=0,bv=1e12;for(let k=0;k<K;k++){const v=dd(i,cen[k]);if(v<bv){bv=v;b=k}}lab[i]=b;const s2=sum[b];s2[0]+=px[i*3];s2[1]+=px[i*3+1];s2[2]+=px[i*3+2];s2[3]++}
+    sum.forEach((s2,k)=>{if(s2[3])cen[k]=[s2[0]/s2[3],s2[1]/s2[3],s2[2]/s2[3]]})}
+  const cnt=new Array(K).fill(0);for(let i=0;i<N;i++)cnt[lab[i]]++;
+  PH.res=cen.map((c,k)=>({hex:hex(c),pct:cnt[k]/N,area:cnt[k]/N*W*H,on:true})).filter(r=>r.pct>0).sort((a,b)=>b.pct-a.pct);
+  const out=document.createElement('canvas'),z=Math.max(1,Math.floor(520/Math.max(gw,gh)));out.width=gw*z;out.height=gh*z;
+  const ox=out.getContext('2d');for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){ox.fillStyle=hex(cen[lab[y*gw+x]]);ox.fillRect(x*z,y*z,z,z)}
+  if(z>=4){ox.strokeStyle='rgba(0,0,0,.12)';ox.lineWidth=1;ox.beginPath();for(let x=0;x<=gw;x++){ox.moveTo(x*z+.5,0);ox.lineTo(x*z+.5,gh*z)}for(let y=0;y<=gh;y++){ox.moveTo(0,y*z+.5);ox.lineTo(gw*z,y*z+.5)}ox.stroke()}
+  out.setAttribute('role','img');out.setAttribute('aria-label','Photo reduced to '+PH.res.length+' colors');
+  $('#pv').replaceChildren(out);renderPhoto();
+}
+function renderPhoto(){
+  $('#pl').innerHTML=PH.res.map((r,i)=>`<li><input type="checkbox" data-i="${i}"${r.on?' checked':''} aria-label="Use color ${i+1}"><span class="s" style="background:${r.hex}"></span><span>Color ${i+1}</span><span class="v">${(r.pct*100).toFixed(1)}% · ${r.area.toFixed(1)} sq in</span></li>`).join('');
+  $('#pact').hidden=!PH.res.length;
+}
+$('#pf').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{PH.img=im;const W=num($('#pw').value)||8;$('#pw').value=W;$('#ph').value=+(W*im.naturalHeight/im.naturalWidth).toFixed(2);runPhoto();URL.revokeObjectURL(u)};
+  im.onerror=()=>toast('Could not read that photo');im.src=u});
+$('#pw').addEventListener('change',runPhoto);$('#ph').addEventListener('change',runPhoto);$('#pk').addEventListener('change',runPhoto);
+$('#pl').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!=null)PH.res[i].on=e.target.checked});
+$('#padd').addEventListener('click',()=>{const pick=PH.res.filter(r=>r.on);if(!pick.length){toast('Tick at least one color');return}
+  const th=S.rows.length?S.rows[S.rows.length-1].thread:'pearl5';
+  const nr=pick.map((r,i)=>mk({name:'Photo color '+(i+1),col:r.hex,mode:'area',a:+r.area.toFixed(2),thread:th}));
+  S.rows=$('#prep').checked?nr:S.rows.concat(nr);all();toast(`Added ${nr.length} colors`);document.getElementById('rows').scrollIntoView({behavior:'smooth'})});
+const mo=$('#mesh');mo.addEventListener('click',()=>{if(PH.img)runPhoto()});
 
 all();
 }
