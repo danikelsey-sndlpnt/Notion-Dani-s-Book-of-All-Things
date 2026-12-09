@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Needlepoint Kit Calculator</title>
-<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out how many yards and cut strands to pull from each skein per kit. Can read colors and areas from a photo of a painted canvas, and includes a tap counter for counting stitches and a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
+<meta name="claude:search" content="A needlepoint kitting calculator: list each color in a painted canvas, enter its stitch count or area, pick mesh, stitch and thread, and it works out how many yards and cut strands to pull from each skein per kit. Can read colors and areas from a photo of a painted canvas, and includes a tap counter for counting stitches, shows which thread card each color goes on, and builds a copyable kit list. Looks like a stitched canvas with wool-colored thread bars.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -92,6 +92,10 @@ input[type=checkbox]{accent-color:var(--rasp)}
 .chk{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px;margin:0}
 .chk input{width:22px;height:22px;min-height:0}
 @media(max-width:700px){.photo{grid-template-columns:minmax(0,1fr)}}
+.cards{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 36px;gap:8px;align-items:end;margin-bottom:8px}
+.crow .x{width:36px;height:44px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;border-radius:8px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--line);color:var(--ink);margin-right:6px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.tap:active{transform:none}}
 </style>
 </head>
@@ -124,9 +128,15 @@ input[type=checkbox]{accent-color:var(--rasp)}
       <p><b>Use your own numbers:</b> stitch a 1-inch square of basketweave with the thread you kit most, measure what you used, and enter it here. It replaces the estimate for that mesh, and the other stitches scale from it.</p>
       <div style="max-width:260px"><label for="cal">My basketweave yd per sq in, <span id="calm"></span> mesh</label><input id="cal" type="number" min="0" step="0.05" inputmode="decimal"></div>
     </details>
+    <div class="cards">
+      <h2>Thread cards</h2>
+      <p style="margin:0 0 12px;color:var(--mute);font-size:15px">Each color goes on the smallest card that holds it. "Wind width" is the narrow part the thread wraps around. One wind uses about twice that width. Colors too big for any card are split across several of the largest.</p>
+      <div id="cards"></div>
+      <div class="acts"><button class="btn ghost" id="cadd">Add a card size</button></div>
+    </div>
   </div>
   <aside aria-live="polite">
-    <div class="tot"><div class="big" id="bigt">0</div><small id="smt">yards to pull per kit</small></div>
+    <div class="tot"><div class="big" id="bigt">0</div><small id="smt">yards to pull per kit</small><small id="ctot"></small></div>
     <div class="kit">
       <ul class="kl" id="kl"></ul>
       <div class="acts" style="margin-top:14px"><button class="btn" id="copy">Copy kit list</button></div>
@@ -201,8 +211,10 @@ const sample=()=>({name:'Holly sampler',mesh:13,stitch:'bw',waste:20,kits:1,coun
  mk({name:'Background white',col:'#f4efe3',mode:'wh',a:52,b:65,thread:'persian',ply:2}),
  mk({name:'Gold sparkle',col:'#f2b705',mode:'count',a:180,thread:'kreinik',stitch:'cont'})]});
 let S,undoRow=null;
+const DEFCARDS=()=>[{id:1,n:'Small',w:1,max:3},{id:2,n:'Tiered',w:1.65,max:12},{id:3,n:'Large',w:2.5,max:25}];
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.rows))S=sample();
+if(!Array.isArray(S.cards))S.cards=DEFCARDS();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
 const thr=r=>THREADS.find(t=>t.id===r.thread)||THREADS[0];
@@ -267,18 +279,37 @@ function renderKit(){
   const brk=cs.reduce((s,x)=>s+(x.q.yd?Math.ceil(x.q.yd*k/x.c.sy):0),0);
   $('#bigt').textContent=tot.toLocaleString()+' yd';
   $('#smt').textContent=`to pull per kit · ${cs.length} color${cs.length===1?'':'s'} · ${k>1?`${k} kits use `:'uses '}${brk} skein${brk===1?'':'s'} to break up`;
-  $('#kl').innerHTML=cs.length?cs.map(({r,c,q})=>`<li><div class="top"><span class="nm">${esc(r.name||'Unnamed color')}</span><span class="sk">${q.yd} yd · ${q.str} × ${SL()}″</span></div>
+  const tally={};cs.forEach(x=>{x.k=cardFor(x.q.yd);if(x.k)tally[x.k.c.n]=(tally[x.k.c.n]||0)+x.k.n});
+  const tl=Object.entries(tally).map(([n,v])=>`${v} ${n.toLowerCase()}`).join(', ');
+  $('#ctot').textContent=tl?`Cards per kit: ${tl}`:'';
+  $('#kl').innerHTML=cs.length?cs.map(({r,c,q,k:cd})=>`<li><div class="top"><span class="nm">${cd?`<span class="tag">${cd.n>1?cd.n+' × ':''}${esc(cd.c.n)}</span>`:''}${esc(r.name||'Unnamed color')}</span><span class="sk">${q.yd} yd · ${q.str} × ${SL()}″</span></div>
    <div class="yarn" style="width:${Math.max(6,c.yd/maxY*100)}%;background-color:${esc(r.col)};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)"></div>
-   <div class="sub">${esc(c.t.n)}${c.t.p>1?`, ${c.ply} ply`:''} · ${q.per>=1?`one skein makes ${q.per} kit${q.per===1?'':'s'}`:`uses ${Math.ceil(q.yd/c.sy)} skeins per kit`}${k>1&&q.yd?` · break ${Math.ceil(q.yd*k/c.sy)} for ${k}`:''}</div></li>`).join(''):'<li class="empty">Your kit list will appear here.</li>';
+   <div class="sub">${esc(c.t.n)}${c.t.p>1?`, ${c.ply} ply`:''} · ${q.per>=1?`one skein makes ${q.per} kit${q.per===1?'':'s'}`:`uses ${Math.ceil(q.yd/c.sy)} skeins per kit`}${k>1&&q.yd?` · break ${Math.ceil(q.yd*k/c.sy)} for ${k}`:''}${cd?` · about ${cd.winds} winds${cd.n>1?' per card':''}`:''}</div></li>`).join(''):'<li class="empty">Your kit list will appear here.</li>';
   $('#dest').innerHTML=S.rows.map((r,i)=>`<option value="${r.id}">${esc(r.name||'Color '+(i+1))}</option>`).join('')||'<option value="">Add a color first</option>';
 }
-function all(){renderSet();renderRows();renderKit();renderCount();save()}
+function cardFor(yd){
+  const cs=S.cards.filter(c=>num(c.w)&&num(c.max)).sort((a,b)=>num(a.max)-num(b.max));if(!cs.length||!yd)return null;
+  const c=cs.find(c=>num(c.max)>=yd)||cs[cs.length-1],n=Math.ceil(yd/num(c.max));
+  return{c,n,winds:Math.ceil(yd*36/n/(2*num(c.w)+0.1))};
+}
+function renderCards(){
+  $('#cards').innerHTML=S.cards.map(c=>`<div class="crow" data-c="${c.id}">
+   <div><label for="cn${c.id}">Card name</label><input id="cn${c.id}" data-ck="n" value="${esc(c.n)}"></div>
+   <div><label for="cw${c.id}">Wind width (in)</label><input id="cw${c.id}" data-ck="w" type="number" min="0" step="0.05" inputmode="decimal" value="${esc(c.w)}"></div>
+   <div><label for="cm${c.id}">Holds up to (yd)</label><input id="cm${c.id}" data-ck="max" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(c.max)}"></div>
+   <button class="x" data-cdel aria-label="Remove card">×</button></div>`).join('')||'<p class="empty">No cards. Add one to see which card each color goes on.</p>';
+}
+function all(){renderSet();renderRows();renderCards();renderKit();renderCount();save()}
 function renderCount(){$('#tap').firstChild.nodeValue=S.count.toLocaleString()}
 
 $('#mesh').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mesh=+b.dataset.m;all()});
 $('#dstitch').addEventListener('change',e=>{S.stitch=e.target.value;all()});
 $('#waste').addEventListener('change',e=>{S.waste=+e.target.value;all()});
 $('#cal').addEventListener('change',e=>{S.cal=S.cal||{};const v=num(e.target.value);if(v)S.cal[S.mesh]=v;else delete S.cal[S.mesh];all()});
+const cEl=$('#cards');
+cEl.addEventListener('input',e=>{const k=e.target.dataset.ck,row=e.target.closest('[data-c]');if(!k||!row)return;const c=S.cards.find(x=>x.id==row.dataset.c);c[k]=e.target.value;renderKit();save()});
+cEl.addEventListener('click',e=>{if(!e.target.closest('[data-cdel]'))return;const id=e.target.closest('[data-c]').dataset.c;S.cards=S.cards.filter(x=>x.id!=id);all()});
+$('#cadd').addEventListener('click',()=>{S.cards.push({id:++uid,n:'New card',w:1.5,max:10});all();document.getElementById('cn'+uid)?.select()});
 $('#strand').addEventListener('change',e=>{S.strand=+e.target.value;all()});
 $('#kits').addEventListener('input',e=>{S.kits=e.target.value;renderKit();save()});
 $('#kname').addEventListener('input',e=>{S.name=e.target.value;save()});
@@ -295,12 +326,12 @@ $('#add').addEventListener('click',()=>{const last=S.rows[S.rows.length-1];S.row
   const r=S.rows[S.rows.length-1];document.getElementById('n'+r.id)?.focus()});
 let pend=false;
 $('#clear').addEventListener('click',e=>{if(!pend){pend=true;e.target.textContent='Tap again to clear';setTimeout(()=>{pend=false;e.target.textContent='Start a new kit'},3000);return}
-  pend=false;e.target.textContent='Start a new kit';S={name:'',mesh:S.mesh,stitch:S.stitch,waste:S.waste,kits:1,count:0,rows:[mk()]};all()});
+  pend=false;e.target.textContent='Start a new kit';S={cards:S.cards,name:'',mesh:S.mesh,stitch:S.stitch,waste:S.waste,kits:1,count:0,rows:[mk()]};all()});
 
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)};
 $('#copy').addEventListener('click',async()=>{
   const k=kitsN();
-  const lines=S.rows.map(r=>{const c=calc(r),q=pull(c);return `• ${r.name||'Unnamed color'} — ${c.t.n}${c.t.p>1?` (${c.ply} ply)`:''}: pull ${q.yd} yd (${q.str} × ${SL()}" strands)${k>1&&q.yd?`, break ${Math.ceil(q.yd*k/c.sy)} skein(s) for ${k} kits`:''}`});
+  const lines=S.rows.map(r=>{const c=calc(r),q=pull(c),cd=cardFor(q.yd);return `• ${cd?`[${cd.n>1?cd.n+' × ':''}${cd.c.n}, ~${cd.winds} winds] `:''}${r.name||'Unnamed color'} — ${c.t.n}${c.t.p>1?` (${c.ply} ply)`:''}: pull ${q.yd} yd (${q.str} × ${SL()}" strands)${k>1&&q.yd?`, break ${Math.ceil(q.yd*k/c.sy)} skein(s) for ${k} kits`:''}`});
   const tot=S.rows.reduce((s,r)=>s+pull(calc(r)).yd,0);
   const txt=`${S.name||'Kit'} — ${S.mesh} mesh, ${STITCH[S.stitch].n.toLowerCase()}, +${S.waste}% waste${k>1?`, ${k} kits`:''}\n${lines.join('\n')}\nTotal per kit: ${tot} yd`;
   try{await navigator.clipboard.writeText(txt);toast('Kit list copied')}catch(err){toast('Copy blocked — select the list to copy')}});
