@@ -120,7 +120,7 @@ input[type=checkbox]{accent-color:var(--rasp)}
       <button class="btn ghost" id="clear">Start a new kit</button>
     </div>
     <details><summary>How the math works</summary>
-      <p>Thread per stitch = (front + back length of the stitch) ÷ mesh + a little for passing through the canvas. Front of a tent stitch is the diagonal of one mesh square; the back is longest for continental, a bit shorter for basketweave, shortest for half cross. Decorative stitches are estimated at 1.5× basketweave. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails, and the amount to pull is then rounded up to the next half yard. Yardages per skein are typical label figures — check your supplier's card and edit the yards if it differs.</p>
+      <p>Thread per stitch = (front + back length of the stitch) ÷ mesh + a little for passing through the canvas. Front of a tent stitch is the diagonal of one mesh square; basketweave uses the most (its woven back is thick and padded), about 10% more than continental, and half cross the least. Decorative stitches are estimated at 1.5× basketweave. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails, and the amount to pull is then rounded up to the next half yard. Yardages per skein are typical label figures — check your supplier's card and edit the yards if it differs.</p>
     </details>
   </div>
   <aside aria-live="polite">
@@ -172,7 +172,7 @@ input[type=checkbox]{accent-color:var(--rasp)}
 <script>
 {
 const MESHES=[10,12,13,14,18];
-const STITCH={half:{n:'Half cross',f:1.41,b:1.0},cont:{n:'Continental',f:1.41,b:2.24},bw:{n:'Basketweave',f:1.41,b:2.0},deco:{n:'Decorative (est.)',f:2.12,b:3.0}};
+const STITCH={half:{n:'Half cross',f:1.41,b:1.0},cont:{n:'Continental',f:1.41,b:2.24},bw:{n:'Basketweave',f:1.41,b:2.6},deco:{n:'Decorative (est.)',f:2.12,b:3.9}};
 const THREADS=[
  {id:'pearl5',n:'DMC Pearl Cotton #5',y:27.3,p:1},
  {id:'pearl3',n:'DMC Pearl Cotton #3',y:16.4,p:1},
