@@ -120,7 +120,9 @@ input[type=checkbox]{accent-color:var(--rasp)}
       <button class="btn ghost" id="clear">Start a new kit</button>
     </div>
     <details><summary>How the math works</summary>
-      <p>Thread per stitch = (front + back length of the stitch) ÷ mesh + a little for passing through the canvas. Front of a tent stitch is the diagonal of one mesh square; basketweave uses the most (its woven back is thick and padded), about 10% more than continental, and half cross the least. Decorative stitches are estimated at 1.5× basketweave. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails, and the amount to pull is then rounded up to the next half yard. Yardages per skein are typical label figures — check your supplier's card and edit the yards if it differs.</p>
+      <p>Basketweave starts from shop guides: about 1.5 yd of thread per square inch on 13 mesh and 2.0 yd on 18 mesh, scaled for other meshes. Continental is set about 8% lower, half cross about a third lower, and decorative stitches about 1.5× basketweave as a rough guess. For divisible threads (floss, Persian), the skein is split by the plies you use. The waste percentage covers starts, ends and tails, and the amount to pull is then rounded up to the next half yard. Yardages per skein are typical label figures; check your supplier's card and edit the yards if it differs.</p>
+      <p><b>Use your own numbers:</b> stitch a 1-inch square of basketweave with the thread you kit most, measure what you used, and enter it here. It replaces the estimate for that mesh, and the other stitches scale from it.</p>
+      <div style="max-width:260px"><label for="cal">My basketweave yd per sq in, <span id="calm"></span> mesh</label><input id="cal" type="number" min="0" step="0.05" inputmode="decimal"></div>
     </details>
   </div>
   <aside aria-live="polite">
@@ -172,7 +174,10 @@ input[type=checkbox]{accent-color:var(--rasp)}
 <script>
 {
 const MESHES=[10,12,13,14,18];
-const STITCH={half:{n:'Half cross',f:1.41,b:1.0},cont:{n:'Continental',f:1.41,b:2.24},bw:{n:'Basketweave',f:1.41,b:2.6},deco:{n:'Decorative (est.)',f:2.12,b:3.9}};
+const STITCH={half:{n:'Half cross',x:0.67},cont:{n:'Continental',x:0.92},bw:{n:'Basketweave',x:1},deco:{n:'Decorative (est.)',x:1.5}};
+// Basketweave yards per sq in before waste: about 1.5 on 13 mesh and 2.0 on 18 mesh (shop guides), curve between; or the stitcher's own test square.
+const bwYd=m=>num((S.cal||{})[m])||1.5*Math.pow(m/13,0.88);
+const ydSq=(m,st)=>bwYd(m)*st.x;
 const THREADS=[
  {id:'pearl5',n:'DMC Pearl Cotton #5',y:27.3,p:1},
  {id:'pearl3',n:'DMC Pearl Cotton #3',y:16.4,p:1},
@@ -206,7 +211,7 @@ function calc(r){
   const m=S.mesh,st=STITCH[r.stitch||S.stitch]||STITCH.bw,t=thr(r);
   let n=r.mode==='count'?num(r.a):r.mode==='wh'?num(r.a)*num(r.b):num(r.a)*m*m;
   n=Math.round(n);
-  const ips=(st.f+st.b)/m+0.06;
+  const ips=ydSq(m,st)*36/(m*m);
   const ply=t.p>1?Math.min(t.p,num(r.ply)||defPly(t)):1;
   const yd=n*ips/36*(1+S.waste/100)*ply/t.p;
   const sy=num(r.yd)||t.y;
@@ -222,8 +227,9 @@ function renderSet(){
   $('#mesh').innerHTML=MESHES.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===S.mesh}">${m}</button>`).join('');
   $('#dstitch').innerHTML=Object.entries(STITCH).map(([k,v])=>`<option value="${k}"${k===S.stitch?' selected':''}>${v.n}</option>`).join('');
   $('#waste').value=S.waste;$('#strand').value=String(S.strand||18);$('#kits').value=S.kits;$('#kname').value=S.name||'';
-  const st=STITCH[S.stitch],ips=(st.f+st.b)/S.mesh+0.06;
-  $('#ref').textContent=`${S.mesh} mesh: ${S.mesh*S.mesh} stitches per sq in · ${st.n.toLowerCase()} uses about ${(ips*S.mesh*S.mesh/36).toFixed(1)} yd per sq in before waste`;
+  const st=STITCH[S.stitch],own=num((S.cal||{})[S.mesh]);
+  $('#ref').textContent=`${S.mesh} mesh: ${S.mesh*S.mesh} stitches per sq in · ${st.n.toLowerCase()} uses about ${ydSq(S.mesh,st).toFixed(2)} yd per sq in before waste${own?' (from your test square)':''}`;
+  $('#cal').value=own||'';$('#calm').textContent=S.mesh;$('#cal').placeholder=(1.5*Math.pow(S.mesh/13,0.88)).toFixed(2);
 }
 function rowHTML(r){
   const c=calc(r),t=c.t;
@@ -272,6 +278,7 @@ function renderCount(){$('#tap').firstChild.nodeValue=S.count.toLocaleString()}
 $('#mesh').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mesh=+b.dataset.m;all()});
 $('#dstitch').addEventListener('change',e=>{S.stitch=e.target.value;all()});
 $('#waste').addEventListener('change',e=>{S.waste=+e.target.value;all()});
+$('#cal').addEventListener('change',e=>{S.cal=S.cal||{};const v=num(e.target.value);if(v)S.cal[S.mesh]=v;else delete S.cal[S.mesh];all()});
 $('#strand').addEventListener('change',e=>{S.strand=+e.target.value;all()});
 $('#kits').addEventListener('input',e=>{S.kits=e.target.value;renderKit();save()});
 $('#kname').addEventListener('input',e=>{S.name=e.target.value;save()});
