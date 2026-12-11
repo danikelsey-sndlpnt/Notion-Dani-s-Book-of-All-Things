@@ -387,3 +387,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-k
 - Reshape shapes and copies: **Wider**, **Narrower**, **Taller**, **Shorter** stretch one way only (about a tenth a click), **Reset shape** puts the proportions back. Shapes are redrawn at the new proportions so their outline stays smooth.
+
+### 2026.12.08-l
+- Initials: new **Where** choice, **In a blank spot of the design** (now the default for new initials). Finds the empty part of the design box with the most room, keeping at least one bare stitch between the letters and the design. If nothing is big enough, they go below the design as before. Drag or nudge to adjust.

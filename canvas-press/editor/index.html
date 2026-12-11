@@ -1283,7 +1283,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <div class="row"><button class="btn small" type="button" id="iniDmc">Pick a DMC color</button><input type="color" id="iniColor" value="#c72b3b" aria-label="Custom color"></div>
     </div>
     <div class="row" id="iniPlaceRow">
-      <label class="f">Where<select id="iniPos"><option value="br">Bottom right</option><option value="bc">Bottom center</option><option value="bl">Bottom left</option></select></label>
+      <label class="f">Where<select id="iniPos"><option value="in">In a blank spot of the design</option><option value="br">Bottom right</option><option value="bc">Bottom center</option><option value="bl">Bottom left</option></select></label>
       <label class="f">Below the design <small>inches</small><input type="number" id="iniBelow" step="0.25" min="0" max="6" value="0.5"></label>
     </div>
     <canvas id="iniPrev"></canvas>
@@ -1376,7 +1376,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-k";
+const APP_VERSION = "2026.12.08-l";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3809,8 +3809,32 @@ function inkedColors() {
   const pal = S.design.pal.slice(); if (S.initials && S.initials.on) pal.push(S.initials.color);
   return pal.map(isInk);
 }
+// "In a blank spot": the empty part of the design box with the most room around it (at least one bare stitch
+// between the letters and the design), so the initials sit on blank canvas inside the design area.
+let blankSpotMemo = null;
+function blankSpot(cells, d = S.design) {
+  let sum = d.w * 131 + d.h + d.pal.length; for (let k = 0; k < d.px.length; k++) if (d.px[k] >= 0) sum = (sum * 31 + k * 7 + d.px[k]) % 1000000007;
+  const key = [sum, cells.w, cells.h, cells.cells.length].join(",");
+  if (blankSpotMemo && blankSpotMemo.key === key && blankSpotMemo.cells === cells) return blankSpotMemo.at;
+  const W = d.w, H = d.h, INF = 1e9, dist = new Float64Array(W * H).fill(INF);
+  // Distance (in stitches, any direction) from each spot to the nearest design stitch.
+  // White or nearly white stitches put no ink down, so they count as blank canvas too.
+  const inked = d.pal.map(c => isInk(c)), q = []; for (let k = 0; k < W * H; k++) if (d.px[k] >= 0 && inked[d.px[k]]) { dist[k] = 0; q.push(k); }
+  for (let h = 0; h < q.length; h++) { const k = q[h], x = k % W, y = (k / W) | 0;
+    for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) { if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const n = yy * W + xx; if (dist[n] > dist[k] + 1) { dist[n] = dist[k] + 1; q.push(n); } } }
+  let best = null;
+  for (let y = 0; y + cells.h <= H; y++) for (let x = 0; x + cells.w <= W; x++) {
+    let room = INF; for (let yy = 0; yy < cells.h && room >= 2; yy++) for (let xx = 0; xx < cells.w; xx++) { const v = dist[(y + yy) * W + x + xx]; if (v < room) room = v; if (room < 2) break; }
+    if (room < 2) continue; // needs one bare stitch between the letters and the design
+    const r = Math.min(room, 6), score = r * 10000 + (y + cells.h) * 50 + x; // most room, then lower, then further right
+    if (!best || score > best.score) best = { x, y, score };
+  }
+  const at = best ? { x: best.x, y: best.y } : null;
+  blankSpotMemo = { key, cells, at }; return at;
+}
 function initialsOrigin(cells) {
   const d = S.design, ini = S.initials, below = Math.round(ini.below * (S.canvasMesh || S.mesh));
+  if (ini.pos === "in") { const at = blankSpot(cells); if (at) return { x: at.x + (ini.dx || 0), y: at.y + (ini.dy || 0) }; }
   const x = ini.pos === "bl" ? 0 : ini.pos === "bc" ? Math.floor((d.w - cells.w) / 2) : d.w - cells.w;
   // dx, dy: where you moved them yourself (stitches), on top of the chosen spot.
   return { x: x + (ini.dx || 0), y: d.h + below + (ini.dy || 0) };
@@ -4916,7 +4940,7 @@ async function drawIniPreview() {
   }
   const mesh = S.canvasMesh || S.mesh, d = S.design;
   const fit = dlgMode === "text" && d ? (C.w <= d.w && C.h <= d.h ? ` It fits your ${d.w} × ${d.h} design.` : ` Too big for your ${d.w} × ${d.h} design (${C.w > d.w ? `${C.w - d.w} too wide` : ""}${C.w > d.w && C.h > d.h ? ", " : ""}${C.h > d.h ? `${C.h - d.h} too tall` : ""}): lower the letter height or click Fit to my design.`) : "";
-  $("iniNote").textContent = (dlgMode === "text" ? `The text is ${C.w} stitches wide × ${C.h} stitches tall.${fit}` : `${C.w} × ${C.h} stitches, placed ${ini.below} in below the design at the ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}.`) +
+  $("iniNote").textContent = (dlgMode === "text" ? `The text is ${C.w} stitches wide × ${C.h} stitches tall.${fit}` : (ini.pos === "in" ? (d && blankSpot(C) ? `${C.w} × ${C.h} stitches, placed on a blank spot inside the design, with at least one bare stitch around them. Drag them in Preview to move them.` : `${C.w} × ${C.h} stitches. There's no blank spot in the design big enough for them, so they go ${ini.below} in below the design at the bottom right. Make the letters smaller to fit them inside.`) : `${C.w} × ${C.h} stitches, placed ${ini.below} in below the design at the ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}.`)) +
     (ini.h < (FONT_MIN[ini.font] || 12) ? ` This font reads best at ${FONT_MIN[ini.font] || 12}+ stitches tall; at ${ini.h} its letters may break up. Make it taller, or pick a bolder font or Block letters.` : "");
 }
 function renderIniSwatches() {
@@ -6541,7 +6565,7 @@ function renderShapeGrid() {
 }
 function openInitials() {
   setDlgMode("initials");
-  const cur = S.initials || { text: "", font: "block", h: 7, color: S.design && S.design.pal[0] ? nearestDmc(S.design.pal[0]) && unhex("#" + nearestDmc(S.design.pal[0])[2]) : [199, 43, 59], pos: "br", below: 0.5 };
+  const cur = S.initials || { text: "", font: "block", h: 7, color: S.design && S.design.pal[0] ? nearestDmc(S.design.pal[0]) && unhex("#" + nearestDmc(S.design.pal[0])[2]) : [199, 43, 59], pos: "in", below: 0.5 };
   iniDraft = { color: cur.color.slice() };
   $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniLayout").value = cur.layout || "row"; $("iniH").value = cur.h; $("iniPos").value = cur.pos; $("iniBelow").value = cur.below; $("iniColor").value = hex(cur.color);
   $("iniRemove").hidden = !S.initials;
@@ -6579,7 +6603,7 @@ function iniSummary() {
   if (!ini || !ini.on || !ini.text.trim()) { el.textContent = "No initials."; $("iniOpen").textContent = "Add initials"; return; }
   const dm = threadOf(ini.color), font = $("iniFont").querySelector(`option[value="${ini.font}"]`);
   const C = S.iniCells, moved = ini.dx || ini.dy;
-  el.textContent = `"${ini.text.trim()}" · ${font ? font.textContent.replace(/ · .*$/, "").replace(/ \(.*\)/, "") : ini.font} · ${C ? C.h + " stitches tall" : ""} · ${dmcLabel(dm)} · ` + (moved ? "placed by hand" : `${ini.below} in below, ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}`);
+  el.textContent = `"${ini.text.trim()}" · ${font ? font.textContent.replace(/ · .*$/, "").replace(/ \(.*\)/, "") : ini.font} · ${C ? C.h + " stitches tall" : ""} · ${dmcLabel(dm)} · ` + (moved ? "placed by hand" : ini.pos === "in" ? (C && S.design && blankSpot(C) ? "in a blank spot of the design" : `no blank spot big enough, so ${ini.below} in below, bottom right`) : `${ini.below} in below, ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}`);
   $("iniOpen").textContent = "Edit initials";
 }
 
