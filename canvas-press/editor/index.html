@@ -472,6 +472,9 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <label class="btn file-btn" title="Cross stitch or needlepoint chart PDFs (Stitchly, pattern bundles, single charts)">Open a chart PDF<input type="file" id="openChartPdf" accept="application/pdf,.pdf"></label>
             <button class="btn" id="blankOpen">Blank canvas</button>
           </div>
+          <div class="row">
+            <label class="btn file-btn" title="Put a picture, saved design, stitch file or chart into the design you have open, then move, turn and size it">Add a file to this design<input type="file" id="addToDesign" accept="image/png,image/jpeg,image/webp,image/gif,.psd,application/pdf,.pdf,.json,.sookie,.stitchly,.oxs,.xml"></label>
+          </div>
           <div class="row" id="blankRow" hidden>
             <label class="f">Width (in)<input type="number" id="blankW" min="0.5" max="30" step="0.25" value="5" inputmode="decimal"></label>
             <label class="f">Height (in)<input type="number" id="blankH" min="0.5" max="30" step="0.25" value="7" inputmode="decimal"></label>
@@ -1417,7 +1420,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-l";
+const APP_VERSION = "2026.12.08-m";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4940,7 +4943,7 @@ async function rebuildStamp() {
 }
 function textBarInfo() {
   const st = S.stamp; if (!st) return;
-  $("tbInfo").textContent = st.motif ? `${MOTIFS[st.motif.id].name} ${st.cells.w} × ${st.cells.h} stitches · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : st.clip ? `Copy ${st.cells.w} × ${st.cells.h} stitches` + (st.scale && st.scale !== 1 ? ` (${Math.round(st.scale * 100)}%)` : "") + ` · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : `Letter height ${st.opts.h} · whole text ${st.cells.w} × ${st.cells.h} stitches` + (S.design ? (st.cells.w <= S.design.w && st.cells.h <= S.design.h ? ` · fits your ${S.design.w} × ${S.design.h} design` : ` · too big for your ${S.design.w} × ${S.design.h} design: click Smaller or Fit`) : "") + (((st.angle || 0) % 360 + 360) % 360 ? ` · turned ${((st.angle || 0) % 360 + 360) % 360}°` : "");
+  $("tbInfo").textContent = st.motif ? `${MOTIFS[st.motif.id].name} ${st.cells.w} × ${st.cells.h} stitches · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : st.clip ? `${st.added ? "Added piece" : "Copy"} ${st.cells.w} × ${st.cells.h} stitches` + (st.scale && st.scale !== 1 ? ` (${Math.round(st.scale * 100)}%)` : "") + ` · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : `Letter height ${st.opts.h} · whole text ${st.cells.w} × ${st.cells.h} stitches` + (S.design ? (st.cells.w <= S.design.w && st.cells.h <= S.design.h ? ` · fits your ${S.design.w} × ${S.design.h} design` : ` · too big for your ${S.design.w} × ${S.design.h} design: click Smaller or Fit`) : "") + (((st.angle || 0) % 360 + 360) % 360 ? ` · turned ${((st.angle || 0) % 360 + 360) % 360}°` : "");
 }
 function showTextBar(on) {
   const clip = !!(S.stamp && S.stamp.clip);
@@ -5170,6 +5173,88 @@ async function aiRun() {
   } finally { $("aiGo").disabled = !aiSample; $("aiStop").hidden = true; aiCtl = null; }
 }
 
+/* ---- Add a file to the design that's open ---- */
+// Artwork (a photo or drawing) becomes stitches at the height asked: its background (see-through, or plain white
+// around the edges) stays bare, and its colors are cut to a few and matched to DMC.
+function artToCells(src, H, maxColors = 10) {
+  const W = Math.max(1, Math.round(H * src.width / src.height)), K = 4, c = document.createElement("canvas"); c.width = W * K; c.height = H * K;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, W * K, H * K);
+  const big = x.getImageData(0, 0, W * K, H * K).data, n = W * H, d = new Uint8ClampedArray(n * 4), keep = new Uint8Array(n);
+  // Each stitch takes the most common color under it (not the average), so edges stay crisp instead of blending.
+  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+    const tally = new Map(); let opaque = 0;
+    for (let yy = 0; yy < K; yy++) for (let xx = 0; xx < K; xx++) {
+      const o = ((cy * K + yy) * W * K + cx * K + xx) * 4; if (big[o + 3] < 128) continue; opaque++;
+      const key = (big[o] >> 5) << 6 | (big[o + 1] >> 5) << 3 | (big[o + 2] >> 5), t = tally.get(key) || [0, 0, 0, 0];
+      t[0] += big[o]; t[1] += big[o + 1]; t[2] += big[o + 2]; t[3]++; tally.set(key, t);
+    }
+    const i = cy * W + cx; if (opaque < K * K / 2) continue;
+    let best = null; for (const t of tally.values()) if (!best || t[3] > best[3]) best = t;
+    d[i * 4] = best[0] / best[3]; d[i * 4 + 1] = best[1] / best[3]; d[i * 4 + 2] = best[2] / best[3]; d[i * 4 + 3] = 255; keep[i] = 1;
+  }
+  // Plain white (or near white) touching the edge is background.
+  const white = i => d[i * 4] > 232 && d[i * 4 + 1] > 232 && d[i * 4 + 2] > 232, q = [];
+  for (let i = 0; i < n; i++) { const xx = i % W, yy = (i / W) | 0; if ((xx === 0 || yy === 0 || xx === W - 1 || yy === H - 1) && keep[i] && white(i)) { keep[i] = 0; q.push(i); } }
+  for (let h = 0; h < q.length; h++) { const i = q[h], xx = i % W, yy = (i / W) | 0;
+    for (const j of [xx > 0 ? i - 1 : -1, xx < W - 1 ? i + 1 : -1, yy > 0 ? i - W : -1, yy < H - 1 ? i + W : -1]) if (j >= 0 && keep[j] && white(j)) { keep[j] = 0; q.push(j); } }
+  const pts = []; for (let i = 0; i < n; i++) if (keep[i]) pts.push(i);
+  if (!pts.length) return null;
+  // A few rounds of k-means on the kept stitches.
+  const col = i => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], k = Math.min(maxColors, pts.length);
+  let cent = [col(pts[0])];
+  while (cent.length < k) { let bi = -1, bd = -1; for (let t = 0; t < pts.length; t += Math.max(1, (pts.length / 3000) | 0)) { const c2 = col(pts[t]); let m = 1e9; for (const ce of cent) m = Math.min(m, (c2[0] - ce[0]) ** 2 + (c2[1] - ce[1]) ** 2 + (c2[2] - ce[2]) ** 2); if (m > bd) { bd = m; bi = pts[t]; } } if (bd < 900) break; cent.push(col(bi)); }
+  const lab = new Int16Array(n).fill(-1);
+  for (let round = 0; round < 8; round++) {
+    const sum = cent.map(() => [0, 0, 0, 0]);
+    for (const i of pts) { const c2 = col(i); let b = 0, bm = 1e9; cent.forEach((ce, t) => { const m = (c2[0] - ce[0]) ** 2 + (c2[1] - ce[1]) ** 2 + (c2[2] - ce[2]) ** 2; if (m < bm) { bm = m; b = t; } }); lab[i] = b; const s2 = sum[b]; s2[0] += c2[0]; s2[1] += c2[1]; s2[2] += c2[2]; s2[3]++; }
+    cent = cent.map((ce, t) => sum[t][3] ? [sum[t][0] / sum[t][3], sum[t][1] / sum[t][3], sum[t][2] / sum[t][3]] : ce);
+  }
+  // Tiny groups are blended edge pixels: fold them into the nearest real color.
+  const cnt = cent.map(() => 0); for (const i of pts) cnt[lab[i]]++;
+  const real = cent.map((_, t) => cnt[t] >= Math.max(3, pts.length * 0.015));
+  if (real.some(Boolean)) for (const i of pts) if (!real[lab[i]]) { const c2 = col(i); let b = -1, bm = 1e9; cent.forEach((ce, t) => { if (!real[t]) return; const m = (c2[0] - ce[0]) ** 2 + (c2[1] - ce[1]) ** 2 + (c2[2] - ce[2]) ** 2; if (m < bm) { bm = m; b = t; } }); lab[i] = b; }
+  const dm = cent.map(ce => unhex("#" + nearestDmc(ce.map(Math.round))[2]));
+  const cells = new Uint8Array(n), colors = new Array(n).fill(null);
+  for (const i of pts) { cells[i] = 1; colors[i] = dm[lab[i]].slice(); }
+  return { cells: { w: W, h: H, cells }, colors };
+}
+// Any file the app can open, as a piece of stitches: { cells, colors, art?, name }.
+async function fileToPiece(f) {
+  const asPiece = d => { const n = d.w * d.h, cells = new Uint8Array(n), colors = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) { const v = d.px[i]; if (v >= 0 && d.pal[v]) { cells[i] = 1; colors[i] = d.pal[v].slice(); } }
+    return { cells: { w: d.w, h: d.h, cells }, colors }; };
+  if (/\.(json|sookie)$/i.test(f.name) || f.type === "application/json") {
+    const data = JSON.parse(await f.text()), rec = data && (data.rec || (Array.isArray(data.designs) && data.designs.length === 1 ? data.designs[0] : null));
+    if (!rec || !Array.isArray(rec.px) || !Array.isArray(rec.pal)) throw new Error("Pick one design file (.sookie.json). A backup with many designs can't be added this way: open it, then copy the part you want.");
+    return asPiece(rec);
+  }
+  if (/\.stitchly$/i.test(f.name)) return asPiece(await parseStitchly(f));
+  if (/\.(oxs|xml)$/i.test(f.name)) return asPiece(parseOXS(await f.text()));
+  let src;
+  if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+    const buf = await f.arrayBuffer(); const ch = await readChartPdf(buf.slice(0)).catch(() => null);
+    if (ch) return asPiece(ch);
+    src = (await pdfToCanvas(buf, 150)).canvas;
+  } else src = (await fileToCanvas(f, 150)).canvas;
+  // A small picture with few colors is already one pixel per stitch.
+  const w = src.width, h = src.height;
+  if (w <= 200 && h <= 200) { const d = stitchImageToDesign(src); if (d && d.pal.length <= 40) return asPiece(d); }
+  return { art: src };
+}
+async function addFileToDesign(f) {
+  if (!S.design) { toast("Open or make a design first, then add the file to it."); return; }
+  busy(true, "Reading " + f.name + "…", 0.3);
+  let pc; try { pc = await fileToPiece(f); } catch (err) { busy(false); toast(err.message || "This file couldn't be read.", 6000); return; }
+  busy(false);
+  const d = S.design;
+  if (pc.art) { const H = clamp(Math.round(d.h * 0.4), 8, 200); pc = { ...artToCells(pc.art, H), art: pc.art }; if (!pc.cells) { toast("Nothing to stitch was found in that picture."); return; } }
+  if (!pc.cells || !pc.cells.cells.some(v => v)) { toast("No stitches were found in that file."); return; }
+  S.selection = null; setTool("text");
+  S.stamp = { clip: true, cells: pc.cells, colors: pc.colors, color: [0, 0, 0], added: true, art: pc.art || null, artH: pc.art ? pc.cells.h : 0 };
+  S.stampPos = [Math.floor(d.w / 2), Math.floor(d.h / 2)];
+  showTextBar(true); renderView();
+  toast(`Added ${f.name} (${pc.cells.w} × ${pc.cells.h} stitches). Drag it where you want it; turn it, make it Bigger or Smaller, or stretch it, then Done. Cancel leaves your design as it was.`, 8000);
+}
 /* ---- Copyright check: flags problems before printing a customer's chart ---- */
 let crCtl = null, crLast = null;
 const CR_SRC = { own: "They charted it themselves", etsy: "They bought it on Etsy (receipt and listing allows printing)", bought: "They bought it somewhere else (receipt and designer's OK)", unsure: "Not sure / didn't say" };
@@ -5321,6 +5406,7 @@ function transformClip(kind) {
   }
   st.cells = { w: W, h: H, cells: m }; st.colors = c;
   if (st.motif && !transformClip.replaying) st.motif.ops.push(kind);
+  if (st.art && !transformClip.replaying) (st.artOps = st.artOps || []).push(kind);
   if (st.straight) { st.straight = { cells: st.cells, colors: st.colors }; if (kind !== "rot" && !transformClip.replaying) { st.angle = -(st.angle || 0); $("tbAngle").value = st.angle; $("tbAngleLbl").textContent = st.angle + "°"; } applyClipAngle(); }
   textBarInfo(); renderView();
 }
@@ -8750,8 +8836,17 @@ $("qsize").oninput = e => { if (S.tool === "erase") S.brush.erase = +e.target.va
 $("tbAngle").oninput = e => { if (S.stamp) setStampAngle(+e.target.value); };
 $("tbRot90").onclick = () => { if (!S.stamp) return; if (S.stamp.clip) { transformClip("rot"); return; } setStampAngle((S.stamp.angle || 0) + 90); };
 // Copies grow or shrink about a tenth at a time (at least one stitch), always redrawn from the original so nothing gets blurrier.
+// Artwork is redrawn from the picture at the new height (sharper than stretching the stitches). Flips and quarter
+// turns done so far are applied again.
+function setArtHeight(h) {
+  const st = S.stamp, r = artToCells(st.art, h); if (!r || !r.cells) return;
+  st.artH = h; st.straight = { cells: r.cells, colors: r.colors };
+  for (const op of st.artOps || []) { transformClip.replaying = true; transformClip(op); transformClip.replaying = false; }
+  applyClipAngle(); textBarInfo(); renderView();
+}
 function scaleClip(dir) {
   const st = S.stamp; if (!st.straight) st.straight = { cells: st.cells, colors: st.colors };
+  if (st.art) { const nh = st.artH + dir * Math.max(1, Math.round(st.artH * 0.1)); if (nh < 4 || nh > 300) { toast(nh < 4 ? "That's as small as it goes." : "That's as big as it goes."); return; } setArtHeight(nh); return; }
   const h0 = st.straight.cells.h * (st.sy || 1), cur = Math.max(1, Math.round(h0 * (st.scale || 1)));
   const nh = cur + dir * Math.max(1, Math.round(cur * 0.1));
   if (nh < 2) { toast("That's as small as it goes."); return; }
@@ -8797,6 +8892,10 @@ $("tbFit").onclick = async () => {
   if (st.motif) { const m = st.motif, fits = h => { m.h = h; buildMotifStamp(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
     let lo = 3, hi = 300; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo); return; }
+  if (st.art) { let lo = 4, hi = 300; const fits = h => { setArtHeight(h); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
+    if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; } fits(lo);
+    S.stampPos = [Math.floor(d.w / 2), Math.floor(d.h / 2)]; renderView(); return; }
   if (st.clip) { if (!st.straight) st.straight = { cells: st.cells, colors: st.colors }; const h0 = st.straight.cells.h * (st.sy || 1);
     const fits = h => { st.scale = h / h0; applyClipAngle(); return st.cells.w <= d.w - 2 && st.cells.h <= d.h - 2; };
     let lo = 2, hi = 400; if (!fits(lo)) { toast("It doesn't fit even at its smallest."); return; }
@@ -8820,6 +8919,7 @@ $("tbFlipH").onclick = () => transformClip("h"); $("tbFlipV").onclick = () => tr
 $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("Copied. Drag the copy where you want it, then Done."); } };
 $("selCut").onclick = () => { const box = S.selection && { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
+$("addToDesign").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) addFileToDesign(f); };
 $("selTurn").onclick = () => { if (!S.selection) { toast("Drag a box with Select first."); return; } if (!selCount()) { toast("There are no stitches in that box."); return; }
   const box = { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Turn it with ⟲ ⟳ or the slider, make it Bigger or Smaller, drag it if you like, then Done. Undo puts it back.", 6000); } };
 $("selFlipH").onclick = () => flipSelection(true);

@@ -390,3 +390,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-l
 - Initials: new **Where** choice, **In a blank spot of the design** (now the default for new initials). Finds the empty part of the design box with the most room, keeping at least one bare stitch between the letters and the design. If nothing is big enough, they go below the design as before. Drag or nudge to adjust.
+
+### 2026.12.08-m
+- **Add a file to this design** (Artwork): puts a picture, saved design file, Stitchly/OXS stitch file or chart PDF into the design that is open, as a piece you drag, turn, size and stretch before Done. Pictures become stitches (white or see-through background left bare, colors matched to DMC) and are redrawn sharp when made bigger or smaller. Cancel leaves the design unchanged.
