@@ -40,6 +40,11 @@ rep(
 $("saStitchly").onclick = saveStitchly; $("saOxs").onclick = saveOxs;
 setInterval(() => { const el = $("saInfo"), d = S.design; if (!el) return; el.textContent = d ? `Design: ${d.w} × ${d.h} stitches, ${new Set(Array.from(d.px).filter(v => v >= 0)).size} colors, ${(d.w / (S.mesh || 13)).toFixed(2)} × ${(d.h / (S.mesh || 13)).toFixed(2)} in on ${S.mesh || 13} mesh.` : "Make or open a design first."; }, 1000);""",
 )
+# Editor-only extras (added to the live Editor by another session): the copyright check panel and search summary.
+ex = here / "editor-extras"
+rep('<meta name="claude:viewport-fit-sides"', (ex / "search-meta.html").read_text().strip() + '\n<meta name="claude:viewport-fit-sides"')
+rep('        <div class="group">\n          <h3>Edit stitches</h3>', (ex / "copyright-check-panel.html").read_text() + '        <div class="group">\n          <h3>Edit stitches</h3>')
+rep("/* ---- Select, copy, cut, paste ---- */", (ex / "copyright-check.js").read_text() + "/* ---- Select, copy, cut, paste ---- */")
 out = here / "editor" / "index.html"
 out.parent.mkdir(exist_ok=True)
 out.write_text(s)

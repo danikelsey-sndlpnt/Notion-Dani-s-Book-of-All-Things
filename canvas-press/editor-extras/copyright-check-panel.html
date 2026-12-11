@@ -1,0 +1,40 @@
+        <div class="group" id="crGroup">
+          <h3>Copyright check</h3>
+          <p class="hint">Run this on a customer's chart before you print it. Nothing here proves a design is safe: it helps you spot problems. When in doubt, ask the customer or decline.</p>
+          <div class="row">
+            <label class="f">Where the customer says it came from<select id="crSrc">
+              <option value="own">They charted it themselves</option>
+              <option value="etsy">They bought it on Etsy (receipt and listing allows printing)</option>
+              <option value="bought">They bought it somewhere else (receipt and designer's OK)</option>
+              <option value="unsure">Not sure / didn't say</option>
+            </select></label>
+            <label class="f">Designer or source they named<input type="text" id="crWho" maxlength="80" autocomplete="off" placeholder="e.g. my own, or the designer's shop"></label>
+          </div>
+          <div class="row">
+            <button class="btn primary small" id="crGo">Check with Claude</button>
+            <button class="btn small" id="crStop" hidden>Stop</button>
+          </div>
+          <div class="status" id="crOut" hidden></div>
+          <ul class="hint" id="crFlags" hidden style="margin:0;padding-left:18px;display:grid;gap:4px"></ul>
+          <p class="hint"><b>Claude looks for</b> logos, team and school marks, characters, brands, famous people, song lyrics, and designs that look like a known designer's canvas. It can't search the web, so also do a reverse image search:</p>
+          <div class="row">
+            <button class="btn small thread" id="crCopy">Copy design picture</button>
+            <button class="btn small" id="crSave">Save design picture (PNG)</button>
+          </div>
+          <p class="hint">Then open <a href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens</a>, <a href="https://www.bing.com/visualsearch" target="_blank" rel="noopener">Bing Visual Search</a> or <a href="https://tineye.com/" target="_blank" rel="noopener">TinEye</a> and paste or upload the picture. Look for the same design on Etsy, Instagram or a designer's shop.</p>
+          <div style="display:grid;gap:6px">
+            <label class="tog"><input type="checkbox" class="crChk" data-t="Reverse image search: no match found"> Reverse image search found no match</label>
+            <label class="tog"><input type="checkbox" class="crChk" data-t="No logos, characters, brands or famous people"> No logos, characters, brands or famous people</label>
+            <label class="tog"><input type="checkbox" class="crChk" data-t="Doesn't look like a designer's canvas I know"> Doesn't look like a designer's canvas I know</label>
+            <label class="tog"><input type="checkbox" class="crChk" data-t="Receipt and designer's permission on file (bought charts)"> Receipt and designer's permission on file (bought charts)</label>
+            <label class="tog"><input type="checkbox" class="crChk" data-t="Customer ticked every rule on the order form"> Customer ticked every rule on the order form</label>
+          </div>
+          <label class="f">Notes<textarea id="crNotes" rows="2" style="font: inherit; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line, #ccc)" placeholder="Order number, what you asked the customer, their answer"></textarea></label>
+          <div class="row">
+            <button class="btn small" data-crdec="Print it">Print it</button>
+            <button class="btn small" data-crdec="Ask the customer">Ask the customer</button>
+            <button class="btn small" data-crdec="Decline and refund">Decline</button>
+          </div>
+          <p class="hint" id="crDecNote">Picking a decision copies the whole check (answers, Claude's flags, your ticks and notes) so you can paste it into the order.</p>
+        </div>
+
