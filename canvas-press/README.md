@@ -393,3 +393,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-m
 - **Add a file to this design** (Artwork): puts a picture, saved design file, Stitchly/OXS stitch file or chart PDF into the design that is open, as a piece you drag, turn, size and stretch before Done. Pictures become stitches (white or see-through background left bare, colors matched to DMC) and are redrawn sharp when made bigger or smaller. Cancel leaves the design unchanged.
+
+### 2026.12.08-n
+- **Blank spot** button while placing anything (logo, text, shapes, copies, added files): moves it to the empty part of the design with the most room. The logo now starts in a blank spot by itself. Logo help says a screenshot or phone photo works when there is no logo file.

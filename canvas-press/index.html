@@ -385,6 +385,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <button id="tbSmaller" title="Smaller">Smaller</button>
           <button id="tbBigger" title="Bigger">Bigger</button>
           <button id="tbFit" title="Biggest size that fits inside your design">Fit</button>
+          <button id="tbBlank" title="Move it to the empty part of the design with the most room">Blank spot</button>
           <span class="qsep" id="tbStretchSep"></span>
           <button id="tbWider" title="Stretch it wider">↔ Wider</button>
           <button id="tbNarrower" title="Squeeze it narrower">→← Narrower</button>
@@ -662,7 +663,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <div class="shapes" id="shapeBox" hidden>
             <div class="shapeGrid" id="shapeGrid"></div>
             <input type="file" id="logoFile" accept="image/*" hidden>
-            <p class="hint"><b>My logo</b>: pick your logo picture once (PNG with a see-through background works best) and it's saved on this device. It comes in in its own colors as DMC threads; tap one color to make it all that color. Pick a shape: it appears at its real size for your canvas, in the color you have selected. Make it <b>Bigger</b> or <b>Smaller</b>, turn or flip it, drag it into place, tap another color to recolor it, then <b>Done</b>.</p>
+            <p class="hint"><b>My logo</b>: no logo file? A screenshot of it (from your website, Instagram or Etsy) or a phone photo of a tag, bag or business card works. It goes into a blank spot of the design by itself (or tap <b>Blank spot</b>). Pick your logo picture once (PNG with a see-through background works best) and it's saved on this device. It comes in in its own colors as DMC threads; tap one color to make it all that color. Pick a shape: it appears at its real size for your canvas, in the color you have selected. Make it <b>Bigger</b> or <b>Smaller</b>, turn or flip it, drag it into place, tap another color to recolor it, then <b>Done</b>.</p>
           </div>
           <div class="pal" id="pal"></div>
           <div class="ctog" id="ctog"></div>
@@ -1369,7 +1370,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-m";
+const APP_VERSION = "2026.12.08-n";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -6580,7 +6581,7 @@ async function startLogo(pickNew) {
   if (!S.design) { toast("Open or start a design first, then add your logo."); return; }
   const im = pickNew ? null : await logoImage();
   if (!im) { $("logoFile").value = ""; $("logoFile").click(); return; }
-  setLogoMotif(im); startMotif("logo");
+  setLogoMotif(im); startMotif("logo"); stampToBlank(true);
 }
 $("logoFile").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -6588,7 +6589,7 @@ $("logoFile").onchange = e => {
     // Keep a small copy on this device so it's there next time.
     const sc = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
     c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); const url = c.toDataURL("image/png"); store.set("ccp-logo", url);
-    const small = new Image(); small.onload = () => { S.logo = small; const g = $("shapeGrid"); g.textContent = ""; renderShapeGrid(); setLogoMotif(small); startMotif("logo"); }; small.src = url;
+    const small = new Image(); small.onload = () => { S.logo = small; const g = $("shapeGrid"); g.textContent = ""; renderShapeGrid(); setLogoMotif(small); startMotif("logo"); stampToBlank(true); }; small.src = url;
   }; im.onerror = () => toast("That picture couldn't be opened. Try a PNG or JPG."); im.src = r.result; }; r.readAsDataURL(f);
 };
 document.querySelectorAll("[data-logo]").forEach(b => b.onclick = () => startLogo(false));
@@ -8776,6 +8777,21 @@ $("tbFit").onclick = async () => {
   toast("Even the smallest size doesn't fit. Try a shorter word, another layout, or Block letters.", 6000);
 };
 // Cancel after Cut or Turn / Size puts the stitches back where they were.
+// Moves the piece being placed (logo, text, shape, copy) onto the emptiest part of the design.
+function stampToBlank(quiet) {
+  const st = S.stamp, d = S.design; if (!st || !d || !st.cells) return false;
+  let at = blankSpot(st.cells), shrunk = false;
+  // Logos, shapes and added pictures can be redrawn smaller until they fit the empty area.
+  if (!at && (st.motif || st.art)) {
+    const h0 = st.motif ? st.motif.h : st.artH, set = h => { if (st.motif) { st.motif.h = h; buildMotifStamp(); } else setArtHeight(h); };
+    for (let h = h0 - 1; h >= 4 && !at; h--) { set(h); at = blankSpot(st.cells); }
+    if (at) shrunk = true; else set(h0);
+  }
+  if (!at) { if (!quiet) toast("There's no blank spot big enough for it. Make it Smaller and tap Blank spot again.", 5000); return false; }
+  if (shrunk) toast(`Made it ${st.cells.w} × ${st.cells.h} stitches so it fits the blank spot. Tap Bigger if you'd rather it overlap.`, 5000);
+  S.stampPos = [at.x + Math.floor(st.cells.w / 2), at.y + Math.floor(st.cells.h / 2)]; renderView(); return true;
+}
+$("tbBlank").onclick = () => stampToBlank(false);
 $("tbCancel").onclick = () => { const box = S.stamp && S.stamp.lifted; endText();
   if (box && S.undo.length) { restore(S.undo, S.redo); S.redo.pop(); S.selection = box; setTool("select"); S.selection = box; syncSelUI(); renderView(); } };
 document.querySelectorAll("[data-nd]").forEach(b => {
