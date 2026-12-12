@@ -396,3 +396,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-n
 - **Blank spot** button while placing anything (logo, text, shapes, copies, added files): moves it to the empty part of the design with the most room. The logo now starts in a blank spot by itself. Logo help says a screenshot or phone photo works when there is no logo file.
+
+### 2026.12.08-o
+- Initials **Where** now lists spots in the blank border around the design: below (right, center, left), the right or left side, or above (right or left), plus the blank spot inside the design. New initials default to the border, bottom right. The note says whether they fit inside your border (2 in by default).

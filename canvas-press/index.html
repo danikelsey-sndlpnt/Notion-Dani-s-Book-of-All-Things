@@ -1277,8 +1277,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
       <div class="row"><button class="btn small" type="button" id="iniDmc">Pick a DMC color</button><input type="color" id="iniColor" value="#c72b3b" aria-label="Custom color"></div>
     </div>
     <div class="row" id="iniPlaceRow">
-      <label class="f">Where<select id="iniPos"><option value="in">In a blank spot of the design</option><option value="br">Bottom right</option><option value="bc">Bottom center</option><option value="bl">Bottom left</option></select></label>
-      <label class="f">Below the design <small>inches</small><input type="number" id="iniBelow" step="0.25" min="0" max="6" value="0.5"></label>
+      <label class="f">Where<select id="iniPos"><optgroup label="In the blank border around the design"><option value="br">Border, below, right</option><option value="bc">Border, below, center</option><option value="bl">Border, below, left</option><option value="rb">Border, right side</option><option value="lb">Border, left side</option><option value="tr">Border, above, right</option><option value="tl">Border, above, left</option></optgroup><optgroup label="Inside the design"><option value="in">In a blank spot of the design</option></optgroup></select></label>
+      <label class="f">Space from the design <small>inches</small><input type="number" id="iniBelow" step="0.25" min="0" max="6" value="0.5"></label>
     </div>
     <canvas id="iniPrev"></canvas>
     <p class="hint" id="iniNote"></p>
@@ -1370,7 +1370,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-n";
+const APP_VERSION = "2026.12.08-o";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3826,9 +3826,19 @@ function blankSpot(cells, d = S.design) {
   const at = best ? { x: best.x, y: best.y } : null;
   blankSpotMemo = { key, cells, at }; return at;
 }
+// Spots in the border beside or above the design (W × H stitches), "gap" stitches away from it.
+function iniSideSpot(pos, W, H, cells, gap) {
+  if (pos === "rb") return { x: W + gap, y: H - cells.h };
+  if (pos === "lb") return { x: -gap - cells.w, y: H - cells.h };
+  if (pos === "tr") return { x: W - cells.w, y: -gap - cells.h };
+  if (pos === "tl") return { x: 0, y: -gap - cells.h };
+  return null;
+}
+const INI_POS = { br: "below the design, right", bc: "below the design, centered", bl: "below the design, left", rb: "on the right side of the design", lb: "on the left side of the design", tr: "above the design, right", tl: "above the design, left" };
 function initialsOrigin(cells) {
   const d = S.design, ini = S.initials, below = Math.round(ini.below * (S.canvasMesh || S.mesh));
   if (ini.pos === "in") { const at = blankSpot(cells); if (at) return { x: at.x + (ini.dx || 0), y: at.y + (ini.dy || 0) }; }
+  const side = iniSideSpot(ini.pos, d.w, d.h, cells, below); if (side) return { x: side.x + (ini.dx || 0), y: side.y + (ini.dy || 0) };
   const x = ini.pos === "bl" ? 0 : ini.pos === "bc" ? Math.floor((d.w - cells.w) / 2) : d.w - cells.w;
   // dx, dy: where you moved them yourself (stitches), on top of the chosen spot.
   return { x: x + (ini.dx || 0), y: d.h + below + (ini.dy || 0) };
@@ -4934,7 +4944,7 @@ async function drawIniPreview() {
   }
   const mesh = S.canvasMesh || S.mesh, d = S.design;
   const fit = dlgMode === "text" && d ? (C.w <= d.w && C.h <= d.h ? ` It fits your ${d.w} × ${d.h} design.` : ` Too big for your ${d.w} × ${d.h} design (${C.w > d.w ? `${C.w - d.w} too wide` : ""}${C.w > d.w && C.h > d.h ? ", " : ""}${C.h > d.h ? `${C.h - d.h} too tall` : ""}): lower the letter height or click Fit to my design.`) : "";
-  $("iniNote").textContent = (dlgMode === "text" ? `The text is ${C.w} stitches wide × ${C.h} stitches tall.${fit}` : (ini.pos === "in" ? (d && blankSpot(C) ? `${C.w} × ${C.h} stitches, placed on a blank spot inside the design, with at least one bare stitch around them. Drag them in Preview to move them.` : `${C.w} × ${C.h} stitches. There's no blank spot in the design big enough for them, so they go ${ini.below} in below the design at the bottom right. Make the letters smaller to fit them inside.`) : `${C.w} × ${C.h} stitches, placed ${ini.below} in below the design at the ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}.`)) +
+  $("iniNote").textContent = (dlgMode === "text" ? `The text is ${C.w} stitches wide × ${C.h} stitches tall.${fit}` : (ini.pos === "in" ? (d && blankSpot(C) ? `${C.w} × ${C.h} stitches, placed on a blank spot inside the design, with at least one bare stitch around them. Drag them in Preview to move them.` : `${C.w} × ${C.h} stitches. There's no blank spot in the design big enough for them, so they go ${ini.below} in below the design at the bottom right. Make the letters smaller to fit them inside.`) : `${C.w} × ${C.h} stitches, in the blank border ${ini.below} in ${INI_POS[ini.pos] || INI_POS.br}.` + (() => { const room = S.canvasBorder || 2, need = ini.below + ((/^[rl]/.test(ini.pos) ? C.w : C.h) / mesh); return need > room ? ` That reaches ${need.toFixed(2)} in from the design, past your ${room} in border: make them smaller or closer.` : ` It all fits in your ${room} in border.`; })())) +
     (ini.h < (FONT_MIN[ini.font] || 12) ? ` This font reads best at ${FONT_MIN[ini.font] || 12}+ stitches tall; at ${ini.h} its letters may break up. Make it taller, or pick a bolder font or Block letters.` : "");
 }
 function renderIniSwatches() {
@@ -5660,7 +5670,8 @@ function picInitials() {
   const ini = S.initials, C = S.iniCells; if (!S.pic || !ini || !ini.on || !C) return null;
   const b = picBox(), m = gridMesh(), a = m.a, dd = m.d, n = Math.round(b.w * a), rows = Math.round(b.h * dd);
   const below = Math.round((ini.below || 0) * dd), x0 = ini.pos === "bl" ? 0 : ini.pos === "bc" ? Math.floor((n - C.w) / 2) : n - C.w;
-  const ox = x0 + (ini.dx || 0), oy = rows + below + (ini.dy || 0), on = (x, y) => x >= 0 && y >= 0 && x < C.w && y < C.h && C.cells[y * C.w + x];
+  const sd = iniSideSpot(ini.pos, n, rows, C, below);
+  const ox = (sd ? sd.x : x0) + (ini.dx || 0), oy = (sd ? sd.y : rows + below) + (ini.dy || 0), on = (x, y) => x >= 0 && y >= 0 && x < C.w && y < C.h && C.cells[y * C.w + x];
   const polys = [], W = 0.31 / a, Wv = 0.31 / dd;
   for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
     if (!on(x, y)) continue;
@@ -6642,7 +6653,7 @@ function renderShapeGrid() {
 }
 function openInitials() {
   setDlgMode("initials");
-  const cur = S.initials || { text: "", font: "block", h: 7, color: S.design && S.design.pal[0] ? nearestDmc(S.design.pal[0]) && unhex("#" + nearestDmc(S.design.pal[0])[2]) : [199, 43, 59], pos: "in", below: 0.5 };
+  const cur = S.initials || { text: "", font: "block", h: 7, color: S.design && S.design.pal[0] ? nearestDmc(S.design.pal[0]) && unhex("#" + nearestDmc(S.design.pal[0])[2]) : [199, 43, 59], pos: "br", below: 0.5 };
   iniDraft = { color: cur.color.slice() };
   $("iniText").value = cur.text; $("iniFont").value = cur.font; $("iniLayout").value = cur.layout || "row"; $("iniH").value = cur.h; $("iniPos").value = cur.pos; $("iniBelow").value = cur.below; $("iniColor").value = hex(cur.color);
   $("iniRemove").hidden = !S.initials;
@@ -6680,7 +6691,7 @@ function iniSummary() {
   if (!ini || !ini.on || !ini.text.trim()) { el.textContent = "No initials."; $("iniOpen").textContent = "Add initials"; return; }
   const dm = threadOf(ini.color), font = $("iniFont").querySelector(`option[value="${ini.font}"]`);
   const C = S.iniCells, moved = ini.dx || ini.dy;
-  el.textContent = `"${ini.text.trim()}" · ${font ? font.textContent.replace(/ · .*$/, "").replace(/ \(.*\)/, "") : ini.font} · ${C ? C.h + " stitches tall" : ""} · ${dmcLabel(dm)} · ` + (moved ? "placed by hand" : ini.pos === "in" ? (C && S.design && blankSpot(C) ? "in a blank spot of the design" : `no blank spot big enough, so ${ini.below} in below, bottom right`) : `${ini.below} in below, ${ini.pos === "br" ? "bottom right" : ini.pos === "bl" ? "bottom left" : "bottom center"}`);
+  el.textContent = `"${ini.text.trim()}" · ${font ? font.textContent.replace(/ · .*$/, "").replace(/ \(.*\)/, "") : ini.font} · ${C ? C.h + " stitches tall" : ""} · ${dmcLabel(dm)} · ` + (moved ? "placed by hand" : ini.pos === "in" ? (C && S.design && blankSpot(C) ? "in a blank spot of the design" : `no blank spot big enough, so ${ini.below} in below, bottom right`) : `in the border, ${ini.below} in ${INI_POS[ini.pos] || INI_POS.br}`);
   $("iniOpen").textContent = "Edit initials";
 }
 
