@@ -246,6 +246,15 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .sw { border: 1px solid var(--line); border-radius: 10px; padding: 5px; background: var(--surface); cursor: pointer; display: grid; gap: 3px; text-align: left; font: 500 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .sw i { display: block; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
+.suggest { margin: 8px 0 4px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.suggest .st { font: 700 13px var(--body); color: var(--ink); margin: 0 0 2px; }
+.suggest .sh { font: 500 12px var(--body); color: var(--muted); margin: 8px 0 4px; }
+.suggest .sh:first-of-type { margin-top: 4px; }
+.suggest .sr { display: flex; flex-wrap: wrap; gap: 6px; }
+.suggest .sr button { width: 64px; border: 1px solid var(--line); border-radius: 10px; padding: 4px; background: var(--surface); cursor: pointer; display: grid; gap: 2px; font: 600 10px var(--body); color: var(--ink-2, var(--ink)); text-align: center; }
+.suggest .sr button i { display: block; height: 24px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
+.suggest .sr button small { font: 500 9px var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest .sr button:hover, .suggest .sr button:focus { border-color: var(--accent, #e0007a); outline: none; }
 .guidebox { margin: 4px 0 8px; border-radius: 12px; transition: box-shadow .3s; }
 .guidebox.flash { box-shadow: 0 0 0 3px var(--accent); }
 .stripebox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #ddd); }
@@ -777,6 +786,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
           <div class="pal" id="pal"></div>
           <div class="ctog" id="ctog"></div>
           <div class="selbox" id="selbox"></div>
+          <div class="suggest" id="colSuggest"></div>
           <div class="row">
             <input type="color" id="newColor" value="#3a7bd5" aria-label="New color">
             <button class="btn small" id="addColor">Add this color</button>
@@ -1487,7 +1497,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-x";
+const APP_VERSION = "2026.12.08-y";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -1988,6 +1998,58 @@ function refreshColors() {
   x.putImageData(id, 0, 0);
   renderPalette(); renderView();
 }
+/* ---- Suggested colors: DMC threads that go with the selected color ---- */
+// Works in Lab / LCh: shades keep the hue and change the lightness; "goes with" turns the hue around the color wheel
+// (opposite, next to it, a third of the way round) at a similar lightness and strength. Threads already in the design are skipped.
+function nearestDmcLab(L, a, b, skip) {
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < DMC.length; i++) { if (skip.has(DMC[i][0])) continue; const l = DMC_LAB[i], dd = (l[0] - L) ** 2 + (l[1] - a) ** 2 + (l[2] - b) ** 2; if (dd < bd) { bd = dd; best = i; } }
+  return best < 0 ? null : DMC[best];
+}
+function colorSuggestions(c, pal) {
+  const skip = new Set(pal.map(p => nearestDmc(p)[0]));
+  const [L, a, b] = rgb2lab(c[0], c[1], c[2]), C = Math.hypot(a, b), h = Math.atan2(b, a);
+  const take = (L2, a2, b2) => { const d = nearestDmcLab(Math.max(2, Math.min(99, L2)), a2, b2, skip); if (d) skip.add(d[0]); return d; };
+  const shades = [];
+  for (const dL of [-26, -13, 13, 26]) { const k = L + dL > 85 ? 0.75 : 1; const d = take(L + dL, a * k, b * k); if (d) shades.push([d, dL < 0 ? "darker" : "lighter"]); }
+  shades.sort((p, q) => rgb2lab(...unhex("#" + p[0][2]))[0] - rgb2lab(...unhex("#" + q[0][2]))[0]);
+  const goes = [];
+  if (C > 12) {
+    const C2 = Math.max(C, 30);
+    for (const [turn, why] of [[180, "opposite"], [30, "next to it"], [-30, "next to it"], [120, "triad"], [-120, "triad"]]) {
+      const hh = h + turn * Math.PI / 180; const d = take(L, C2 * Math.cos(hh), C2 * Math.sin(hh)); if (d) goes.push([d, why]);
+    }
+  } else {
+    // A neutral (white, gray, black, ecru) goes with anything: offer a few classic accents.
+    for (const code of ["321", "797", "743", "699", "3607", "813"]) { const d = dmcByCode(code); if (d && !skip.has(d[0])) { skip.add(d[0]); goes.push([d, "accent"]); } }
+  }
+  const neutrals = [];
+  for (const code of ["B5200", "Ecru", "415", "3866", "310"]) { const d = dmcByCode(code); if (d && !skip.has(d[0])) { skip.add(d[0]); neutrals.push([d, "neutral"]); } }
+  return { shades, goes, neutrals };
+}
+function renderSuggest() {
+  const box = $("colSuggest"), d = S.design; if (!box) return; box.textContent = "";
+  if (!d || !d.pal.length) { box.hidden = true; return; } box.hidden = false;
+  const c = d.pal[S.sel] || d.pal[0], tm = threadOf(c), sg = colorSuggestions(c, d.pal);
+  const t = document.createElement("p"); t.className = "st"; t.textContent = `Suggested colors for ${dmcLabel(tm)} ${tm[1]}`; box.appendChild(t);
+  const hint = document.createElement("p"); hint.className = "sh"; hint.textContent = "Tap a color in your list above to get ideas for it. Tap a suggestion to add it to your design."; box.appendChild(hint);
+  const row = (title, list) => {
+    if (!list.length) return;
+    const h = document.createElement("p"); h.className = "sh"; h.textContent = title; box.appendChild(h);
+    const r = document.createElement("div"); r.className = "sr"; box.appendChild(r);
+    for (const [dm, why] of list) {
+      const b = document.createElement("button"); b.type = "button"; b.title = `${dmcLabel(dm)} ${dm[1]} (${why}): tap to add`;
+      b.setAttribute("aria-label", `Add ${dmcLabel(dm)} ${dm[1]}, ${why}`);
+      const sw = document.createElement("i"); sw.style.background = "#" + dm[2]; const n = document.createElement("span"); n.textContent = dm[0]; const w = document.createElement("small"); w.textContent = why;
+      b.append(sw, n, w);
+      b.onclick = () => { pushUndo(); S.edited = true; d.pal.push(unhex("#" + dm[2])); S.sel = d.pal.length - 1; setTool("paint"); designDirty(); toast(`Added ${dmcLabel(dm)} ${dm[1]}. It's selected, so you can paint with it now. Undo takes it out.`, 5000); };
+      r.appendChild(b);
+    }
+  };
+  row("Lighter and darker shades", sg.shades);
+  row("Goes with it", sg.goes);
+  row("Neutrals", sg.neutrals);
+}
 function renderPalette() {
   const d = S.design, box = $("pal"); box.textContent = "";
   if (!d) return;
@@ -2013,6 +2075,7 @@ function renderPalette() {
     qp.appendChild(b);
   });
   renderColorToggles(counts);
+  renderSuggest();
   const sb = $("selbox"); sb.textContent = "";
   if (!d.pal.length) { sb.innerHTML = `<span class="hint">No colors yet. Add one below.</span>`; return; }
   const c = d.pal[S.sel] || d.pal[0], dm = threadOf(c);

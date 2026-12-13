@@ -429,3 +429,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-x
 - **☰ Contents** button (always at the bottom left, and next to the tool search): lists every section by step, with shortcuts to tools inside them (Shapes, Outline, Stripes, Initials, Text, Logo, layers and more). Tap one to jump straight there.
+
+### 2026.12.08-y
+- **Suggested colors** under your color list: for the selected color, DMC threads that go with it. Lighter and darker shades, colors that go with it (opposite on the color wheel, next to it, a third of the way round), and neutrals. Threads already in the design are skipped. Tap a suggestion to add it and paint with it.
