@@ -417,3 +417,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-t
 - **Egg** for Easter: an Egg outline (like the circle: shows on screen, Stitch it in makes it real stitches; width and height in inches, starts 3 × 4 in) and a filled Egg shape you can place, size, turn and recolor. Search "egg" or "easter" finds it.
+
+### 2026.12.08-u
+- **Stripes inside the outline**: fill any outline (egg, circle, oval, box) with stripes: Across, Up and down, Slanted, Zigzag or Wavy; stripe width in stitches; tap the colors in order (Bare leaves canvas bare). Optionally stitches the outline too and can leave existing stitches alone. One Undo takes it back.

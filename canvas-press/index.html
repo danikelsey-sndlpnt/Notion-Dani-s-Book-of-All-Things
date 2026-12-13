@@ -247,6 +247,13 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .sw i { display: block; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
 .guidebox { margin: 4px 0 8px; border-radius: 12px; transition: box-shadow .3s; }
 .guidebox.flash { box-shadow: 0 0 0 3px var(--accent); }
+.stripebox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #ddd); }
+.stripebox h4 { margin: 0 0 6px; font-size: 14px; }
+.stripeCols { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.stripeCols button { position: relative; width: 38px; height: 38px; border-radius: 10px; border: 2px solid var(--line, #ccc); cursor: pointer; padding: 0; font: 700 14px var(--body); }
+.stripeCols button[aria-pressed="true"] { border-color: var(--ink, #222); box-shadow: 0 0 0 2px var(--accent, #e0007a); }
+.stripeCols button .n { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ink, #222); color: #fff; font: 700 11px/18px var(--body); text-align: center; }
+.stripeCols button.bare { background: repeating-linear-gradient(45deg, #fff 0 4px, #e6e1da 4px 8px); color: #555; font-size: 10px; }
 .shapes { margin: 6px 0 8px; }
 .shapeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
 .shapeGrid button { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 4px 4px; cursor: pointer; display: grid; justify-items: center; gap: 2px; font: 600 11px var(--body); color: var(--ink-2); }
@@ -682,6 +689,18 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
                 <button class="btn small" id="guideStitch">Stitch it in</button>
               </div>
               <p class="hint" id="guideInfo"></p>
+              <div class="stripebox">
+                <h4>Stripes inside the outline</h4>
+                <div class="row">
+                  <label class="f">Direction<select id="stripeDir"><option value="across">Across</option><option value="down">Up and down</option><option value="slant">Slanted</option><option value="zigzag">Zigzag</option><option value="wavy">Wavy</option></select></label>
+                  <label class="f">Stripe width (stitches)<input type="number" id="stripeW" min="1" max="40" step="1" value="3" inputmode="numeric"></label>
+                </div>
+                <p class="hint" style="margin:6px 0 4px">Stripe colors, in order (tap to add, tap again to take out):</p>
+                <div class="stripeCols" id="stripeCols"></div>
+                <label class="tog"><input type="checkbox" id="stripeOutline" checked> <span>Stitch the outline too, in the selected color</span></label>
+                <label class="tog"><input type="checkbox" id="stripeKeep"> <span>Don't cover stitches that are already there</span></label>
+                <div class="row"><button class="btn small" id="stripeGo">Fill with stripes</button></div>
+              </div>
             </div>
           </div>
           <div class="shapes" id="shapeBox" hidden>
@@ -1394,7 +1413,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-t";
+const APP_VERSION = "2026.12.08-u";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5349,7 +5368,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -6499,7 +6518,7 @@ function guideCells() {
   return g.cache;
 }
 function guideInfo() {
-  const g = guideCells(); if (!g) return;
+  const g = guideCells(); if (!g) return; renderStripeCols();
   const nm = { circle: "circle", box: "box", oval: "oval", egg: "egg" }[S.guide.shape];
   $("guideInfo").textContent = (g.N === g.M ? `${g.N} stitches across (${(g.N / S.mesh).toFixed(2)} in on ${S.mesh} mesh)` : `${g.N} × ${g.M} stitches (${(g.N / S.mesh).toFixed(2)} × ${(g.M / S.mesh).toFixed(2)} in on ${S.mesh} mesh)`) + `, ${g.cells.length} stitches around.` + (g.outside ? ` ${g.outside} of your ${g.total} design stitches poke outside the ${nm} (marked with a pink ×).` : g.total ? ` Everything in your design fits inside the ${nm}.` : "");
 }
@@ -6521,6 +6540,52 @@ function drawGuide() {
   vctx.restore();
 }
 function guideChanged() { const g = S.guide; g.cache = null; store.set("ccp-guide", { inches: g.inches, shape: g.shape, wIn: g.wIn, hIn: g.hIn }); guideInfo(); renderView(); }
+/* ---- Stripes inside the outline ---- */
+// Colors are kept by their color (not palette slot) so they survive palette changes; "bare" leaves canvas bare.
+S.stripe = { cols: [] };
+function renderStripeCols() {
+  const box = $("stripeCols"), d = S.design; if (!box || !d) return;
+  const have = new Set(d.pal.map(hex)); S.stripe.cols = S.stripe.cols.filter(c => c === "bare" || have.has(c));
+  if (!S.stripe.cols.length && d.pal[S.sel]) S.stripe.cols = [hex(d.pal[S.sel])];
+  box.textContent = "";
+  const add = (key, bg, label, cls) => {
+    const b = document.createElement("button"); b.type = "button"; if (cls) b.className = cls; if (bg) b.style.background = bg;
+    const at = S.stripe.cols.indexOf(key); b.setAttribute("aria-pressed", at >= 0); b.setAttribute("aria-label", label + (at >= 0 ? `, stripe ${at + 1}` : ""));
+    b.title = label; if (cls === "bare") b.append("Bare");
+    if (at >= 0) { const n = document.createElement("span"); n.className = "n"; n.textContent = at + 1; b.appendChild(n); }
+    b.onclick = () => { const i = S.stripe.cols.indexOf(key); if (i >= 0) S.stripe.cols.splice(i, 1); else S.stripe.cols.push(key); renderStripeCols(); };
+    box.appendChild(b);
+  };
+  d.pal.forEach(c => add(hex(c), hex(c), `${dmcLabel(threadOf(c))} ${threadOf(c)[1]}`));
+  add("bare", "", "Bare canvas (no stitches)", "bare");
+}
+function stripeIndex(dir, x, y, w) {
+  if (dir === "down") return Math.floor(x / w);
+  if (dir === "slant") return Math.floor((x + y) / w);
+  if (dir === "zigzag") { const t = Math.abs((x % (2 * w)) - w); return Math.floor((y + t) / w); }
+  if (dir === "wavy") return Math.floor((y + w * 0.9 * Math.sin(x * Math.PI / (2 * w))) / w + 100);
+  return Math.floor(y / w);
+}
+function guideStripes() {
+  const g = guideCells(), d = S.design; if (!g) return;
+  const cols = S.stripe.cols; if (cols.length < 2) { toast("Tap at least 2 colors for the stripes (Bare counts as one)."); return; }
+  const w = Math.max(1, Math.round(+$("stripeW").value || 3)), dir = $("stripeDir").value, keep = $("stripeKeep").checked, ring = $("stripeOutline").checked;
+  pushUndo(); S.edited = true;
+  const slot = c => { let v = d.pal.findIndex(p => hex(p) === c); if (v < 0) { d.pal.push(unhex(c)); v = d.pal.length - 1; } return v; };
+  const ids = cols.map(c => c === "bare" ? -1 : slot(c));
+  const edge = new Set(g.cells.map(([x, y]) => x + "," + y));
+  let n = 0;
+  for (let y = 0; y < g.M; y++) for (let x = 0; x < g.N; x++) {
+    const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h || !g.inside(X, Y)) continue;
+    if (ring && edge.has(x + "," + y)) continue;
+    const i = Y * d.w + X; if (keep && d.px[i] >= 0) continue;
+    d.px[i] = ids[((stripeIndex(dir, x, y, w) % ids.length) + ids.length) % ids.length]; n++;
+  }
+  let o = 0;
+  if (ring) { const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]), v = slot(hex(col)); for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) continue; d.px[Y * d.w + X] = v; o++; } }
+  designDirty(); S.guide.cache = null; guideInfo(); renderView();
+  toast(`Filled the ${S.guide.shape} with ${cols.length}-color stripes (${n} stitches)` + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 6000);
+}
 function guideStitch() {
   const g = guideCells(), d = S.design; if (!g) return;
   const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]);
@@ -8673,6 +8738,7 @@ $("guideH").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.hIn
 $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(); };
 document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const [a, c] = b.dataset.gmove.split(",").map(Number); S.guide.dx += a; S.guide.dy += c; guideChanged(); });
 $("guideStitch").onclick = guideStitch;
+$("stripeGo").onclick = guideStripes;
 // Outline button / tiles: turn the shape guide on with that shape and bring its controls into view.
 function openOutline(shape) {
   if (shape) { $("guideShape").value = shape; S.guide.shape = shape; eggUpright(); guideShapeUI(); }
