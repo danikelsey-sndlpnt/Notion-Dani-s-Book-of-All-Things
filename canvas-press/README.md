@@ -426,3 +426,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-w
 - Stripes keep details: new **Stripe over** choice. It starts on "Only the main color inside", so stripes replace the main color (an owl body, or bare canvas in an empty egg) and leave eyes, beaks and other details alone. Also: only the selected color, only blank canvas, or everything inside.
+
+### 2026.12.08-x
+- **☰ Contents** button (always at the bottom left, and next to the tool search): lists every section by step, with shortcuts to tools inside them (Shapes, Outline, Stripes, Initials, Text, Logo, layers and more). Tap one to jump straight there.
