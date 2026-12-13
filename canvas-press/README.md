@@ -420,3 +420,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-u
 - **Stripes inside the outline**: fill any outline (egg, circle, oval, box) with stripes: Across, Up and down, Slanted, Zigzag or Wavy; stripe width in stitches; tap the colors in order (Bare leaves canvas bare). Optionally stitches the outline too and can leave existing stitches alone. One Undo takes it back.
+
+### 2026.12.08-v
+- Stripe directions renamed: Horizontal (across) and Vertical (up and down).

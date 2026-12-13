@@ -743,7 +743,7 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
               <div class="stripebox">
                 <h4>Stripes inside the outline</h4>
                 <div class="row">
-                  <label class="f">Direction<select id="stripeDir"><option value="across">Across</option><option value="down">Up and down</option><option value="slant">Slanted</option><option value="zigzag">Zigzag</option><option value="wavy">Wavy</option></select></label>
+                  <label class="f">Direction<select id="stripeDir"><option value="across">Horizontal (across)</option><option value="down">Vertical (up and down)</option><option value="slant">Slanted</option><option value="zigzag">Zigzag</option><option value="wavy">Wavy</option></select></label>
                   <label class="f">Stripe width (stitches)<input type="number" id="stripeW" min="1" max="40" step="1" value="3" inputmode="numeric"></label>
                 </div>
                 <p class="hint" style="margin:6px 0 4px">Stripe colors, in order (tap to add, tap again to take out):</p>
@@ -1464,7 +1464,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-u";
+const APP_VERSION = "2026.12.08-v";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
