@@ -406,15 +406,15 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <button id="tbFlipH" title="Flip side to side" hidden>Flip ↔</button>
           <button id="tbFlipV" title="Flip top to bottom" hidden>Flip ↕</button>
           <span class="qsep"></span>
-          <button id="tbSmaller" title="Smaller">Smaller</button>
-          <button id="tbBigger" title="Bigger">Bigger</button>
+          <button id="tbSmaller" title="Smaller">▼ Smaller</button>
+          <button id="tbBigger" title="Bigger">▲ Bigger</button>
           <button id="tbFit" title="Biggest size that fits inside your design">Fit</button>
           <button id="tbBlank" title="Move it to the empty part of the design with the most room">Blank spot</button>
           <span class="qsep" id="tbStretchSep"></span>
           <button id="tbWider" title="Stretch it wider">↔ Wider</button>
           <button id="tbNarrower" title="Squeeze it narrower">→← Narrower</button>
-          <button id="tbTaller" title="Stretch it taller">↕ Taller</button>
-          <button id="tbShorter" title="Squeeze it shorter">Shorter</button>
+          <button id="tbTaller" title="Stretch it taller">▲ Taller</button>
+          <button id="tbShorter" title="Squeeze it shorter">▼ Shorter</button>
           <button id="tbUnstretch" title="Back to its own shape">Reset shape</button>
           <span class="qsep"></span>
           <button id="tbCancel">Cancel</button>
@@ -809,8 +809,8 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
             <span class="hint" id="iniSummary" style="flex:1 1 160px"></span>
           </div>
           <div class="row" id="iniQuick" hidden style="align-items:center">
-            <button class="btn small" id="iniSmaller" title="Make the initials smaller">Smaller</button>
-            <button class="btn small" id="iniBigger" title="Make the initials bigger">Bigger</button>
+            <button class="btn small" id="iniSmaller" title="Make the initials smaller">▼ Smaller</button>
+            <button class="btn small" id="iniBigger" title="Make the initials bigger">▲ Bigger</button>
             <button class="btn small" id="iniDel">Remove initials</button>
           </div>
           <div class="row" id="iniMoveRow" hidden style="align-items:center;gap:6px">
@@ -1394,7 +1394,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-q";
+const APP_VERSION = "2026.12.08-r";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});

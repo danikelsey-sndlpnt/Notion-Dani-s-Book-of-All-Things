@@ -405,3 +405,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-q
 - Phones: every number box (inches, stitches, copies, border and the rest) gets ▼ ▲ arrow buttons beside it. Tap to go down or up one step, hold to keep going; typing still works.
+
+### 2026.12.08-r
+- The size buttons show arrows: ▼ Smaller / ▲ Bigger (placing pieces and initials), ▼ Shorter / ▲ Taller.
