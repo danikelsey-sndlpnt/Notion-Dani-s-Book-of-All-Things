@@ -423,3 +423,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-v
 - Stripe directions renamed: Horizontal (across) and Vertical (up and down).
+
+### 2026.12.08-w
+- Stripes keep details: new **Stripe over** choice. It starts on "Only the main color inside", so stripes replace the main color (an owl body, or bare canvas in an empty egg) and leave eyes, beaks and other details alone. Also: only the selected color, only blank canvas, or everything inside.

@@ -698,7 +698,12 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
                 <p class="hint" style="margin:6px 0 4px">Stripe colors, in order (tap to add, tap again to take out):</p>
                 <div class="stripeCols" id="stripeCols"></div>
                 <label class="tog"><input type="checkbox" id="stripeOutline" checked> <span>Stitch the outline too, in the selected color</span></label>
-                <label class="tog"><input type="checkbox" id="stripeKeep"> <span>Don't cover stitches that are already there</span></label>
+                <label class="f">Stripe over<select id="stripeOver">
+                  <option value="main" selected>Only the main color inside (keeps eyes and details)</option>
+                  <option value="sel">Only the color I have selected</option>
+                  <option value="blank">Only blank canvas</option>
+                  <option value="all">Everything inside (covers all of it)</option>
+                </select></label>
                 <div class="row"><button class="btn small" id="stripeGo">Fill with stripes</button></div>
               </div>
             </div>
@@ -1413,7 +1418,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-v";
+const APP_VERSION = "2026.12.08-w";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -6569,7 +6574,18 @@ function stripeIndex(dir, x, y, w) {
 function guideStripes() {
   const g = guideCells(), d = S.design; if (!g) return;
   const cols = S.stripe.cols; if (cols.length < 2) { toast("Tap at least 2 colors for the stripes (Bare counts as one)."); return; }
-  const w = Math.max(1, Math.round(+$("stripeW").value || 3)), dir = $("stripeDir").value, keep = $("stripeKeep").checked, ring = $("stripeOutline").checked;
+  const w = Math.max(1, Math.round(+$("stripeW").value || 3)), dir = $("stripeDir").value, over = $("stripeOver").value, ring = $("stripeOutline").checked;
+  const edge0 = new Set(g.cells.map(([x, y]) => x + "," + y));
+  // Which stitches get stripes: the most common color inside (bare canvas counts), the selected color, bare canvas only, or all.
+  let only = null;
+  if (over === "blank") only = -1;
+  else if (over === "sel") only = S.sel;
+  else if (over === "main") {
+    const cnt = new Map();
+    for (let y = 0; y < g.M; y++) for (let x = 0; x < g.N; x++) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h || !g.inside(X, Y) || (ring && edge0.has(x + "," + y))) continue; const v = d.px[Y * d.w + X]; cnt.set(v, (cnt.get(v) || 0) + 1); }
+    let best = 0; for (const [v, c] of cnt) if (c > best) { best = c; only = v; }
+  }
+  const onlyName = only === null ? "" : only < 0 ? "bare canvas" : d.pal[only] ? dmcLabel(threadOf(d.pal[only])) : "";
   pushUndo(); S.edited = true;
   const slot = c => { let v = d.pal.findIndex(p => hex(p) === c); if (v < 0) { d.pal.push(unhex(c)); v = d.pal.length - 1; } return v; };
   const ids = cols.map(c => c === "bare" ? -1 : slot(c));
@@ -6578,13 +6594,13 @@ function guideStripes() {
   for (let y = 0; y < g.M; y++) for (let x = 0; x < g.N; x++) {
     const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h || !g.inside(X, Y)) continue;
     if (ring && edge.has(x + "," + y)) continue;
-    const i = Y * d.w + X; if (keep && d.px[i] >= 0) continue;
+    const i = Y * d.w + X; if (only !== null && d.px[i] !== only) continue;
     d.px[i] = ids[((stripeIndex(dir, x, y, w) % ids.length) + ids.length) % ids.length]; n++;
   }
   let o = 0;
   if (ring) { const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]), v = slot(hex(col)); for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) continue; d.px[Y * d.w + X] = v; o++; } }
   designDirty(); S.guide.cache = null; guideInfo(); renderView();
-  toast(`Filled the ${S.guide.shape} with ${cols.length}-color stripes (${n} stitches)` + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 6000);
+  toast(`Filled the ${S.guide.shape} with ${cols.length}-color stripes (${n} stitches` + (onlyName ? `, over ${onlyName} only` : "") + ")" + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 7000);
 }
 function guideStitch() {
   const g = guideCells(), d = S.design; if (!g) return;
