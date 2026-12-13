@@ -408,3 +408,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-r
 - The size buttons show arrows: ▼ Smaller / ▲ Bigger (placing pieces and initials), ▼ Shorter / ▲ Taller.
+
+### 2026.12.08-s
+- Phones: the artwork layer controls (Opacity, Size, Left / right, Up / down) now get arrow buttons too; Up / down uses ▲ ▼.
+
+### 2026.12.08-s
+- Phones: the artwork layer controls (Opacity, Size, Left / right, Up / down) now get arrow buttons too; Up / down uses ▲ ▼.

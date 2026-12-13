@@ -1445,7 +1445,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-r";
+const APP_VERSION = "2026.12.08-s";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2440,6 +2440,7 @@ function renderLayers() {
     box.appendChild(el);
   });
   if (!S.layers.length) box.innerHTML = `<p class="hint">No artwork layers. The stitches below can still be edited.</p>`;
+  if (typeof addSteppers === "function" && addSteppers.ready) addSteppers();
 }
 
 function parseOXS(text) {
@@ -8973,29 +8974,41 @@ $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("
 $("selCut").onclick = () => { const box = S.selection && { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
 // Sliders get ◀ value ▶ buttons (shown on phones in place of the slider). Hold a button to keep going.
+// Holding an arrow repeats it. Lifting the finger anywhere stops it (the button may be redrawn
+// meanwhile), and the change is applied once, when the finger lifts.
+let holdStopFn = null;
+function holdArrow(step, commit) {
+  if (holdStopFn) holdStopFn();
+  let changed = !!step(), t2 = 0;
+  const t1 = setTimeout(() => { t2 = setInterval(() => { if (step()) changed = true; }, 110); }, 420);
+  holdStopFn = () => { clearTimeout(t1); clearInterval(t2); holdStopFn = null; if (changed) commit(); };
+}
+["pointerup", "pointercancel", "blur"].forEach(ev => window.addEventListener(ev, () => { if (holdStopFn) holdStopFn(); }));
 function addSteppers() {
   document.querySelectorAll('input[type=range]').forEach(r => {
     if (r.classList.contains("hasStepper")) return; r.classList.add("hasStepper");
     const box = document.createElement("span"); box.className = "stepper";
     const dn = document.createElement("button"), up = document.createElement("button"), sv = document.createElement("span");
-    dn.type = up.type = "button"; dn.textContent = "◀"; up.textContent = "▶"; sv.className = "sv";
+    const vert = r.dataset.k === "oy"; // Up / down: smaller numbers move the picture up
+    dn.type = up.type = "button"; dn.textContent = vert ? "▲" : "◀"; up.textContent = vert ? "▼" : "▶"; sv.className = "sv";
     const lbl = r.getAttribute("aria-label") || (r.closest("label") && r.closest("label").textContent.trim().split(/\s{2,}|\n/)[0]) || "value";
-    dn.setAttribute("aria-label", "Less " + lbl); up.setAttribute("aria-label", "More " + lbl);
+    dn.setAttribute("aria-label", vert ? "Move up" : "Less " + lbl); up.setAttribute("aria-label", vert ? "Move down" : "More " + lbl);
     const show = () => { sv.textContent = r.value; };
     const step = dir => { const st = r.step && r.step !== "any" ? +r.step : 1, mn = r.min === "" ? 0 : +r.min, mx = r.max === "" ? 100 : +r.max;
       const v = Math.min(mx, Math.max(mn, Math.round((+r.value + dir * st) / st) * st)); if (v === +r.value) return;
-      r.value = v; show(); r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); };
-    for (const [b, dir] of [[dn, -1], [up, 1]]) { let t1 = 0, t2 = 0; const stop = () => { clearTimeout(t1); clearInterval(t2); };
-      b.addEventListener("pointerdown", e => { e.preventDefault(); stop(); step(dir); t1 = setTimeout(() => { t2 = setInterval(() => step(dir), 110); }, 420); });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
-      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(dir); } }); }
+      r.value = v; show(); r.dispatchEvent(new Event("input", { bubbles: true })); return true; };
+    const commit = () => r.dispatchEvent(new Event("change", { bubbles: true }));
+    for (const [b, dir] of [[dn, -1], [up, 1]]) {
+      b.addEventListener("pointerdown", e => { e.preventDefault(); holdArrow(() => step(dir), commit); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (step(dir)) commit(); } }); }
     r.addEventListener("input", show); show();
     box.append(dn, sv, up); r.after(box);
   });
   // Values the app sets by itself (a new design, a saved setting) show up too.
+  if (addSteppers.ticking) return; addSteppers.ticking = true;
   setInterval(() => { if (innerWidth > 700) return; document.querySelectorAll(".stepper").forEach(b => { const r = b.previousElementSibling, sv = b.querySelector(".sv"); if (r && sv && sv.textContent !== r.value) sv.textContent = r.value; }); }, 600);
 }
-addSteppers();
+addSteppers(); addSteppers.ready = true;
 // Phones show no up/down arrows on number boxes, so add ▼ ▲ buttons beside each one.
 function addNumberArrows() {
   document.querySelectorAll('input[type=number]').forEach(n => {
@@ -9003,11 +9016,10 @@ function addNumberArrows() {
     const lbl = n.getAttribute("aria-label") || (n.closest("label") && n.closest("label").textContent.trim().split(/\s{2,}|\n/)[0]) || "value";
     const mk = (txt, dir) => { const b = document.createElement("button"); b.type = "button"; b.className = "nstep"; b.textContent = txt; b.setAttribute("aria-label", (dir > 0 ? "Up " : "Down ") + lbl);
       const step = () => { const old = n.value; try { dir > 0 ? n.stepUp() : n.stepDown(); } catch (e) { n.value = (+n.value || 0) + dir; }
-        if (n.value === old) return; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); };
-      let t1 = 0, t2 = 0; const stop = () => { clearTimeout(t1); clearInterval(t2); };
-      b.addEventListener("pointerdown", e => { e.preventDefault(); stop(); step(); t1 = setTimeout(() => { t2 = setInterval(step, 110); }, 420); });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
-      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(); } });
+        if (n.value === old) return; n.dispatchEvent(new Event("input", { bubbles: true })); return true; };
+      const commit = () => n.dispatchEvent(new Event("change", { bubbles: true }));
+      b.addEventListener("pointerdown", e => { e.preventDefault(); holdArrow(step, commit); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (step()) commit(); } });
       return b; };
     const row = document.createElement("span"); row.className = "nrow"; n.before(row); row.append(mk("▼", -1), n, mk("▲", 1));
   });
