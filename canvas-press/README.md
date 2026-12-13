@@ -399,3 +399,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-o
 - Initials **Where** now lists spots in the blank border around the design: below (right, center, left), the right or left side, or above (right or left), plus the blank spot inside the design. New initials default to the border, bottom right. The note says whether they fit inside your border (2 in by default).
+
+### 2026.12.08-p
+- Phones: the bar for placing text, shapes, logos, copies and added files sits along the bottom of the screen, full width, with Cancel and Done first, so every option shows and the design stays visible. Every slider gets ◀ value ▶ arrow buttons on phones (hold to keep going).

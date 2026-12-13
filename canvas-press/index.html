@@ -129,6 +129,27 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .textbar .tbcols button { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 7px; border: 2px solid rgba(255,255,255,.35); }
 .textbar .tbcols button[aria-pressed=true] { border-color: #fff; box-shadow: 0 0 0 2px #F06292; }
 .textbar .tbinfo { flex-basis: 100%; text-align: center; color: #BCB2C8; font: 500 11px var(--mono); }
+/* Phones: the placing bar sits along the bottom of the screen, full width, with Cancel and Done first,
+   so nothing is cut off and the design stays visible above it. */
+@media (max-width: 700px) {
+  .textbar { position: fixed; left: 0; right: 0; top: auto; bottom: 0; transform: none; max-width: none; z-index: 45; border-radius: 16px 16px 0 0; padding: 6px 6px calc(env(safe-area-inset-bottom, 0px) + 6px); gap: 2px 4px; max-height: 46vh; max-height: 46svh; overflow-y: auto; background: #17121c; }
+  .textbar button { padding: 6px 9px; min-height: 36px; font-size: 13px; }
+  .textbar #tbCancel, .textbar #tbDone { order: -3; flex: 1 1 40%; font-size: 15px; }
+  .textbar .tbinfo { order: -2; }
+  .textbar .qsep { display: none; }
+  body.placing { padding-bottom: calc(var(--tbh, 180px) + 16px); }
+  body.placing .toast { bottom: calc(var(--tbh, 180px) + 10px); }
+  body.placing .nudge { display: none !important; }
+  #tbAngleLbl { display: none; }
+  .tbangle::before { content: "Angle"; color: #BCB2C8; font-weight: 600; }
+}
+/* Arrow buttons in place of sliders on phones (each slider keeps working the same way). */
+.stepper { display: none; align-items: center; gap: 4px; }
+.stepper button { min-width: 40px; min-height: 36px; border-radius: 10px; border: 1.5px solid var(--line, #ccc); background: var(--card, #fff); color: var(--ink, #222); font: 700 15px var(--body); cursor: pointer; padding: 0 8px; touch-action: manipulation; }
+.stepper .sv { min-width: 34px; text-align: center; font: 600 13px var(--mono); }
+.qbar .stepper button, .textbar .stepper button { background: rgba(255,255,255,.1); color: #EEE9F3; border-color: rgba(255,255,255,.25); }
+.qbar .stepper .sv, .textbar .stepper .sv { color: #EEE9F3; }
+@media (max-width: 700px) { input[type=range].hasStepper { display: none !important; } .stepper { display: inline-flex; } }
 .stage.full { position: fixed; inset: 0; z-index: 40; background: var(--bg); padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); grid-template-rows: auto minmax(0, 1fr); margin: 0; }
 .stage.full .screen { height: auto !important; min-height: 0; }
 #vDesignOn[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
@@ -1370,7 +1391,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-o";
+const APP_VERSION = "2026.12.08-p";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -4906,6 +4927,8 @@ function textBarInfo() {
   $("tbInfo").textContent = st.motif ? `${MOTIFS[st.motif.id].name} ${st.cells.w} × ${st.cells.h} stitches · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : st.clip ? `${st.added ? "Added piece" : "Copy"} ${st.cells.w} × ${st.cells.h} stitches` + (st.scale && st.scale !== 1 ? ` (${Math.round(st.scale * 100)}%)` : "") + ` · ${(st.cells.h / S.mesh).toFixed(2)} in tall · drag it, then Done` : `Letter height ${st.opts.h} · whole text ${st.cells.w} × ${st.cells.h} stitches` + (S.design ? (st.cells.w <= S.design.w && st.cells.h <= S.design.h ? ` · fits your ${S.design.w} × ${S.design.h} design` : ` · too big for your ${S.design.w} × ${S.design.h} design: click Smaller or Fit`) : "") + (((st.angle || 0) % 360 + 360) % 360 ? ` · turned ${((st.angle || 0) % 360 + 360) % 360}°` : "");
 }
 function showTextBar(on) {
+  document.body.classList.toggle("placing", !!on);
+  if (on) requestAnimationFrame(() => { document.body.style.setProperty("--tbh", $("textBar").offsetHeight + "px"); if (innerWidth <= 700) $("screen").scrollIntoView({ block: "start" }); });
   const clip = !!(S.stamp && S.stamp.clip);
   if (S.stamp) { $("tbAngle").value = S.stamp.angle || 0; $("tbAngleLbl").textContent = (S.stamp.angle || 0) + "°"; }
   const motif = !!(S.stamp && S.stamp.motif);
@@ -8816,6 +8839,30 @@ $("tbFlipH").onclick = () => transformClip("h"); $("tbFlipV").onclick = () => tr
 $("selCopy").onclick = () => { if (copySelection(false)) { startPaste(); toast("Copied. Drag the copy where you want it, then Done."); } };
 $("selCut").onclick = () => { const box = S.selection && { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Cut. Drag it where you want it, then Done. Undo puts it back."); } };
 $("selDel").onclick = deleteSelection;
+// Sliders get ◀ value ▶ buttons (shown on phones in place of the slider). Hold a button to keep going.
+function addSteppers() {
+  document.querySelectorAll('input[type=range]').forEach(r => {
+    if (r.classList.contains("hasStepper")) return; r.classList.add("hasStepper");
+    const box = document.createElement("span"); box.className = "stepper";
+    const dn = document.createElement("button"), up = document.createElement("button"), sv = document.createElement("span");
+    dn.type = up.type = "button"; dn.textContent = "◀"; up.textContent = "▶"; sv.className = "sv";
+    const lbl = r.getAttribute("aria-label") || (r.closest("label") && r.closest("label").textContent.trim().split(/\s{2,}|\n/)[0]) || "value";
+    dn.setAttribute("aria-label", "Less " + lbl); up.setAttribute("aria-label", "More " + lbl);
+    const show = () => { sv.textContent = r.value; };
+    const step = dir => { const st = r.step && r.step !== "any" ? +r.step : 1, mn = r.min === "" ? 0 : +r.min, mx = r.max === "" ? 100 : +r.max;
+      const v = Math.min(mx, Math.max(mn, Math.round((+r.value + dir * st) / st) * st)); if (v === +r.value) return;
+      r.value = v; show(); r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); };
+    for (const [b, dir] of [[dn, -1], [up, 1]]) { let t1 = 0, t2 = 0; const stop = () => { clearTimeout(t1); clearInterval(t2); };
+      b.addEventListener("pointerdown", e => { e.preventDefault(); stop(); step(dir); t1 = setTimeout(() => { t2 = setInterval(() => step(dir), 110); }, 420); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(dir); } }); }
+    r.addEventListener("input", show); show();
+    box.append(dn, sv, up); r.after(box);
+  });
+  // Values the app sets by itself (a new design, a saved setting) show up too.
+  setInterval(() => { if (innerWidth > 700) return; document.querySelectorAll(".stepper").forEach(b => { const r = b.previousElementSibling, sv = b.querySelector(".sv"); if (r && sv && sv.textContent !== r.value) sv.textContent = r.value; }); }, 600);
+}
+addSteppers();
 $("addToDesign").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) addFileToDesign(f); };
 $("selTurn").onclick = () => { if (!S.selection) { toast("Drag a box with Select first."); return; } if (!selCount()) { toast("There are no stitches in that box."); return; }
   const box = { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Turn it with ⟲ ⟳ or the slider, make it Bigger or Smaller, drag it if you like, then Done. Undo puts it back.", 6000); } };
