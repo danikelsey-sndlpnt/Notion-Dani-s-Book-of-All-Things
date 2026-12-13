@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quick Thread Calculator</title>
-<meta name="claude:search" content="A simple needlepoint thread calculator with three modes: an area (width times height), an outline or border (length times rows), and the background (whole canvas minus the design). Pick mesh and stitch, add 20% extra, and see the yards to pull with the math written out below. Keeps a running list of colors with a total. Looks like a big shop calculator on a raspberry canvas-grid background.">
+<meta name="claude:search" content="A simple needlepoint thread calculator with three modes: an area (width times height), an outline or border (length times rows), and the background (whole canvas minus the design). Pick mesh and stitch, add 20% extra, and see the yards to pull with the math written out below. Keeps a running list of colors with a total, with buttons to clear the numbers or start over. Looks like a big shop calculator on a raspberry canvas-grid background.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -21,7 +21,8 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1
  background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);background-size:13px 13px;
  padding:clamp(16px,4vw,48px) max(4vw,12px)}
 .card{max-width:580px;margin:0 auto;background:var(--card);border-radius:20px;padding:clamp(20px,4vw,32px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
-h1{font:400 clamp(28px,5vw,36px)/1.1 "Young Serif",Georgia,serif;margin:0 0 14px}
+h1{font:400 clamp(28px,5vw,36px)/1.1 "Young Serif",Georgia,serif;margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:4px;margin-bottom:6px}
 .tabs button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--ink);font:700 15px Figtree,sans-serif;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--rasp);color:#fff}
@@ -60,7 +61,7 @@ li button{width:36px;height:36px;border:0;background:none;color:var(--mute);font
 </head>
 <body>
 <div class="card">
-  <h1>Thread calculator</h1>
+  <div class="head"><h1>Thread calculator</h1><button class="btn g" id="all">Clear all</button></div>
   <div class="tabs" role="tablist">
     <button role="tab" data-m="area" aria-selected="true">Area</button>
     <button role="tab" data-m="line" aria-selected="false">Outline</button>
@@ -128,7 +129,7 @@ li button{width:36px;height:36px;border:0;background:none;color:var(--mute);font
     <div class="sum" id="sum"></div>
     <div class="acts">
       <button class="btn" id="add">Add to list</button>
-      <button class="btn g" id="clr">Clear</button>
+      <button class="btn g" id="clr">Clear numbers</button>
     </div>
   </div>
 
@@ -209,6 +210,9 @@ $('#useList').addEventListener('click',()=>{$('#dz').value=r2(st.list.filter(i=>
 $('#add').addEventListener('click',()=>{const c=calc();if(!c.yd)return;st.list.push({n:$('#nm').value.trim(),mode:st.mode,d:c.d,sq:c.sq,yd:c.yd});$('#nm').value='';render()});
 $('#clr').addEventListener('click',()=>{const ids={area:['w','h'],line:['len','bw','bh'],bg:['cw','ch','dz']}[st.mode];ids.forEach(id=>$('#'+id).value='');render()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;st.list.splice(+b.dataset.k,1);render()});
+let pendAll=false;
+$('#all').addEventListener('click',e=>{if(!pendAll&&st.list.length){pendAll=true;e.target.textContent='Tap again to clear';setTimeout(()=>{pendAll=false;e.target.textContent='Clear all'},3000);return}
+  pendAll=false;e.target.textContent='Clear all';['w','h','len','bw','bh','cw','ch','dz'].forEach(id=>$('#'+id).value='');$('#rows').value=1;$('#nm').value='';st.list=[];render();$('#w').focus()});
 let pend=false;
 $('#wipe').addEventListener('click',e=>{if(!pend){pend=true;e.target.textContent='Tap again to clear';setTimeout(()=>{pend=false;e.target.textContent='Clear list'},3000);return}pend=false;e.target.textContent='Clear list';st.list=[];render()});
 $('#copy').addEventListener('click',async e=>{const t=st.list.map((i,k)=>`${i.n||'Color '+(k+1)} (${i.d}): ${r1(i.yd)} yd`).join('\n')+`\nTotal: ${r1(st.list.reduce((s,i)=>s+i.yd,0))} yd`;
