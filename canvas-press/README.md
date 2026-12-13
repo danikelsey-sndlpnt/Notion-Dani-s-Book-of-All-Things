@@ -414,3 +414,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-s
 - Phones: the artwork layer controls (Opacity, Size, Left / right, Up / down) now get arrow buttons too; Up / down uses ▲ ▼.
+
+### 2026.12.08-t
+- **Egg** for Easter: an Egg outline (like the circle: shows on screen, Stitch it in makes it real stitches; width and height in inches, starts 3 × 4 in) and a filled Egg shape you can place, size, turn and recolor. Search "egg" or "easter" finds it.

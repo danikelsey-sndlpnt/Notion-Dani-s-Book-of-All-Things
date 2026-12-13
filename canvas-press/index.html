@@ -662,10 +662,10 @@ dialog.dlg::backdrop { background: rgba(10,8,14,.45); }
           <p class="hint"><b>Crop</b>: drag a box over the part you want to keep. <b>Remove background</b> clears every color that runs along the outside edge, plus the blurry fringe and loose specks, so those stitches print as bare canvas. Raise <b>Background strength</b> to clear more shades, lower it to protect colors close to the background. <b>Magic erase</b>: tap any leftover patch to clear it and everything touching it in a similar color. Undo brings any of these back.</p>
           <p class="hint"><b>Move stitches</b>: drag the design to shift it. The original picture moves with it, so you can see what you moved. The frame grows if stitches go past the edge.</p>
           <div class="guidebox">
-            <label class="tog"><input type="checkbox" id="guideOn"> <span><b>Outline</b> (circle, box or oval): shows on screen to check your shape. <b>Stitch it in</b> makes it real stitches in the selected color.</span></label>
+            <label class="tog"><input type="checkbox" id="guideOn"> <span><b>Outline</b> (circle, box, oval or egg): shows on screen to check your shape. <b>Stitch it in</b> makes it real stitches in the selected color.</span></label>
             <div id="guideCtl" hidden>
               <div class="row">
-                <label class="f">Shape<select id="guideShape"><option value="circle">Circle</option><option value="box">Box</option><option value="oval">Oval</option></select></label>
+                <label class="f">Shape<select id="guideShape"><option value="circle">Circle</option><option value="box">Box</option><option value="oval">Oval</option><option value="egg">Egg</option></select></label>
                 <label class="f" id="guideWWrap" hidden>Width (in)<input type="number" id="guideW" min="0.5" max="30" step="0.125" value="4" inputmode="decimal"></label>
                 <label class="f" id="guideHWrap" hidden>Height (in)<input type="number" id="guideH" min="0.5" max="30" step="0.125" value="3" inputmode="decimal"></label>
                 <label class="f" id="guideSizeWrap">Size<select id="guideSize">
@@ -1394,7 +1394,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-s";
+const APP_VERSION = "2026.12.08-t";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5349,7 +5349,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -6478,13 +6478,18 @@ async function makeGridPrintPdf() {
 const savedGuide = store.get("ccp-guide") || {};
 // Box: every stitch of the rectangle's edge. Oval: the same rule as the circle, on an ellipse N wide and M tall.
 S.guide = { on: false, inches: savedGuide.inches || 4, shape: savedGuide.shape || "circle", wIn: savedGuide.wIn || 4, hIn: savedGuide.hIn || 3, dx: 0, dy: 0 };
+// Egg: half its width at height v (-1 = top tip, 1 = bottom), narrower at the top and widest a little below the middle.
+const EGG_K = 0.2;
+function eggHalfWidth(v) { return v <= -1 || v >= 1 ? 0 : Math.sqrt(1 - v * v) * Math.sqrt(1 - EGG_K * EGG_K) / (1 - EGG_K * v); }
+function eggPath(n = 72) { let p = ""; for (let i = 0; i < n; i++) { const t = Math.PI * 2 * i / n, v = -Math.cos(t), u = Math.sign(Math.sin(t)) * eggHalfWidth(v); p += (i ? "L" : "M") + (50 + 48 * u).toFixed(1) + " " + (50 + 48 * v).toFixed(1) + " "; } return p + "Z"; }
 function guideCells() {
   const g = S.guide, d = S.design; if (!d) return null;
   const round = g.shape === "circle", N = Math.max(3, Math.round((round ? g.inches : g.wIn) * S.mesh)), M = round ? N : Math.max(3, Math.round(g.hIn * S.mesh));
   const key = [g.shape, N, M, d.w, d.h, g.dx, g.dy].join("|");
   if (g.cache && g.cache.key === key) return g.cache;
   const cx = N / 2, cy = M / 2, box = (x, y) => x >= 0 && y >= 0 && x < N && y < M;
-  const inside = g.shape === "box" ? box : (x, y) => box(x, y) && ((x + 0.5 - cx) / cx) ** 2 + ((y + 0.5 - cy) / cy) ** 2 <= 1;
+  const inside = g.shape === "box" ? box : g.shape === "egg" ? (x, y) => box(x, y) && Math.abs((x + 0.5 - cx) / cx) <= eggHalfWidth((y + 0.5 - cy) / cy)
+    : (x, y) => box(x, y) && ((x + 0.5 - cx) / cx) ** 2 + ((y + 0.5 - cy) / cy) ** 2 <= 1;
   const cells = [];
   for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) if (inside(x, y) && (!inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1))) cells.push([x, y]);
   const x0 = Math.round((d.w - N) / 2) + g.dx, y0 = Math.round((d.h - M) / 2) + g.dy;
@@ -6495,8 +6500,8 @@ function guideCells() {
 }
 function guideInfo() {
   const g = guideCells(); if (!g) return;
-  const nm = { circle: "circle", box: "box", oval: "oval" }[S.guide.shape];
-  $("guideInfo").textContent = (g.N === g.M ? `${g.N} stitches across (${(g.N / S.mesh).toFixed(2)} in on ${S.mesh} mesh)` : `${g.N} × ${g.M} stitches (${(g.N / S.mesh).toFixed(2)} × ${(g.M / S.mesh).toFixed(2)} in on ${S.mesh} mesh)`) + `, ${g.cells.length} stitches around.` + (g.outside ? ` ${g.outside} of your ${g.total} design stitches poke outside the ${nm} (marked with a pink ×).` : g.total ? " Everything in your design fits inside the circle." : "");
+  const nm = { circle: "circle", box: "box", oval: "oval", egg: "egg" }[S.guide.shape];
+  $("guideInfo").textContent = (g.N === g.M ? `${g.N} stitches across (${(g.N / S.mesh).toFixed(2)} in on ${S.mesh} mesh)` : `${g.N} × ${g.M} stitches (${(g.N / S.mesh).toFixed(2)} × ${(g.M / S.mesh).toFixed(2)} in on ${S.mesh} mesh)`) + `, ${g.cells.length} stitches around.` + (g.outside ? ` ${g.outside} of your ${g.total} design stitches poke outside the ${nm} (marked with a pink ×).` : g.total ? ` Everything in your design fits inside the ${nm}.` : "");
 }
 function drawGuide() {
   const g = guideCells(); if (!g) return;
@@ -6532,6 +6537,7 @@ const starPath = (pts, r1, r2, cx = 50, cy = 52) => { let p = ""; for (let i = 0
 const circ = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 const MOTIFS = {
   heart: { name: "Heart", inches: 1, aspect: 1.08, parts: [{ d: "M50 92 C22 72 3 54 3 32 C3 15 16 4 31 4 C41 4 47 10 50 18 C53 10 59 4 69 4 C84 4 97 15 97 32 C97 54 78 72 50 92 Z", color: "main" }] },
+  egg: { name: "Egg", inches: 1.25, aspect: 0.75, parts: [{ d: eggPath(), color: "main" }] },
   star: { name: "Star", inches: 1, aspect: 1.05, parts: [{ d: starPath(5, 48, 20), color: "main" }] },
   bow: { name: "Bow", inches: 1, aspect: 1.45, parts: [
     { d: "M50 42 C38 22 8 10 4 30 C1 48 30 55 50 46 Z M50 42 C62 22 92 10 96 30 C99 48 70 55 50 46 Z", color: "main" },
@@ -6662,10 +6668,10 @@ function renderShapeGrid() {
   lb.append(lc, lt); lb.onclick = () => startLogo(false); g.appendChild(lb);
   logoImage().then(im => { const lx = lc.getContext("2d"); if (im) { const sc = 80 / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc; lx.drawImage(im, (88 - w) / 2, (88 - h) / 2, w, h); const cb = document.createElement("button"); cb.type = "button"; cb.className = "logoNew"; cb.textContent = "New logo"; cb.onclick = () => startLogo(true); g.insertBefore(cb, lb.nextSibling); } else { lx.fillStyle = "#999"; lx.font = "bold 40px sans-serif"; lx.textAlign = "center"; lx.textBaseline = "middle"; lx.fillText("+", 44, 46); lt.textContent = "Add my logo"; } });
   // Outlines (circle, box, oval) live in the shape guide; tiles here open it.
-  [["circle", "Circle outline"], ["box", "Box outline"], ["oval", "Oval outline"]].forEach(([shape, label]) => {
+  [["circle", "Circle outline"], ["box", "Box outline"], ["oval", "Oval outline"], ["egg", "Egg outline"]].forEach(([shape, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.title = label;
     const c = document.createElement("canvas"); c.width = 88; c.height = 88; const x = c.getContext("2d"); x.strokeStyle = "#c72b3b"; x.lineWidth = 6;
-    if (shape === "circle") { x.beginPath(); x.arc(44, 44, 36, 0, 7); x.stroke(); } else if (shape === "box") x.strokeRect(10, 14, 68, 60); else { x.beginPath(); x.ellipse(44, 44, 38, 28, 0, 0, 7); x.stroke(); }
+    if (shape === "circle") { x.beginPath(); x.arc(44, 44, 36, 0, 7); x.stroke(); } else if (shape === "box") x.strokeRect(10, 14, 68, 60); else if (shape === "egg") { x.translate(14, 4); x.scale(0.6, 0.8); x.lineWidth = 8; x.stroke(new Path2D(eggPath())); } else { x.beginPath(); x.ellipse(44, 44, 38, 28, 0, 0, 7); x.stroke(); }
     const t = document.createElement("span"); t.textContent = label; b.append(c, t); b.onclick = () => openOutline(shape); g.appendChild(b);
   });
   for (const id in MOTIFS) {
@@ -8659,7 +8665,9 @@ $("guideSize").onchange = e => { const v = e.target.value; $("guideCustomWrap").
 $("guideCustom").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.inches = v; guideChanged(); } };
 const guideShapeUI = () => { const r = S.guide.shape === "circle"; $("guideSizeWrap").hidden = !r; $("guideCustomWrap").hidden = !r || $("guideSize").value !== "custom"; $("guideWWrap").hidden = r; $("guideHWrap").hidden = r; };
 $("guideShape").value = S.guide.shape; $("guideW").value = S.guide.wIn; $("guideH").value = S.guide.hIn; guideShapeUI();
-$("guideShape").onchange = e => { S.guide.shape = e.target.value; guideShapeUI(); guideChanged(); };
+$("guideShape").onchange = e => { S.guide.shape = e.target.value; eggUpright(); guideShapeUI(); guideChanged(); };
+// An egg stands upright: if the width is not smaller than the height, start it at 3 × 4 in.
+function eggUpright() { const g = S.guide; if (g.shape === "egg" && !(g.hIn > g.wIn)) { g.wIn = 3; g.hIn = 4; $("guideW").value = 3; $("guideH").value = 4; } }
 $("guideW").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.wIn = v; guideChanged(); } };
 $("guideH").oninput = e => { const v = +e.target.value; if (v > 0) { S.guide.hIn = v; guideChanged(); } };
 $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(); };
@@ -8667,7 +8675,7 @@ document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const
 $("guideStitch").onclick = guideStitch;
 // Outline button / tiles: turn the shape guide on with that shape and bring its controls into view.
 function openOutline(shape) {
-  if (shape) { $("guideShape").value = shape; S.guide.shape = shape; guideShapeUI(); }
+  if (shape) { $("guideShape").value = shape; S.guide.shape = shape; eggUpright(); guideShapeUI(); }
   if (!$("guideOn").checked) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); } else guideChanged();
   $("shapeBox").hidden = true;
   if ($("tab1") && $("tab1").getAttribute("aria-selected") !== "true") setTab(1);
