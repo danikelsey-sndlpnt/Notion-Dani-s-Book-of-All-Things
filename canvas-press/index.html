@@ -149,7 +149,10 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .stepper .sv { min-width: 34px; text-align: center; font: 600 13px var(--mono); }
 .qbar .stepper button, .textbar .stepper button { background: rgba(255,255,255,.1); color: #EEE9F3; border-color: rgba(255,255,255,.25); }
 .qbar .stepper .sv, .textbar .stepper .sv { color: #EEE9F3; }
-@media (max-width: 700px) { input[type=range].hasStepper { display: none !important; } .stepper { display: inline-flex; } }
+.nrow { display: contents; }
+.nstep { display: none; min-width: 38px; min-height: 36px; border-radius: 10px; border: 1.5px solid var(--line, #ccc); background: var(--card, #fff); color: var(--ink, #222); font: 700 15px var(--body); cursor: pointer; padding: 0 6px; touch-action: manipulation; vertical-align: middle; flex: none; }
+.qbar .nstep, .textbar .nstep { background: rgba(255,255,255,.1); color: #EEE9F3; border-color: rgba(255,255,255,.25); }
+@media (max-width: 700px) { input[type=range].hasStepper { display: none !important; } .stepper { display: inline-flex; } .nstep { display: inline-block; } .nrow { display: flex; align-items: center; gap: 6px; min-width: 0; } .nrow input[type=number] { flex: 1 1 auto; min-width: 0; width: auto !important; } }
 .stage.full { position: fixed; inset: 0; z-index: 40; background: var(--bg); padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); grid-template-rows: auto minmax(0, 1fr); margin: 0; }
 .stage.full .screen { height: auto !important; min-height: 0; }
 #vDesignOn[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
@@ -1391,7 +1394,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-p";
+const APP_VERSION = "2026.12.08-q";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8863,6 +8866,23 @@ function addSteppers() {
   setInterval(() => { if (innerWidth > 700) return; document.querySelectorAll(".stepper").forEach(b => { const r = b.previousElementSibling, sv = b.querySelector(".sv"); if (r && sv && sv.textContent !== r.value) sv.textContent = r.value; }); }, 600);
 }
 addSteppers();
+// Phones show no up/down arrows on number boxes, so add ▼ ▲ buttons beside each one.
+function addNumberArrows() {
+  document.querySelectorAll('input[type=number]').forEach(n => {
+    if (n.dataset.arrows) return; n.dataset.arrows = 1;
+    const lbl = n.getAttribute("aria-label") || (n.closest("label") && n.closest("label").textContent.trim().split(/\s{2,}|\n/)[0]) || "value";
+    const mk = (txt, dir) => { const b = document.createElement("button"); b.type = "button"; b.className = "nstep"; b.textContent = txt; b.setAttribute("aria-label", (dir > 0 ? "Up " : "Down ") + lbl);
+      const step = () => { const old = n.value; try { dir > 0 ? n.stepUp() : n.stepDown(); } catch (e) { n.value = (+n.value || 0) + dir; }
+        if (n.value === old) return; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); };
+      let t1 = 0, t2 = 0; const stop = () => { clearTimeout(t1); clearInterval(t2); };
+      b.addEventListener("pointerdown", e => { e.preventDefault(); stop(); step(); t1 = setTimeout(() => { t2 = setInterval(step, 110); }, 420); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); step(); } });
+      return b; };
+    const row = document.createElement("span"); row.className = "nrow"; n.before(row); row.append(mk("▼", -1), n, mk("▲", 1));
+  });
+}
+addNumberArrows();
 $("addToDesign").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) addFileToDesign(f); };
 $("selTurn").onclick = () => { if (!S.selection) { toast("Drag a box with Select first."); return; } if (!selCount()) { toast("There are no stitches in that box."); return; }
   const box = { ...S.selection }; if (copySelection(true)) { startPaste(S.clipboard.at); S.stamp.lifted = box; toast("Turn it with ⟲ ⟳ or the slider, make it Bigger or Smaller, drag it if you like, then Done. Undo puts it back.", 6000); } };

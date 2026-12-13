@@ -402,3 +402,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-p
 - Phones: the bar for placing text, shapes, logos, copies and added files sits along the bottom of the screen, full width, with Cancel and Done first, so every option shows and the design stays visible. Every slider gets ◀ value ▶ arrow buttons on phones (hold to keep going).
+
+### 2026.12.08-q
+- Phones: every number box (inches, stitches, copies, border and the rest) gets ▼ ▲ arrow buttons beside it. Tap to go down or up one step, hold to keep going; typing still works.
