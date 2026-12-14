@@ -734,8 +734,12 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <summary>Borders (lines, vines, scallops…)</summary>
             <div class="row">
               <label class="f">Where<select id="bdWhere">
-                <option value="edge">Around the edge of the design</option>
-                <option value="shapeOut">Around my stitches (follows any shape)</option>
+                <option value="aroundSquare" selected>A square around the design</option>
+                <option value="aroundRect">A rectangle around the design</option>
+                <option value="aroundCircle">A circle around the design</option>
+                <option value="aroundOval">An oval around the design</option>
+                <option value="edge">Along the edge of the design frame</option>
+                <option value="shapeOut">Hugging my stitches (follows their shape)</option>
                 <option value="shapeIn">Just inside the edge of my stitches</option>
                 <option value="outlineIn">Inside the outline (circle, oval, egg, box)</option>
                 <option value="outlineOut">Outside the outline</option>
@@ -761,7 +765,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <div class="stripeCols" id="bdCols"></div>
             <label class="tog"><input type="checkbox" id="bdKeep"> <span>Don't cover stitches that are already there</span></label>
             <div class="row"><button class="btn small" id="bdGo">Add border</button></div>
-            <p class="hint"><b>Around my stitches</b> follows the outline of whatever you've stitched (a stocking, a heart, letters), leaving the space you set. The design frame grows if the border needs room. <b>Outline</b> choices use the Outline shape above. Undo takes the whole border back, so try a few.</p>
+            <p class="hint"><b>Square, rectangle, circle or oval</b> are sized to fit around everything you've stitched, with the space you set. <b>Hugging my stitches</b> follows the outline of whatever you've stitched (a stocking, a heart, letters), leaving the space you set. The design frame grows if the border needs room. <b>Outline</b> choices use the Outline shape above. Undo takes the whole border back, so try a few.</p>
           </details>
           <div class="shapes" id="shapeBox" hidden>
             <div class="shapeGrid" id="shapeGrid"></div>
@@ -1482,7 +1486,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-z";
+const APP_VERSION = "2026.12.09-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -6864,6 +6868,23 @@ function drawAlongBorder(style, o) {
   }
   return cnt;
 }
+// A square, rectangle, circle or oval just big enough to hold every stitched cell (cell corners included).
+function aroundMask(d, where, pad = 0) {
+  const sm = shapeMask(d), w = d.w, h = d.h, m = new Uint8Array(w * h);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sm[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return m;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  if (where === "aroundRect" || where === "aroundSquare") {
+    let hx = (x1 - x0) / 2 + pad, hy = (y1 - y0) / 2 + pad; if (where === "aroundSquare") hx = hy = Math.max(hx, hy);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Math.abs(x - cx) <= hx + 0.01 && Math.abs(y - cy) <= hy + 0.01) m[y * w + x] = 1;
+    return m;
+  }
+  // Circle: radius reaches the farthest stitch. Oval: the design box's shape, scaled until every stitch is inside.
+  const a0 = where === "aroundCircle" ? 1 : Math.max(1, (x1 - x0 + 1) / 2), b0 = where === "aroundCircle" ? 1 : Math.max(1, (y1 - y0 + 1) / 2);
+  let k = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (sm[y * w + x]) k = Math.max(k, Math.hypot((Math.abs(x - cx) + 0.5) / a0, (Math.abs(y - cy) + 0.5) / b0));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Math.hypot((x - cx) / a0, (y - cy) / b0) <= k) m[y * w + x] = 1;
+  return m;
+}
 function addBorder() {
   let d = S.design; if (!d) return;
   const where = $("bdWhere").value, style = $("bdStyle").value, cols = S.border.cols.slice();
@@ -6871,13 +6892,16 @@ function addBorder() {
   let P = Math.max(2, Math.round(+$("bdRep").value || 8));
   if (!cols.length) { toast("Tap at least one color for the border."); return; }
   if (style === "vine" && W < 4) toast("Tip: vines look best 5 or more stitches wide.", 4000);
-  const outside = where === "shapeOut" || where === "outlineOut", useGuide = where.startsWith("outline");
+  const around = where.startsWith("around"), outside = around || where === "shapeOut" || where === "outlineOut", useGuide = where.startsWith("outline");
+  // Squares and rectangles keep sharp corners: the band is drawn inside a box that already includes the space and width.
+  const rectAround = where === "aroundSquare" || where === "aroundRect";
   if (useGuide && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on now (blue on the design). Pick its shape and size in Outline above, then tap Add border again.", 7000); return; }
   pushUndo(); S.edited = true;
   // Mask of the shape the border follows (design coordinates).
   const mk = () => { const m = new Uint8Array(d.w * d.h);
     if (where === "edge") m.fill(1);
     else if (useGuide) { S.guide.cache = null; const g = guideCells(); for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (g.inside(x, y)) m[y * d.w + x] = 1; }
+    else if (around) m.set(aroundMask(d, where));
     else m.set(shapeMask(d));
     return m; };
   let m = mk();
@@ -6894,6 +6918,11 @@ function addBorder() {
       setDesign(d.pal, px, NW, NH, true, (d.sx || 0) + deficit, (d.sy || 0) + deficit); d = S.design; grew = deficit; m = mk();
     }
   }
+  const w = d.w, h = d.h;
+  if (rectAround) return finishBorder({ d, m: aroundMask(d, where, gap + W), outside: false, gap: 0, W, P, style, cols, keep, grew });
+  return finishBorder({ d, m, outside, gap, W, P, style, cols, keep, grew });
+}
+function finishBorder({ d, m, outside, gap, W, P, style, cols, keep, grew }) {
   const w = d.w, h = d.h;
   const dist = outside ? chamferDist(w, h, (x, y) => m[y * w + x] === 1, false) : chamferDist(w, h, (x, y) => m[y * w + x] === 0, true);
   const sAt = i => dist[i] - gap, inBand = i => (outside ? !m[i] : m[i]) && dist[i] > gap + 0.01 && dist[i] <= gap + W + 0.01;
