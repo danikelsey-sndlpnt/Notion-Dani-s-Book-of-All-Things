@@ -445,3 +445,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.09-c
 - **Bookmarks**: borders can be a bookmark around the design, with a pointed end or a ribbon (notched) end. The Outline also has Bookmark (pointed end) and Bookmark (ribbon end) shapes, starting at the 1 × 6 in bookmark finish, so stripes and borders work inside a bookmark too.
 - Borders that need room grow the design area only on the sides that need it (a bookmark point adds room at the bottom only).
+
+### 2026.12.09-d
+- Bookmark borders are long rectangles now: pick the size (1 × 6, 1.5 × 6, 2 × 6, 2 × 7, 2.5 × 7, 2.5 × 8, 3 × 8 in, or fitted to the design at 3 times as tall as wide) and the bottom end (square, pointed or ribbon). If the design is bigger than the inside of the bookmark it says so and stitches nothing.

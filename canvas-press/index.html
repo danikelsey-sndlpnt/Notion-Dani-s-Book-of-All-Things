@@ -738,8 +738,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
                 <option value="aroundRect">A rectangle around the design</option>
                 <option value="aroundCircle">A circle around the design</option>
                 <option value="aroundOval">An oval around the design</option>
-                <option value="aroundBook">A bookmark around the design (pointed end)</option>
-                <option value="aroundRibbon">A bookmark around the design (ribbon end)</option>
+                <option value="aroundBook">A bookmark around the design</option>
                 <option value="edge">Along the edge of the design frame</option>
                 <option value="shapeOut">Hugging my stitches (follows their shape)</option>
                 <option value="shapeIn">Just inside the edge of my stitches</option>
@@ -757,6 +756,14 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
                 <option value="scallop">Scallops</option>
                 <option value="vine">Vine with leaves</option>
               </select></label>
+            </div>
+            <div class="row" id="bdBookRow" hidden>
+              <label class="f">Bookmark size<select id="bdBookSize">
+                <option value="fit">Fit my design (3 times as tall as wide)</option>
+                <option value="1x6">1 × 6 in</option><option value="1.5x6">1.5 × 6 in</option><option value="2x6" selected>2 × 6 in</option>
+                <option value="2x7">2 × 7 in</option><option value="2.5x7">2.5 × 7 in</option><option value="2.5x8">2.5 × 8 in</option><option value="3x8">3 × 8 in</option>
+              </select></label>
+              <label class="f">Bottom end<select id="bdBookEnd"><option value="square" selected>Square</option><option value="pointed">Pointed</option><option value="ribbon">Ribbon (notched)</option></select></label>
             </div>
             <div class="row">
               <label class="f">Width (stitches)<input type="number" id="bdW" min="1" max="30" step="1" value="2" inputmode="numeric"></label>
@@ -1488,7 +1495,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-c";
+const APP_VERSION = "2026.12.09-d";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -6880,11 +6887,17 @@ function aroundMask(d, where, pad = 0) {
   let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sm[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   if (x1 < 0) return m;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  if (where === "aroundBook" || where === "aroundRibbon") {
-    const hx = (x1 - x0) / 2 + pad, hy = (y1 - y0) / 2 + pad, tip = Math.max(2, hx), yb = cy + hy;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = Math.abs(x - cx), dy = y - cy; if (dx > hx + 0.01 || dy < -hy - 0.01) continue;
-      if (y <= yb + 0.01) { m[y * w + x] = 1; continue; } const f = (y - yb) / tip; if (f > 1) continue;
-      if (where === "aroundBook" ? dx <= hx * (1 - f) + 0.01 : dx >= hx * f - 0.01) m[y * w + x] = 1; }
+  if (where === "aroundBook") {
+    // A long rectangle: the size you pick (or 3 times as tall as it is wide, fitted to the design), with a square,
+    // pointed or ribbon (notched) bottom end.
+    const size = $("bdBookSize").value, end = $("bdBookEnd").value;
+    let hx, Ht;
+    if (size === "fit") { hx = (x1 - x0) / 2 + pad; Ht = Math.max((y1 - y0) + 2 * pad + (end === "square" ? 0 : hx), 6 * hx); }
+    else { const [wi, hi] = size.split("x").map(Number); hx = (Math.round(wi * S.mesh) - 1) / 2; Ht = Math.round(hi * S.mesh) - 1; }
+    const top = Math.round(cy - Ht / 2), tip = end === "square" ? 0 : hx, ys = top + Ht - tip;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = Math.abs(x - cx); if (dx > hx + 0.01 || y < top || y > top + Ht) continue;
+      if (y <= ys + 0.01) { m[y * w + x] = 1; continue; } const f = (y - ys) / tip;
+      if (end === "pointed" ? dx <= hx * (1 - f) + 0.01 : dx >= hx * f - 0.01) m[y * w + x] = 1; }
     return m;
   }
   if (where === "aroundRect" || where === "aroundSquare") {
@@ -6905,9 +6918,16 @@ function addBorder() {
   let P = Math.max(2, Math.round(+$("bdRep").value || 8));
   if (!cols.length) { toast("Tap at least one color for the border."); return; }
   if (style === "vine" && W < 4) toast("Tip: vines look best 5 or more stitches wide.", 4000);
+  // A bookmark of a set size has to hold the design inside its border and space.
+  if (where === "aroundBook" && $("bdBookSize").value !== "fit") {
+    const sm = shapeMask(d); let a = d.w, b = d.h, c = -1, e = -1; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (sm[y * d.w + x]) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); e = Math.max(e, y); }
+    const [wi, hi] = $("bdBookSize").value.split("x").map(Number), tipH = $("bdBookEnd").value === "square" ? 0 : Math.round(wi * S.mesh) / 2;
+    const inW = Math.round(wi * S.mesh) - 2 * (gap + W), inH = Math.round(hi * S.mesh) - 2 * (gap + W) - tipH, bw = c - a + 1, bh = e - b + 1;
+    if (c >= 0 && (bw > inW || bh > inH)) { toast(`Your design is ${bw} × ${bh} stitches (${(bw / S.mesh).toFixed(2)} × ${(bh / S.mesh).toFixed(2)} in), but the inside of a ${wi} × ${hi} in bookmark with this border is only ${Math.max(0, inW)} × ${Math.max(0, Math.round(inH))} stitches. Pick a bigger bookmark, a thinner border or less space, or make the design smaller (Canvas and size).`, 9000); return; }
+  }
   const around = where.startsWith("around"), outside = around || where === "shapeOut" || where === "outlineOut", useGuide = where.startsWith("outline");
   // Squares and rectangles keep sharp corners: the band is drawn inside a box that already includes the space and width.
-  const rectAround = where === "aroundSquare" || where === "aroundRect" || where === "aroundBook" || where === "aroundRibbon";
+  const rectAround = where === "aroundSquare" || where === "aroundRect" || where === "aroundBook";
   if (useGuide && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on now (blue on the design). Pick its shape and size in Outline above, then tap Add border again.", 7000); return; }
   pushUndo(); S.edited = true;
   // Mask of the shape the border follows (design coordinates).
@@ -6925,7 +6945,7 @@ function addBorder() {
     let ext;
     if (around) {
       // Measure the finished shape on a roomy copy, so the size isn't cut short by the current frame.
-      const E = gap + W + Math.ceil(Math.max(d.w, d.h) / 2) + 4, TW = d.w + 2 * E, TH = d.h + 2 * E, tp = new Int16Array(TW * TH).fill(-1);
+      const E = Math.min(400, gap + W + Math.ceil(Math.max(d.w, d.h, where === "aroundBook" ? 8 * S.mesh : 0) * 1.6) + 4), TW = d.w + 2 * E, TH = d.h + 2 * E, tp = new Int16Array(TW * TH).fill(-1);
       for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) tp[(y + E) * TW + x + E] = d.px[y * d.w + x];
       const tm = aroundMask({ w: TW, h: TH, px: tp, pal: d.pal }, where, rectAround ? gap + W : 0), add = rectAround ? 0 : gap + W;
       let a = TW, b = TH, c = -1, e = -1; for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (tm[y * TW + x]) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); e = Math.max(e, y); }
@@ -6989,7 +7009,8 @@ function finishBorder({ d, m, outside, gap, W, P, style, cols, keep, grew }) {
   else for (const i of band) { const k = borderColorAt(style, T[i] || 0, sAt(i), W, P, ids.length); if (k === null) continue; if (keep && d.px[i] >= 0) continue; d.px[i] = ids[k % ids.length]; n++; }
   designDirty(); if (S.guide) S.guide.cache = null; renderView(); if (grew) fitView();
   const nm = $("bdStyle").selectedOptions[0].text.toLowerCase();
-  toast(`Added a ${nm} border (${n} stitches).` + (grew ? ` The design area grew (up to ${grew} stitch${grew > 1 ? "es" : ""} on a side) to make room.` : "") + " Undo takes it back.", 6000);
+  const fitNote = "";
+  toast(`Added a ${nm} border (${n} stitches).` + fitNote + (grew ? ` The design area grew (up to ${grew} stitch${grew > 1 ? "es" : ""} on a side) to make room.` : "") + " Undo takes it back.", 6000);
 }
 function guideStitch() {
   const g = guideCells(), d = S.design; if (!g) return;
@@ -9148,6 +9169,7 @@ document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const
 $("guideStitch").onclick = guideStitch;
 $("stripeGo").onclick = guideStripes;
 $("bdGo").onclick = addBorder;
+$("bdWhere").addEventListener("change", e => { $("bdBookRow").hidden = e.target.value !== "aroundBook"; });
 $("bdWhere").onchange = e => { if (e.target.value.startsWith("outline") && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on (blue on the design). Set its shape and size in Outline above.", 5000); } };
 // Outline button / tiles: turn the shape guide on with that shape and bring its controls into view.
 function openOutline(shape) {
