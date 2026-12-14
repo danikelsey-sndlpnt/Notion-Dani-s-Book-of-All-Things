@@ -441,3 +441,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.09-b
 - Square and rectangle borders around the design keep sharp corners.
+
+### 2026.12.09-c
+- **Bookmarks**: borders can be a bookmark around the design, with a pointed end or a ribbon (notched) end. The Outline also has Bookmark (pointed end) and Bookmark (ribbon end) shapes, starting at the 1 × 6 in bookmark finish, so stripes and borders work inside a bookmark too.
+- Borders that need room grow the design area only on the sides that need it (a bookmark point adds room at the bottom only).
