@@ -432,3 +432,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.08-y
 - **Suggested colors** under your color list: for the selected color, DMC threads that go with it. Lighter and darker shades, colors that go with it (opposite on the color wheel, next to it, a third of the way round), and neutrals. Threads already in the design are skipped. Tap a suggestion to add it and paint with it.
+
+### 2026.12.08-z
+- **Borders** (Edit stitches): Solid line, Double line, Dashes / color blocks, Dots, Candy stripe, Checkerboard, Rickrack, Scallops and Vine with leaves. Put one around the edge of the design, around your stitches (follows any shape, so a stocking or heart gets a border that hugs it), just inside the edge of your stitches, or inside or outside the Outline (circle, oval, egg, box). Set the width, the space from the edge and how often the pattern repeats; tap colors in order (Bare leaves gaps). The design frame grows if an outside border needs room. One Undo takes it back.

@@ -257,6 +257,9 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .suggest .sr button:hover, .suggest .sr button:focus { border-color: var(--accent, #e0007a); outline: none; }
 .guidebox { margin: 4px 0 8px; border-radius: 12px; transition: box-shadow .3s; }
 .guidebox.flash { box-shadow: 0 0 0 3px var(--accent); }
+.borderbox { margin: 8px 0; border: 1px solid var(--line, #ddd); border-radius: 12px; padding: 10px 12px; }
+.borderbox summary { cursor: pointer; font: 700 14px var(--body); }
+.borderbox[open] summary { margin-bottom: 8px; }
 .stripebox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #ddd); }
 .stripebox h4 { margin: 0 0 6px; font-size: 14px; }
 .stripeCols { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
@@ -778,6 +781,39 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
               </div>
             </div>
           </div>
+          <details class="borderbox" id="borderBox">
+            <summary>Borders (lines, vines, scallops…)</summary>
+            <div class="row">
+              <label class="f">Where<select id="bdWhere">
+                <option value="edge">Around the edge of the design</option>
+                <option value="shapeOut">Around my stitches (follows any shape)</option>
+                <option value="shapeIn">Just inside the edge of my stitches</option>
+                <option value="outlineIn">Inside the outline (circle, oval, egg, box)</option>
+                <option value="outlineOut">Outside the outline</option>
+              </select></label>
+              <label class="f">Style<select id="bdStyle">
+                <option value="line">Solid line</option>
+                <option value="double">Double line</option>
+                <option value="dashes">Dashes / color blocks</option>
+                <option value="dots">Dots</option>
+                <option value="candy">Candy stripe</option>
+                <option value="checker">Checkerboard</option>
+                <option value="rickrack">Rickrack (zigzag)</option>
+                <option value="scallop">Scallops</option>
+                <option value="vine">Vine with leaves</option>
+              </select></label>
+            </div>
+            <div class="row">
+              <label class="f">Width (stitches)<input type="number" id="bdW" min="1" max="30" step="1" value="2" inputmode="numeric"></label>
+              <label class="f">Space from the edge (stitches)<input type="number" id="bdGap" min="0" max="30" step="1" value="1" inputmode="numeric"></label>
+              <label class="f">Repeat every (stitches)<input type="number" id="bdRep" min="2" max="60" step="1" value="8" inputmode="numeric"></label>
+            </div>
+            <p class="hint" style="margin:6px 0 4px">Colors, in order (tap to add, tap again to take out). Vine: 1 stem, 2 leaves, 3 berries. Bare leaves gaps.</p>
+            <div class="stripeCols" id="bdCols"></div>
+            <label class="tog"><input type="checkbox" id="bdKeep"> <span>Don't cover stitches that are already there</span></label>
+            <div class="row"><button class="btn small" id="bdGo">Add border</button></div>
+            <p class="hint"><b>Around my stitches</b> follows the outline of whatever you've stitched (a stocking, a heart, letters), leaving the space you set. The design frame grows if the border needs room. <b>Outline</b> choices use the Outline shape above. Undo takes the whole border back, so try a few.</p>
+          </details>
           <div class="shapes" id="shapeBox" hidden>
             <div class="shapeGrid" id="shapeGrid"></div>
             <input type="file" id="logoFile" accept="image/*" hidden>
@@ -1497,7 +1533,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.08-y";
+const APP_VERSION = "2026.12.08-z";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2075,7 +2111,7 @@ function renderPalette() {
     qp.appendChild(b);
   });
   renderColorToggles(counts);
-  renderSuggest();
+  renderSuggest(); renderBorderCols();
   const sb = $("selbox"); sb.textContent = "";
   if (!d.pal.length) { sb.innerHTML = `<span class="hint">No colors yet. Add one below.</span>`; return; }
   const c = d.pal[S.sel] || d.pal[0], dm = threadOf(c);
@@ -5584,7 +5620,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -6860,6 +6896,176 @@ function guideStripes() {
   if (ring) { const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]), v = slot(hex(col)); for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) continue; d.px[Y * d.w + X] = v; o++; } }
   designDirty(); S.guide.cache = null; guideInfo(); renderView();
   toast(`Filled the ${S.guide.shape} with ${cols.length}-color stripes (${n} stitches` + (onlyName ? `, over ${onlyName} only` : "") + ")" + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 7000);
+}
+/* ---- Borders: lines, dots, scallops, vines… around the edge, an outline, or any stitched shape ---- */
+// A band of cells W wide is found with a distance map (chamfer 3-4). Each band cell gets s (1 = the side nearest the edge
+// it follows, up to W) and t (how far along the border it is, from walking the band's first row of cells), and the style
+// turns (t, s) into a color.
+S.border = { cols: [] };
+function renderBorderCols() {
+  const box = $("bdCols"), d = S.design; if (!box || !d) return;
+  const have = new Set(d.pal.map(hex)); S.border.cols = S.border.cols.filter(c => c === "bare" || have.has(c));
+  if (!S.border.cols.length && d.pal[S.sel]) S.border.cols = [hex(d.pal[S.sel])];
+  box.textContent = "";
+  const add = (key, bg, label, cls) => {
+    const b = document.createElement("button"); b.type = "button"; if (cls) b.className = cls; if (bg) b.style.background = bg;
+    const at = S.border.cols.indexOf(key); b.setAttribute("aria-pressed", at >= 0); b.setAttribute("aria-label", label + (at >= 0 ? `, color ${at + 1}` : "")); b.title = label;
+    if (cls === "bare") b.append("Bare");
+    if (at >= 0) { const n = document.createElement("span"); n.className = "n"; n.textContent = at + 1; b.appendChild(n); }
+    b.onclick = () => { const i = S.border.cols.indexOf(key); if (i >= 0) S.border.cols.splice(i, 1); else S.border.cols.push(key); renderBorderCols(); };
+    box.appendChild(b);
+  };
+  d.pal.forEach(c => add(hex(c), hex(c), `${dmcLabel(threadOf(c))} ${threadOf(c)[1]}`));
+  add("bare", "", "Bare canvas (no stitches)", "bare");
+}
+// Distance (in stitches) from every cell to the nearest source cell; outside the frame counts as a source when edgeSrc.
+function chamferDist(w, h, isSrc, edgeSrc) {
+  const W = w + 2, H = h + 2, D = new Float32Array(W * H).fill(1e9);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const inF = x > 0 && y > 0 && x <= w && y <= h; if (inF ? isSrc(x - 1, y - 1) : edgeSrc) D[y * W + x] = 0; }
+  const A = 3, B = 4;
+  for (let y = 1; y < H; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; let v = D[i]; v = Math.min(v, D[i - 1] + A, D[i - W] + A, D[i - W - 1] + B, D[i - W + 1] + B); D[i] = v; }
+  for (let y = H - 2; y >= 0; y--) for (let x = W - 2; x >= 1; x--) { const i = y * W + x; let v = D[i]; v = Math.min(v, D[i + 1] + A, D[i + W] + A, D[i + W + 1] + B, D[i + W - 1] + B); D[i] = v; }
+  const out = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = D[(y + 1) * W + x + 1] / 3; return out;
+}
+// Stitched shape with its holes filled (white counts as bare, so a white background doesn't hide the shape).
+function shapeMask(d) {
+  const ink = d.pal.map(isInk), m = new Uint8Array(d.w * d.h); for (let i = 0; i < m.length; i++) m[i] = d.px[i] >= 0 && ink[d.px[i]] ? 1 : 0;
+  const seen = new Uint8Array(m.length), q = [];
+  for (let x = 0; x < d.w; x++) for (const y of [0, d.h - 1]) { const i = y * d.w + x; if (!m[i] && !seen[i]) { seen[i] = 1; q.push(i); } }
+  for (let y = 0; y < d.h; y++) for (const x of [0, d.w - 1]) { const i = y * d.w + x; if (!m[i] && !seen[i]) { seen[i] = 1; q.push(i); } }
+  while (q.length) { const i = q.pop(), x = i % d.w, y = (i / d.w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) continue; const j = Y * d.w + X; if (!m[j] && !seen[j]) { seen[j] = 1; q.push(j); } } }
+  for (let i = 0; i < m.length; i++) if (!m[i] && !seen[i]) m[i] = 1;
+  return m;
+}
+function borderColorAt(style, t, s, W, P, n) {
+  const mid = (W + 1) / 2, x = ((t % P) + P) % P / P, k = Math.floor(t / P);
+  switch (style) {
+    case "line": return 0;
+    case "double": return W < 3 ? 0 : (s <= 1.01 || s > W - 1 + 0.01) ? 0 : n > 1 ? 1 : null;
+    case "dashes": return Math.floor(t / Math.max(1, P / 2)) % n;
+    case "dots": { const r = Math.max(0.55, Math.min(W, P / 2) / 2); return Math.abs(x * P - P / 2) < r && Math.abs(s - mid) < r ? (n > 1 ? ((k % n) + n) % n : 0) : null; }
+    case "candy": return ((Math.floor((t + s) / Math.max(1, P / 2)) % n) + n) % n;
+    case "checker": { const q = Math.max(1, Math.round(W / 2)), c = Math.floor(t / q) + Math.floor((s - 1) / q); return c % 2 ? (n > 1 ? 1 : null) : 0; }
+    case "rickrack": { if (W < 2) return 0; const tg = 1 + (W - 1) * (1 - Math.abs(2 * x - 1)); return Math.abs(s - tg) <= 0.75 ? 0 : null; }
+    case "scallop": { const hgt = W * Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 2)); return s <= hgt + 0.3 ? 0 : (n > 1 && s <= 1.01 ? 1 : null); }
+    case "vine": {
+      const amp = Math.max(0.5, (W - 1) / 2 * 0.45), stem = mid + amp * Math.sin(2 * Math.PI * t / P);
+      if (Math.abs(s - stem) <= 0.6) return 0;
+      const half = Math.round(t / (P / 2) - 0.5), tk = P / 4 + half * P / 2, side = Math.sin(2 * Math.PI * tk / P) > 0 ? -1 : 1;
+      const sl = mid + side * Math.max(1, W * 0.28), a = Math.max(1.2, P * 0.17), b = Math.max(0.8, W * 0.17);
+      if (((t - tk) / a) ** 2 + ((s - sl) / b) ** 2 <= 1) return n > 1 ? 1 : 0;
+      if (n > 2) { const tz = Math.round(t / (P / 2)) * (P / 2), zs = Math.round(tz / (P / 2)) % 2 ? 1 : -1; if (Math.abs(t - tz) < 0.8 && Math.abs(s - (mid + zs * (amp + 1.3))) < 0.8) return 2; }
+      return null;
+    }
+  }
+  return 0;
+}
+// Dots and vines are drawn as real curves along the border: a point at distance t along the first row, pushed in by
+// depth along the border's normal, so they stay smooth on curved and irregular shapes.
+function drawAlongBorder(style, o) {
+  const { order, T, dist, inBand, w, h, W, P, gap, ids, keep, d } = o, n = ids.length, mid = (W + 1) / 2;
+  const ts = order.map(i => T[i]), tmax = ts[ts.length - 1];
+  const at = t => { let lo = 0, hi = ts.length - 1; if (t < ts[0] || t > tmax) return null;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; }
+    const a = order[lo], b = order[hi], span = ts[hi] - ts[lo]; if (span > 3) return null;
+    const f = span ? (t - ts[lo]) / span : 0; return [a % w + f * (b % w - a % w), ((a / w) | 0) + f * (((b / w) | 0) - ((a / w) | 0))]; };
+  const dAt = (x, y) => { const X = Math.round(x), Y = Math.round(y); return X < 0 || Y < 0 || X >= w || Y >= h ? -1 : dist[Y * w + X]; };
+  const frame = t => { const p = at(t); if (!p) return null; const a = at(t - 2) || p, b = at(t + 2) || p; let tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty);
+    if (L < 1e-6) return null; tx /= L; ty /= L; let nx = -ty, ny = tx; if (dAt(p[0] + nx * 1.5, p[1] + ny * 1.5) < dAt(p[0] - nx * 1.5, p[1] - ny * 1.5)) { nx = -nx; ny = -ny; }
+    return { p, tx, ty, nx, ny }; };
+  const done = new Set(); let cnt = 0;
+  const paintIf = (test, cx, cy, R, k) => { const x0 = Math.floor(cx - R - 1), x1 = Math.ceil(cx + R + 1), y0 = Math.floor(cy - R - 1), y1 = Math.ceil(cy + R + 1);
+    for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) { const i = y * w + x; if (!inBand(i) || !test(x, y)) continue; if (keep && d.px[i] >= 0 && !done.has(i)) continue; d.px[i] = ids[k % n]; if (!done.has(i)) { done.add(i); cnt++; } } };
+  if (style === "dots") {
+    const r = Math.max(0.6, Math.min(W, P / 2) / 2);
+    for (let k = 0, t = P / 2; t <= tmax; k++, t += P) { const f = frame(t); if (!f) continue; const cx = f.p[0] + f.nx * (mid - 1), cy = f.p[1] + f.ny * (mid - 1); paintIf((x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r, cx, cy, r, n > 1 ? k : 0); }
+    return cnt;
+  }
+  const amp = Math.max(0.5, (W - 1) / 2 * 0.5);
+  for (let t = 0; t <= tmax; t += 0.25) { const f = frame(t); if (!f) continue; const sd = mid + amp * Math.sin(2 * Math.PI * t / P), cx = f.p[0] + f.nx * (sd - 1), cy = f.p[1] + f.ny * (sd - 1); paintIf((x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= 0.36, cx, cy, 0.6, 0); }
+  const a = Math.max(1.3, P * 0.2), b = Math.max(0.7, Math.min(1.4, W * 0.16));
+  for (let k = 0, tk = P / 4; tk <= tmax; k++, tk += P / 2) {
+    const f = frame(tk); if (!f) continue; const side = Math.sin(2 * Math.PI * tk / P) > 0 ? -1 : 1;
+    // A leaf grows from the stem toward the open side, angled a little along the vine.
+    const sd = mid + side * Math.max(1, (W - 1) * 0.3), cx = f.p[0] + f.nx * (sd - 1) + f.tx * a * 0.35, cy = f.p[1] + f.ny * (sd - 1) + f.ty * a * 0.35;
+    const ang = side * 0.5, ux = f.tx * Math.cos(ang) + f.nx * Math.sin(ang), uy = f.ty * Math.cos(ang) + f.ny * Math.sin(ang);
+    paintIf((x, y) => { const dx = x - cx, dy = y - cy, u = dx * ux + dy * uy, v = -dx * uy + dy * ux; return (u / a) ** 2 + (v / b) ** 2 <= 1; }, cx, cy, a, n > 1 ? 1 : 0);
+    if (n > 2) { const tb = tk + P / 4, g = frame(tb); if (g) { const sb = mid - side * (amp + 1.2), bx = g.p[0] + g.nx * (sb - 1), by = g.p[1] + g.ny * (sb - 1); paintIf((x, y) => (x - bx) ** 2 + (y - by) ** 2 <= 0.5, bx, by, 0.8, 2); } }
+  }
+  return cnt;
+}
+function addBorder() {
+  let d = S.design; if (!d) return;
+  const where = $("bdWhere").value, style = $("bdStyle").value, cols = S.border.cols.slice();
+  const W = Math.max(1, Math.round(+$("bdW").value || 2)), gap = Math.max(0, Math.round(+$("bdGap").value || 0)), keep = $("bdKeep").checked;
+  let P = Math.max(2, Math.round(+$("bdRep").value || 8));
+  if (!cols.length) { toast("Tap at least one color for the border."); return; }
+  if (style === "vine" && W < 4) toast("Tip: vines look best 5 or more stitches wide.", 4000);
+  const outside = where === "shapeOut" || where === "outlineOut", useGuide = where.startsWith("outline");
+  if (useGuide && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on now (blue on the design). Pick its shape and size in Outline above, then tap Add border again.", 7000); return; }
+  pushUndo(); S.edited = true;
+  // Mask of the shape the border follows (design coordinates).
+  const mk = () => { const m = new Uint8Array(d.w * d.h);
+    if (where === "edge") m.fill(1);
+    else if (useGuide) { S.guide.cache = null; const g = guideCells(); for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (g.inside(x, y)) m[y * d.w + x] = 1; }
+    else m.set(shapeMask(d));
+    return m; };
+  let m = mk();
+  if (!m.some(v => v)) { toast(useGuide ? "The outline isn't on the design. Move it onto the design first." : "There are no stitches to put a border around yet."); return; }
+  // Outside borders need room around the shape: grow the frame evenly if they'd run off the edge.
+  let grew = 0;
+  if (outside) {
+    let x0 = d.w, y0 = d.h, x1 = -1, y1 = -1; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (m[y * d.w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const need = gap + W + 1, deficit = Math.max(0, need - x0, need - y0, need - (d.w - 1 - x1), need - (d.h - 1 - y1));
+    if (deficit > 0 && d.w + 2 * deficit <= 400 && d.h + 2 * deficit <= 400) {
+      const NW = d.w + 2 * deficit, NH = d.h + 2 * deficit, px = new Int16Array(NW * NH).fill(-1);
+      for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) px[(y + deficit) * NW + x + deficit] = d.px[y * d.w + x];
+      if (useGuide) { S.guide.cache = null; }
+      setDesign(d.pal, px, NW, NH, true, (d.sx || 0) + deficit, (d.sy || 0) + deficit); d = S.design; grew = deficit; m = mk();
+    }
+  }
+  const w = d.w, h = d.h;
+  const dist = outside ? chamferDist(w, h, (x, y) => m[y * w + x] === 1, false) : chamferDist(w, h, (x, y) => m[y * w + x] === 0, true);
+  const sAt = i => dist[i] - gap, inBand = i => (outside ? !m[i] : m[i]) && dist[i] > gap + 0.01 && dist[i] <= gap + W + 0.01;
+  // First row of the band (touching the gap side), walked in order to measure distance along the border.
+  const ring = new Set(), band = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!inBand(i)) continue; band.push(i);
+    let first = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) { if (!outside) first = gap === 0; continue; } const j = Y * w + X; if (!inBand(j) && (outside ? (m[j] || dist[j] <= gap + 0.01) : (!m[j] || dist[j] <= gap + 0.01))) first = true; }
+    if (first) ring.add(i); }
+  if (!band.length) { toast("There's no room for that border. Try a smaller width or space, or make room around the design."); return; }
+  if (!ring.size) band.forEach(i => ring.add(i));
+  const T = new Float32Array(w * h).fill(NaN), left = new Set(ring), order = [];
+  let t = 0, cur = [...left].sort((a, b) => a - b)[0], dir = [1, 0], segStart = 0, longest = 0, closedLen = 0;
+  while (left.size) {
+    left.delete(cur); T[cur] = t; order.push(cur);
+    const x = cur % w, y = (cur / w) | 0; let best = -1, bs = Infinity, bd = null;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (!left.has(j)) continue;
+      const turn = Math.acos(Math.max(-1, Math.min(1, (dx * dir[0] + dy * dir[1]) / Math.hypot(dx, dy) / Math.hypot(dir[0], dir[1])))) + (dx && dy ? 0.05 : 0); if (turn < bs) { bs = turn; best = j; bd = [dx, dy]; } }
+    if (best >= 0) { t += Math.hypot(bd[0], bd[1]); dir = bd; cur = best; continue; }
+    if (!left.size) break;
+    let nb = -1, nd = Infinity; for (const j of left) { const dd = Math.hypot(j % w - x, ((j / w) | 0) - y); if (dd < nd) { nd = dd; nb = j; } }
+    if (nd > 3) { const segLen = t - segStart; if (segLen > longest) { longest = segLen; const s0 = order[0]; closedLen = Math.hypot(s0 % w - x, ((s0 / w) | 0) - y) <= 2 ? segLen : 0; } t += P; segStart = t; }
+    else t += nd;
+    cur = nb;
+  }
+  { const segLen = t - segStart; if (segLen > longest) { longest = segLen; const e = order[order.length - 1], s0 = order[order.findIndex(i => T[i] >= segStart)]; closedLen = s0 !== undefined && Math.hypot(s0 % w - e % w, ((s0 / w) | 0) - ((e / w) | 0)) <= 2 ? segLen + 1 : 0; } }
+  // A closed loop gets a repeat that divides its length, so the pattern meets itself neatly.
+  if (closedLen > P) P = closedLen / Math.max(1, Math.round(closedLen / P));
+  // Every other band cell takes the distance-along of the nearest first-row cell.
+  // Straight steps first (so on a straight edge each cell takes the one right beside it), then diagonals for what's left.
+  const bandSet = new Set(band);
+  for (const nbrs of [[[1, 0], [-1, 0], [0, 1], [0, -1]], [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]]) {
+    const q = band.filter(i => !Number.isNaN(T[i])); let qi = 0;
+    while (qi < q.length) { const i = q[qi++], x = i % w, y = (i / w) | 0; for (const [dx, dy] of nbrs) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (bandSet.has(j) && Number.isNaN(T[j])) { T[j] = T[i]; q.push(j); } } }
+  }
+  const slot = c => { let v = d.pal.findIndex(p => hex(p) === c); if (v < 0) { d.pal.push(unhex(c)); v = d.pal.length - 1; } return v; };
+  const ids = cols.map(c => c === "bare" ? -1 : slot(c));
+  let n = 0;
+  if (style === "dots" || style === "vine") n = drawAlongBorder(style, { order, T, dist, inBand, w, h, W, P, gap, ids, keep, d });
+  else for (const i of band) { const k = borderColorAt(style, T[i] || 0, sAt(i), W, P, ids.length); if (k === null) continue; if (keep && d.px[i] >= 0) continue; d.px[i] = ids[k % ids.length]; n++; }
+  designDirty(); if (S.guide) S.guide.cache = null; renderView(); if (grew) fitView();
+  const nm = $("bdStyle").selectedOptions[0].text.toLowerCase();
+  toast(`Added a ${nm} border (${n} stitches).` + (grew ? ` The design grew by ${grew} stitch${grew > 1 ? "es" : ""} on each side to make room.` : "") + " Undo takes it back.", 6000);
 }
 function guideStitch() {
   const g = guideCells(), d = S.design; if (!g) return;
@@ -9015,6 +9221,8 @@ $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(
 document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const [a, c] = b.dataset.gmove.split(",").map(Number); S.guide.dx += a; S.guide.dy += c; guideChanged(); });
 $("guideStitch").onclick = guideStitch;
 $("stripeGo").onclick = guideStripes;
+$("bdGo").onclick = addBorder;
+$("bdWhere").onchange = e => { if (e.target.value.startsWith("outline") && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on (blue on the design). Set its shape and size in Outline above.", 5000); } };
 // Outline button / tiles: turn the shape guide on with that shape and bring its controls into view.
 function openOutline(shape) {
   if (shape) { $("guideShape").value = shape; S.guide.shape = shape; eggUpright(); guideShapeUI(); }
