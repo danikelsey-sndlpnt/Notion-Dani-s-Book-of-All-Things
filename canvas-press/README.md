@@ -448,3 +448,10 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.09-d
 - Bookmark borders are long rectangles now: pick the size (1 × 6, 1.5 × 6, 2 × 6, 2 × 7, 2.5 × 7, 2.5 × 8, 3 × 8 in, or fitted to the design at 3 times as tall as wide) and the bottom end (square, pointed or ribbon). If the design is bigger than the inside of the bookmark it says so and stitches nothing.
+
+### 2026.12.09-e
+- **Reads symbol charts whose symbols are text in the PDF** (one letter or sign per square, row and column numbers, and a thread key such as "X 310 Black 33" or "X DMC 321 / Red 1008 stitches").
+  - Each symbol is placed by its exact position, so blank squares stay blank and every color comes straight from the key's DMC number.
+  - A key symbol drawn as a picture instead of text (like a white dot) is found by looking for a mark in the squares with no text symbol.
+  - Each page with a chart is its own chart, so a multi-page PDF opens the "This PDF has N charts" picker.
+  - When the key lists stitch counts, they're checked; the message says when every color's count matches.

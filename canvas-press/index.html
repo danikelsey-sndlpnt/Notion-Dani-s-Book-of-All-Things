@@ -1495,7 +1495,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-d";
+const APP_VERSION = "2026.12.09-e";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3035,6 +3035,94 @@ async function readLabeledGridPdf(doc, texts) {
   const all = texts.join(" "), ct = all.match(/(\d{1,2})\s*ct\b/i) || all.match(/Fabric count:\s*(\d+)/i);
   return { w: w2, h: h2, ...compactPalette({ pal, px: out }), labeled: true, pagesUsed: keep.size, pages: doc.numPages, mesh: ct ? +ct[1] : null, dmcNamed: thread.length > 0 };
 }
+// Charts whose symbols are real text in the PDF (one letter or sign per square), with row and column numbers and a key
+// that names each symbol's DMC thread ("X 310 Black 33", "X DMC 321 / Red 1008 stitches"). Every symbol is placed by its
+// exact position, so blank squares stay blank. A key symbol that's drawn as a picture instead of text (a dot, say) is
+// found by looking for a mark in the squares that have no text symbol. Each page with such a chart is its own chart.
+async function readSymbolTextCharts(doc) {
+  const charts = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n), items = (await page.getTextContent()).items.filter(t => t.str.trim());
+    const it = items.map(t => { const s = t.str.trim(), h = t.height || 8; return { s, x: t.transform[4], w: t.width, h, cx: t.transform[4] + t.width / 2, cy: t.transform[5] + h * 0.35 }; });
+    const nums = it.filter(t => /^\d{1,3}$/.test(t.s)).map(t => ({ ...t, v: +t.s }));
+    // A line of numbers that counts squares: same height (columns) or same left/right/centre (rows), evenly spaced.
+    const fitLine = (g, key) => {
+      const by = new Map(); g.forEach(t => { if (!by.has(t.v)) by.set(t.v, t); }); const u = [...by.values()]; if (u.length < 3) return null;
+      const mv = u.reduce((a, t) => a + t.v, 0) / u.length, mp = u.reduce((a, t) => a + t[key], 0) / u.length;
+      let sxy = 0, sxx = 0; u.forEach(t => { sxy += (t.v - mv) * (t[key] - mp); sxx += (t.v - mv) ** 2; }); if (!sxx) return null;
+      const k = sxy / sxx, a = mp - k * mv; if (Math.abs(k) < 2) return null;
+      if (u.some(t => Math.abs(a + k * t.v - t[key]) > Math.abs(k) * 0.3)) return null;
+      return { a, k, n: u.length, max: Math.max(...u.map(t => t.v)) };
+    };
+    const best = (keyOf, key) => { const m = new Map(); nums.forEach(t => { for (const kk of keyOf(t)) (m.get(kk) || m.set(kk, []).get(kk)).push(t); }); let b = null; for (const g of m.values()) { const f = fitLine(g, key); if (f && (!b || f.n > b.n)) b = f; } return b; };
+    const col = best(t => ["y" + Math.round(t.cy)], "cx"), row = best(t => ["l" + Math.round(t.x), "r" + Math.round(t.x + t.w), "c" + Math.round(t.cx)], "cy");
+    if (!col || !row || col.k <= 0 || row.k >= 0 || Math.abs(col.k + row.k) / col.k > 0.15) continue;
+    const text = items.map(t => t.str).join(" "), st = text.match(/(\d{1,3})\s*[x×]\s*(\d{1,3})\s*stitch/i);
+    const W = st ? +st[1] : col.max, H = st ? +st[2] : row.max; if (W < 2 || H < 2 || W > 600 || H > 600) continue;
+    const K = col.k, cOf = t => Math.round((t.cx - col.a) / K), rOf = t => Math.round((t.cy - row.a) / row.k);
+    const inChart = t => { const c = (t.cx - col.a) / K, r = (t.cy - row.a) / row.k; return c > 0.5 && c < W + 0.5 && r > 0.5 && r < H + 0.5; };
+    const nearChart = t => { const c = (t.cx - col.a) / K, r = (t.cy - row.a) / row.k; return c > -6 && c < W + 7 && r > -6 && r < H + 7; };
+    // The key: lines outside the chart (row and column numbers left out).
+    const lines = [];
+    it.filter(t => !inChart(t) && !(/^\d{1,3}$/.test(t.s) && nearChart(t))).sort((a, b) => b.cy - a.cy || a.x - b.x).forEach(t => {
+      const L = lines.find(l => Math.abs(l.y - t.cy) < 3); if (L) L.t.push(t); else lines.push({ y: t.cy, t: [t] });
+    });
+    const key = [];
+    for (const L of lines) {
+      const s = L.t.sort((a, b) => a.x - b.x).map(t => t.s).join(" ").replace(/\s+/g, " ").trim();
+      const m = s.match(/^(\S)\s+(?:DMC\s*)?(B5200|BLANC|ECRU|WHITE|\d{2,4})\b(.*)$/i) || s.match(/^()DMC\s*(B5200|BLANC|ECRU|WHITE|\d{2,4})\b(.*)$/i);
+      if (!m) continue; const dm = dmcByCode(m[2]); if (!dm) continue;
+      const cnt = m[3].match(/(\d+)\s*(?:stitches)?\s*$/i);
+      key.push({ sym: m[1] || null, dm, count: cnt ? +cnt[1] : null });
+    }
+    if (!key.length) continue;
+    // The chart's text symbols, square by square.
+    const grid = new Array(W * H).fill(null); let placed = 0;
+    for (const t of it) {
+      if (!inChart(t)) continue;
+      const chars = t.s.replace(/\s+/g, ""); if (!chars.length) continue;
+      if (chars.length === 1) { const c = cOf(t), r = rOf(t); if (c >= 1 && c <= W && r >= 1 && r <= H) { grid[(r - 1) * W + c - 1] = chars; placed++; } continue; }
+      // A run of symbols in one piece of text ("A A A"): spread them evenly over its width.
+      const step = t.w / t.s.length; [...t.s].forEach((ch, i) => { if (/\s/.test(ch)) return; const c = Math.round((t.x + step * (i + 0.5) - col.a) / K), r = rOf(t); if (c >= 1 && c <= W && r >= 1 && r <= H) { grid[(r - 1) * W + c - 1] = ch; placed++; } });
+    }
+    const symKey = new Map(key.filter(k => k.sym).map(k => [k.sym, k]));
+    if (placed < 12 || !grid.some(g => g && symKey.has(g))) continue;
+    // Key symbols that never show up as text are drawn as pictures: look for a mark in the squares without text.
+    const missing = key.filter(k => !k.sym || !grid.includes(k.sym));
+    let drawn = null;
+    if (missing.length === 1 && grid.some(g => !g)) {
+      busy(true, `Reading chart ${charts.length + 1}…`, 0.2 + 0.7 * n / doc.numPages); await tick();
+      const vp = page.getViewport({ scale: 3 }), c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: x, viewport: vp }).promise;
+      const img = x.getImageData(0, 0, c.width, c.height).data; c.width = 1;
+      const IW = Math.round(vp.width), IH = Math.round(vp.height), lum = (X, Y) => { const i = (Math.min(IH - 1, Math.max(0, Math.round(Y))) * IW + Math.min(IW - 1, Math.max(0, Math.round(X)))) * 4; return 0.3 * img[i] + 0.59 * img[i + 1] + 0.11 * img[i + 2]; };
+      drawn = missing[0];
+      for (let r = 1; r <= H; r++) for (let q = 1; q <= W; q++) {
+        const i = (r - 1) * W + q - 1; if (grid[i]) continue;
+        const [X, Y] = vp.convertToViewportPoint(col.a + K * q, row.a + row.k * r), R = K * 3 * 0.3;
+        // The square's own colour near its edge, then anything clearly different near its middle.
+        const bg = [lum(X - R * 1.2, Y - R * 1.2), lum(X + R * 1.2, Y - R * 1.2), lum(X - R * 1.2, Y + R * 1.2), lum(X + R * 1.2, Y + R * 1.2)].sort((a, b) => a - b)[2];
+        let ink = 0, tot = 0; for (let dy = -R; dy <= R; dy += 1) for (let dx = -R; dx <= R; dx += 1) { tot++; if (Math.abs(lum(X + dx, Y + dy) - bg) > 70) ink++; }
+        if (ink > tot * 0.04) grid[i] = "\u0000drawn";
+      }
+    }
+    const pal = [], idx = new Map(), px = new Int16Array(W * H).fill(-1), counts = new Map(), unknown = new Set();
+    for (let i = 0; i < W * H; i++) {
+      const g = grid[i]; if (!g) continue;
+      const k = g === "\u0000drawn" ? drawn : symKey.get(g);
+      const id = k ? k.dm[0] : "?" + g; if (!k) unknown.add(g);
+      if (!idx.has(id)) { idx.set(id, pal.length); pal.push(k ? unhex("#" + k.dm[2]) : [128, 128, 128]); }
+      px[i] = idx.get(id); counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    if (!pal.length) continue;
+    const withCount = key.filter(k => k.count != null), keyMatch = withCount.length > 0 && !unknown.size && withCount.every(k => (counts.get(k.dm[0]) || 0) === k.count);
+    const title = (items.slice().sort((a, b) => (b.height || 0) - (a.height || 0))[0].str || "").trim().slice(0, 40) || `Chart ${charts.length + 1}`;
+    const ss = chartStatedSize(text);
+    charts.push({ w: W, h: H, pal, px, title, page: n, mesh: ss && ss.count || null, symbolText: true, keyMatch, unknown: [...unknown], codes: key.map(k => k.dm[0]) });
+  }
+  return charts;
+}
 async function readStatedCharts(doc, texts) {
   const charts = [];
   for (let n = 1; n <= doc.numPages; n++) {
@@ -3097,6 +3185,8 @@ async function readChartPdf(buf) {
     if (/Pattern size:\s*\d+\s*x\s*\d+/i.test(texts[0]) && texts.some(t => /\bSection\s+\d+\b/.test(t))) { const st = await readStitchlyPdf(doc, texts); if (st && st.px.some(v => v >= 0)) return st; }
     // Pages that each state their own pattern size (one chart per page, or a bundle of charts).
     else if (texts.some(t => /Pattern Size:\s*\d+\s*x\s*\d+/i.test(t))) { const all = await readStatedCharts(doc, texts); if (all.length) { const r = { ...all[0], bundle: all, pages: doc.numPages }; return r; } }
+    // Charts whose symbols are text, with a DMC key (one chart per page).
+    { const sc = await readSymbolTextCharts(doc).catch(() => null); if (sc && sc.length) return { ...sc[0], bundle: sc, pages: doc.numPages }; }
     // Charts with row and column numbers as text.
     { const lg = await readLabeledGridPdf(doc, texts).catch(() => null); if (lg && lg.pagesUsed > 1 && lg.px.some(v => v >= 0) && lg.w * lg.h >= 100) return lg; } }
   for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
@@ -8909,7 +8999,7 @@ function loadChart(ch, fname) {
   pushUndo(); S.importFile = null; S.original = null; S.designName = (ch.title ? ch.title + " · " : "") + fname; S.layers = []; S.exampleDesign = false;
   if (ch.mesh && MESHES.includes(ch.mesh)) setMesh(ch.mesh);
   setDesign(ch.pal.map(c => c.slice()), Int16Array.from(ch.px), ch.w, ch.h); setTab(1); fitView(); renderAll();
-  toast(`Opened ${ch.title || "the chart"}: ${ch.w} × ${ch.h} stitches, ${ch.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 6000);
+  toast(`Opened ${ch.title || "the chart"}: ${ch.w} × ${ch.h} stitches, ${ch.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ""), 6000);
 }
 function openChartPick(list, fname) {
   const box = $("chartPickList"); box.textContent = "";
@@ -8948,7 +9038,7 @@ $("openStitch").onchange = async e => {
     if (extra && extra.mesh && MESHES.includes(extra.mesh)) setMesh(extra.mesh);
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
     if (extra && extra.chart && extra.chart.bundle && extra.chart.bundle.length > 1) { const all = extra.chart.bundle; setTimeout(() => openChartPick(all, f.name), 50); }
-    if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast(`Read ${ch.bundle.length} chart${ch.bundle.length > 1 ? "s" : ""} from this PDF. Opened ${ch.title || "the first"}: ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + ".", 7000); return; }
+    if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast((ch.bundle.length > 1 ? `Read ${ch.bundle.length} charts from this PDF. Opened ${ch.title || "the first"}` : `Read ${ch.title || "the chart"}`) + `: ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ch.unknown && ch.unknown.length ? ` Symbols not in the key (${ch.unknown.join(" ")}) are gray. Pick their DMC color.` : ""), 8000); return; }
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
       if (ch.labeled) { toast(`Read the whole chart from its numbered pages (${ch.pagesUsed} sections put together): ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.dmcNamed ? "DMC colors from its key" : "colors"}` + (ch.mesh ? `, ${ch.mesh} count` : "") + ".", 8000); return; }
