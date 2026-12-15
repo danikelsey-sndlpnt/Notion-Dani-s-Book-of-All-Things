@@ -455,3 +455,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - A key symbol drawn as a picture instead of text (like a white dot) is found by looking for a mark in the squares with no text symbol.
   - Each page with a chart is its own chart, so a multi-page PDF opens the "This PDF has N charts" picker.
   - When the key lists stitch counts, they're checked; the message says when every color's count matches.
+
+### 2026.12.09-f
+- Symbol chart keys with several colors on one line ("X 519 Sky blue   O 304 Red   + Blanc White") are read in full.
+- Header text like "/ 13 MESH" and names like "DMC Blanc / White" are no longer mistaken for key entries.
+- A chart that says "13 MESH" sets the mesh to 13.
