@@ -603,6 +603,13 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
               </optgroup>
             </select></label>
           </div>
+          <div class="row" id="shrinkRow" style="align-items:center">
+            <span class="hint" style="flex:0 0 auto"><b>Make it smaller</b> <small>(keeps eyes, snowflakes, thin lines)</small></span>
+            <button class="btn small" id="shrink10" title="10% fewer stitches each way, keeping its proportions and small details. Undo brings it back.">▼ 10% smaller</button>
+            <button class="btn small" data-fit="4" title="Longest side 4 in on this mesh">4 in</button>
+            <button class="btn small" data-fit="3.5" title="Longest side 3.5 in on this mesh">3.5 in</button>
+            <button class="btn small" data-fit="3" title="Longest side 3 in on this mesh">3 in</button>
+          </div>
           <p class="hint" id="sizeNote"></p>
           <div class="row" style="align-items:center">
             <label class="tog" style="flex:1 1 180px"><input type="checkbox" id="showCanvasArea"> Show canvas area around the design</label>
@@ -1546,7 +1553,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-g";
+const APP_VERSION = "2026.12.09-h";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5781,7 +5788,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", shrink: "smaller", smaller: "smaller", resize: "smaller", reduce: "smaller", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -5806,7 +5813,7 @@ function runToolSearch() {
 // Built fresh each time from the panel's sections (so new sections show up), plus shortcuts for tools inside them.
 const TOC_EXTRA = {
   "Artwork": [["Add a file to this design", "#addToDesign"], ["Blank canvas", "#blankOpen"], ["Artwork layers (opacity, size, up / down)", "#layers"]],
-  "Canvas and size": [["Border around the design", "#canvasBorder"]],
+  "Canvas and size": [["Make it smaller (keeps details)", "#shrinkRow"], ["Border around the design", "#canvasBorder"]],
   "Edit stitches": [["Text", () => $("pane1").querySelector('[data-tool="text"]').click()],
     ["Shapes (heart, egg, star…)", () => { renderShapeGrid(); $("shapeBox").hidden = false; return $("shapeBox"); }],
     ["My logo", () => $("pane1").querySelector("[data-logo]").click()],
@@ -9220,6 +9227,16 @@ $("sizePreset").onchange = e => {
 };
 $("hSt").onchange = e => { const h = clamp(+e.target.value | 0, 4, 400); const w = S.lock ? clamp(Math.round(h / aspect()), 4, 400) : S.wSt; resizeDesign(w, h); };
 $("lock").onchange = e => S.lock = e.target.checked;
+// One-tap sizes: the design keeps its proportions; shrinking keeps small details (shrinkKeepDetail). Undo goes back.
+function quickSize(w, h, what) {
+  const d = S.design; if (!d) { toast("Make or open a design first."); return; }
+  w = clamp(Math.round(w), 4, 400); h = clamp(Math.round(h), 4, 400);
+  if (w === d.w && h === d.h) { toast(`It's already ${w} × ${h} stitches (${(w / S.mesh).toFixed(2)} × ${(h / S.mesh).toFixed(2)} in on ${S.mesh} mesh).`); return; }
+  const bigger = w > d.w; resizeDesign(w, h); syncSizeInputs();
+  toast(`${what}: now ${S.design.w} × ${S.design.h} stitches, ${(S.design.w / S.mesh).toFixed(2)} × ${(S.design.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh.` + (bigger ? " Growing can't add new detail; each stitch just repeats." : " Small details were kept.") + " Undo puts it back.", 7000);
+}
+$("shrink10").onclick = () => { const d = S.design; if (!d) { toast("Make or open a design first."); return; } quickSize(Math.min(d.w - 1, d.w * 0.9), Math.min(d.h - 1, d.h * 0.9), "10% smaller"); };
+document.querySelectorAll("#shrinkRow [data-fit]").forEach(b => b.onclick = () => { const d = S.design; if (!d) { toast("Make or open a design first."); return; } const n = +b.dataset.fit * S.mesh, f = n / Math.max(d.w, d.h); quickSize(d.w * f, d.h * f, `${b.dataset.fit} in on the longest side`); });
 $("addColor").onclick = () => { if (!S.design) return; pushUndo(); S.design.pal.push(unhex($("newColor").value)); S.sel = S.design.pal.length - 1; setTool("paint"); designDirty(); };
 
 $("addArt").onchange = async e => {

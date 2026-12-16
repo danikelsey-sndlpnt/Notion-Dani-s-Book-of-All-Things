@@ -468,3 +468,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - any small shape that still vanished gets back its best-covered stitch.
 - **Reads Canvas Press's own pattern PDFs back in exactly.** Charts split over several pages ("columns 52 to 102, rows 1 to 55") with the key on the cover page are put back together from their symbols, and the key's stitch counts (with commas, like 3,683) are checked.
 - Row and column numbers placed on the grid line after their square (as Canvas Press prints them) are told apart from numbers centered over the square, so no symbol lands one square off.
+
+### 2026.12.09-h
+- **"Make it smaller" buttons** in Canvas and size: ▼ 10% smaller, and 4 in / 3.5 in / 3 in on the longest side (at the current mesh). They keep the design's proportions and its small details, and Undo puts it back. Also in ☰ Contents, and search finds it under shrink, smaller, resize and reduce.
