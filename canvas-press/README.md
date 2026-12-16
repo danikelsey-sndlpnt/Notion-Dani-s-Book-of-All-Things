@@ -460,3 +460,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - Symbol chart keys with several colors on one line ("X 519 Sky blue   O 304 Red   + Blanc White") are read in full.
 - Header text like "/ 13 MESH" and names like "DMC Blanc / White" are no longer mistaken for key entries.
 - A chart that says "13 MESH" sets the mesh to 13.
+
+### 2026.12.09-g
+- **Shrinking keeps small details.** Making a design smaller (fewer stitches) used to keep the most common color in each area, which voted away eyes, snowflakes, buckles and thin lines. Now:
+  - each new stitch weighs the old stitches by how much of them it covers, and a color that's rare nearby (a thin outline, the gap between two legs) counts for more than the big area around it;
+  - tiny shapes (a snowflake, an eye, a button) become one neat stitch at their middle instead of a ragged blob;
+  - any small shape that still vanished gets back its best-covered stitch.
+- **Reads Canvas Press's own pattern PDFs back in exactly.** Charts split over several pages ("columns 52 to 102, rows 1 to 55") with the key on the cover page are put back together from their symbols, and the key's stitch counts (with commas, like 3,683) are checked.
+- Row and column numbers placed on the grid line after their square (as Canvas Press prints them) are told apart from numbers centered over the square, so no symbol lands one square off.

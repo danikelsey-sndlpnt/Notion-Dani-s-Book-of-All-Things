@@ -1546,7 +1546,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-f";
+const APP_VERSION = "2026.12.09-g";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3090,8 +3090,45 @@ async function readLabeledGridPdf(doc, texts) {
 // that names each symbol's DMC thread ("X 310 Black 33", "X DMC 321 / Red 1008 stitches"). Every symbol is placed by its
 // exact position, so blank squares stay blank. A key symbol that's drawn as a picture instead of text (a dot, say) is
 // found by looking for a mark in the squares that have no text symbol. Each page with such a chart is its own chart.
+// A chart's thread key from its text: "X 310 Black 33", "X DMC 321 / Red 1008 stitches", several side by side per line.
+function symbolKeyFrom(list) {
+  const lines = [], key = [];
+  list.slice().sort((a, b) => b.cy - a.cy || a.x - b.x).forEach(t => {
+    const L = lines.find(l => Math.abs(l.y - t.cy) < 3); if (L) L.t.push(t); else lines.push({ y: t.cy, t: [t] });
+  });
+  for (const L of lines) {
+    const s = L.t.sort((a, b) => a.x - b.x).map(t => t.s).join(" ").replace(/\s+/g, " ").trim();
+    // "/ 13 MESH", "102 x 110 stitches" and "DMC Blanc / White" aren't entries: a number followed by mesh, count, stitches
+    // or a size isn't a thread, and White only counts as a thread name right after "DMC".
+    const ms = [...s.matchAll(/(?:^|\s)(\S)\s+(?:(DMC)\s*)?(B5200|BLANC|ECRU|WHITE|\d{2,4})\b(?!\s*(?:-?\s*(?:mesh|count|ct|stitch)|[x×"]|in(?:ch|\b)|%)|[.,]\d)/gi)].filter(m => !/^white$/i.test(m[3]) || m[2]).map(m => Object.assign([m[0], m[1], m[3]], { index: m.index }));
+    if (!ms.length) { const m0 = s.match(/^()DMC\s*(B5200|BLANC|ECRU|WHITE|\d{2,4})\b/i); if (m0) { m0.index = 0; ms.push(m0); } }
+    ms.forEach((m, j) => {
+      const dm = dmcByCode(m[2]); if (!dm) return;
+      const rest = s.slice(m.index + m[0].length, j + 1 < ms.length ? ms[j + 1].index : s.length), cnt = rest.match(/(\d[\d,]*)\s*(?:stitches)?\s*$/i);
+      if (!key.some(k => k.sym && k.sym === m[1])) key.push({ sym: m[1] || null, dm, count: cnt ? +cnt[1].replace(/,/g, "") : null });
+    });
+  }
+  return key;
+}
+// Puts a page's text symbols on the grid by their row and column numbers ("A A A" in one piece of text is spread evenly).
+function placeTextSymbols(it, col, row, inChart, W, H, grid) {
+  let placed = 0; const K = col.k, put = (c, r, ch) => { if (c >= 1 && c <= W && r >= 1 && r <= H) { grid[(r - 1) * W + c - 1] = ch; placed++; } };
+  for (const t of it) {
+    if (!inChart(t)) continue;
+    const chars = t.s.replace(/\s+/g, ""); if (!chars.length) continue;
+    const r = Math.round((t.cy - row.a) / row.k);
+    if (chars.length === 1) { put(Math.round((t.cx - col.a) / K), r, chars); continue; }
+    if (!/^\S(\s+\S)+$/.test(t.s)) continue; // words, not symbols
+    // The run covers whole squares: its first and last symbols sit in the middle of their squares, one square apart each.
+    const toks = [...t.s].map((ch, i) => [ch, i]).filter(([ch]) => !/\s/.test(ch)), g0 = Math.min(K * 0.8, t.h * 0.65);
+    const cells = Math.max(toks.length, Math.round((t.w - g0) / K) + 1), c0 = Math.round((t.x + (t.w - (cells - 1) * K) / 2 - col.a) / K);
+    const i0 = toks[0][1], i1 = toks[toks.length - 1][1];
+    toks.forEach(([ch, i], j) => put(c0 + (cells === toks.length ? j : Math.round((i - i0) / Math.max(1, i1 - i0) * (cells - 1))), r, ch));
+  }
+  return placed;
+}
 async function readSymbolTextCharts(doc) {
-  const charts = [];
+  const charts = [], allKey = [], sections = []; let firstText = "", firstItems = null;
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n), items = (await page.getTextContent()).items.filter(t => t.str.trim());
     const it = items.map(t => { const s = t.str.trim(), h = t.height || 8; return { s, x: t.transform[4], w: t.width, h, cx: t.transform[4] + t.width / 2, cy: t.transform[5] + h * 0.35 }; });
@@ -3107,41 +3144,28 @@ async function readSymbolTextCharts(doc) {
     };
     const best = (keyOf, key) => { const m = new Map(); nums.forEach(t => { for (const kk of keyOf(t)) (m.get(kk) || m.set(kk, []).get(kk)).push(t); }); let b = null; for (const g of m.values()) { const f = fitLine(g, key); if (f && (!b || f.n > b.n)) b = f; } return b; };
     const col = best(t => ["y" + Math.round(t.cy)], "cx"), row = best(t => ["l" + Math.round(t.x), "r" + Math.round(t.x + t.w), "c" + Math.round(t.cx)], "cy");
-    if (!col || !row || col.k <= 0 || row.k >= 0 || Math.abs(col.k + row.k) / col.k > 0.15) continue;
+    if (n === 1) { firstText = items.map(t => t.str).join(" "); firstItems = items; }
+    // Numbers can sit over the middle of their square, or on the grid line after it (Canvas Press's own pattern pages).
+    // The symbols show which: line-placed numbers put every symbol half a square off.
+    if (col && row) for (const [L, key] of [[col, "cx"], [row, "cy"]]) {
+      let sx = 0, sy = 0; it.forEach(t => { if (t.s.length !== 1 || /\d/.test(t.s)) return; const f = (t[key] - L.a) / L.k, ang = 2 * Math.PI * (f - Math.round(f)); sx += Math.cos(ang); sy += Math.sin(ang); });
+      if (!sx && !sy) continue;
+      const ph = Math.atan2(sy, sx) / (2 * Math.PI); // -0.5 … 0.5
+      if (Math.abs(ph) > 0.25) L.a -= L.k / 2 - (ph > 0 ? ph - 0.5 : ph + 0.5) * L.k; else L.a += ph * L.k;
+    }
+    if (!col || !row || col.k <= 0 || row.k >= 0 || Math.abs(col.k + row.k) / col.k > 0.15) { symbolKeyFrom(it).forEach(k => { if (!allKey.some(o => o.sym === k.sym)) allKey.push(k); }); continue; }
     const text = items.map(t => t.str).join(" "), st = text.match(/(\d{1,3})\s*[x×]\s*(\d{1,3})\s*stitch/i);
     const W = st ? +st[1] : col.max, H = st ? +st[2] : row.max; if (W < 2 || H < 2 || W > 600 || H > 600) continue;
     const K = col.k, cOf = t => Math.round((t.cx - col.a) / K), rOf = t => Math.round((t.cy - row.a) / row.k);
     const inChart = t => { const c = (t.cx - col.a) / K, r = (t.cy - row.a) / row.k; return c > 0.5 && c < W + 0.5 && r > 0.5 && r < H + 0.5; };
     const nearChart = t => { const c = (t.cx - col.a) / K, r = (t.cy - row.a) / row.k; return c > -6 && c < W + 7 && r > -6 && r < H + 7; };
     // The key: lines outside the chart (row and column numbers left out).
-    const lines = [];
-    it.filter(t => !inChart(t) && !(/^\d{1,3}$/.test(t.s) && nearChart(t))).sort((a, b) => b.cy - a.cy || a.x - b.x).forEach(t => {
-      const L = lines.find(l => Math.abs(l.y - t.cy) < 3); if (L) L.t.push(t); else lines.push({ y: t.cy, t: [t] });
-    });
-    const key = [];
-    for (const L of lines) {
-      const s = L.t.sort((a, b) => a.x - b.x).map(t => t.s).join(" ").replace(/\s+/g, " ").trim();
-      // A line can hold several key entries side by side ("X 519 Sky blue   O 304 Red   + Blanc White").
-      // "/ 13 MESH" and "DMC Blanc / White" aren't entries: a number followed by mesh, count or a size isn't a thread, and
-      // White only counts as a thread name right after "DMC".
-      const ms = [...s.matchAll(/(?:^|\s)(\S)\s+(?:(DMC)\s*)?(B5200|BLANC|ECRU|WHITE|\d{2,4})\b(?!\s*(?:-?\s*(?:mesh|count|ct)\b|[x×"]|in(?:ch|\b)|%))/gi)].filter(m => !/^white$/i.test(m[3]) || m[2]).map(m => Object.assign([m[0], m[1], m[3]], { index: m.index }));
-      if (!ms.length) { const m0 = s.match(/^()DMC\s*(B5200|BLANC|ECRU|WHITE|\d{2,4})\b/i); if (m0) { m0.index = 0; ms.push(m0); } }
-      ms.forEach((m, j) => {
-        const dm = dmcByCode(m[2]); if (!dm) return;
-        const rest = s.slice(m.index + m[0].length, j + 1 < ms.length ? ms[j + 1].index : s.length), cnt = rest.match(/(\d+)\s*(?:stitches)?\s*$/i);
-        if (!key.some(k => k.sym && k.sym === m[1])) key.push({ sym: m[1] || null, dm, count: cnt ? +cnt[1] : null });
-      });
-    }
-    if (!key.length) continue;
+    const key = symbolKeyFrom(it.filter(t => !inChart(t) && !(/^\d{1,3}$/.test(t.s) && nearChart(t))));
+    key.forEach(k => { if (!allKey.some(o => o.sym === k.sym)) allKey.push(k); });
+    // No key on this page: it's one part of a chart split over several pages (the key is on another page).
+    if (!key.length) { sections.push({ n, it, col, row, text }); continue; }
     // The chart's text symbols, square by square.
-    const grid = new Array(W * H).fill(null); let placed = 0;
-    for (const t of it) {
-      if (!inChart(t)) continue;
-      const chars = t.s.replace(/\s+/g, ""); if (!chars.length) continue;
-      if (chars.length === 1) { const c = cOf(t), r = rOf(t); if (c >= 1 && c <= W && r >= 1 && r <= H) { grid[(r - 1) * W + c - 1] = chars; placed++; } continue; }
-      // A run of symbols in one piece of text ("A A A"): spread them evenly over its width.
-      const step = t.w / t.s.length; [...t.s].forEach((ch, i) => { if (/\s/.test(ch)) return; const c = Math.round((t.x + step * (i + 0.5) - col.a) / K), r = rOf(t); if (c >= 1 && c <= W && r >= 1 && r <= H) { grid[(r - 1) * W + c - 1] = ch; placed++; } });
-    }
+    const grid = new Array(W * H).fill(null), placed = placeTextSymbols(it, col, row, inChart, W, H, grid);
     const symKey = new Map(key.filter(k => k.sym).map(k => [k.sym, k]));
     if (placed < 12 || !grid.some(g => g && symKey.has(g))) continue;
     // Key symbols that never show up as text are drawn as pictures: look for a mark in the squares without text.
@@ -3177,6 +3201,34 @@ async function readSymbolTextCharts(doc) {
     const title = (items.slice().sort((a, b) => (b.height || 0) - (a.height || 0))[0].str || "").trim().slice(0, 40) || `Chart ${charts.length + 1}`;
     const ss = chartStatedSize(text);
     charts.push({ w: W, h: H, pal, px, title, page: n, mesh: ss && ss.count || (text.match(/\b(\d{2})\s*mesh\b/i) || [])[1] * 1 || null, symbolText: true, keyMatch, unknown: [...unknown], codes: key.map(k => k.dm[0]) });
+  }
+  // A chart printed in parts over several pages ("columns 52 to 102, rows 1 to 55"), with its key on another page:
+  // each part's row and column numbers say where it goes.
+  if (sections.length && allKey.some(k => k.sym)) {
+    const all = firstText + " " + sections.map(sc => sc.text).join(" "), st = all.match(/(\d{1,3})\s*[x×]\s*(\d{1,3})\s*stitch/i);
+    const W = st ? +st[1] : Math.max(...sections.map(sc => sc.col.max)), H = st ? +st[2] : Math.max(...sections.map(sc => sc.row.max));
+    if (W >= 2 && H >= 2 && W <= 600 && H <= 600) {
+      const grid = new Array(W * H).fill(null); let placed = 0;
+      for (const sc of sections) {
+        const m = sc.text.match(/columns?\s+(\d+)\s*(?:to|-|–)\s*(\d+),?\s*rows?\s+(\d+)\s*(?:to|-|–)\s*(\d+)/i);
+        const c0 = m ? +m[1] : 1, c1 = m ? +m[2] : W, r0 = m ? +m[3] : 1, r1 = m ? +m[4] : H;
+        const inPart = t => { const c = (t.cx - sc.col.a) / sc.col.k, r = (t.cy - sc.row.a) / sc.row.k; return c > c0 - 0.5 && c < c1 + 0.5 && r > r0 - 0.5 && r < r1 + 0.5; };
+        placed += placeTextSymbols(sc.it, sc.col, sc.row, inPart, W, H, grid);
+      }
+      const symKey = new Map(allKey.filter(k => k.sym).map(k => [k.sym, k]));
+      if (placed >= 12 && grid.some(g => g && symKey.has(g))) {
+        const pal = [], idx = new Map(), px = new Int16Array(W * H).fill(-1), counts = new Map(), unknown = new Set();
+        for (let i = 0; i < W * H; i++) {
+          const g = grid[i]; if (!g) continue; const k = symKey.get(g), id = k ? k.dm[0] : "?" + g; if (!k) unknown.add(g);
+          if (!idx.has(id)) { idx.set(id, pal.length); pal.push(k ? unhex("#" + k.dm[2]) : [128, 128, 128]); }
+          px[i] = idx.get(id); counts.set(id, (counts.get(id) || 0) + 1);
+        }
+        const withCount = allKey.filter(k => k.count != null), keyMatch = withCount.length > 0 && !unknown.size && withCount.every(k => (counts.get(k.dm[0]) || 0) === k.count);
+        const title = ((firstItems || []).slice().sort((a, b) => (b.height || 0) - (a.height || 0))[0] || { str: "" }).str.trim().slice(0, 40) || "Chart";
+        const ss = chartStatedSize(all);
+        charts.unshift({ w: W, h: H, pal, px, title, page: sections[0].n, parts: sections.length, mesh: (all.match(/\b(\d{2})\s*mesh\b/i) || [])[1] * 1 || ss && ss.count || null, symbolText: true, keyMatch, unknown: [...unknown], codes: allKey.map(k => k.dm[0]) });
+      }
+    }
   }
   return charts;
 }
@@ -9028,14 +9080,71 @@ function changeRoom(n) {
   syncSizeInputs(); roomNote();
   toast(`Stitch area now ${W} × ${H} (${(W / S.mesh).toFixed(2)} × ${(H / S.mesh).toFixed(2)} in). The design kept its size.`);
 }
+// Shrinking that keeps small details. Each new stitch weighs every old stitch it covers by how much of it it covers.
+// A color that's rare nearby (an eye, a snowflake, a thin outline) counts for more than the big area around it, so it
+// isn't voted away. Then any little shape that still vanished gets back its best-covered stitch.
+function shrinkKeepDetail(d, w, h) {
+  const W = d.w, H = d.h, fx = W / w, fy = H / h, out = new Int16Array(w * h);
+  const nPal = d.pal.length + 1, id = v => v + 1; // 0 = bare canvas
+  // Each single-color shape in the old design.
+  const comp = new Int32Array(W * H).fill(-1), comps = [];
+  for (let i = 0; i < W * H; i++) { if (comp[i] >= 0) continue; const v = d.px[i], q = [i], k = comps.length; comp[i] = k;
+    for (let j = 0; j < q.length; j++) { const x = q[j] % W, y = (q[j] / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const n2 = ny * W + nx; if (comp[n2] < 0 && d.px[n2] === v) { comp[n2] = k; q.push(n2); } } }
+    comps.push({ v, q }); }
+  // Tiny shapes (a snowflake, an eye, a button) can't keep their shape when shrunk, so each becomes one neat stitch at
+  // its middle, drawn after everything else. Underneath, they're replaced by the color around them.
+  const tiny = fx * fy * 2.6, src = Int16Array.from(d.px);
+  for (const c of comps) { if (c.v < 0 || c.q.length > tiny) continue;
+    const around = new Map(); for (const j of c.q) { const x = j % W, y = (j / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const n2 = ny * W + nx; if (comp[n2] !== comp[j]) around.set(d.px[n2], (around.get(d.px[n2]) || 0) + 1); } }
+    let bv = c.v, bn = 0; for (const [v, n] of around) if (n > bn) { bn = n; bv = v; }
+    c.tiny = true; for (const j of c.q) src[j] = bv; }
+  // How common each color is around each old stitch (a window about 3 new stitches wide).
+  const R = Math.max(1, Math.round(1.5 * Math.max(fx, fy))), share = new Float32Array(W * H);
+  { const sat = new Int32Array((W + 1) * (H + 1) * nPal), at = (x, y, c) => ((y * (W + 1)) + x) * nPal + c;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = id(src[y * W + x]); for (let c = 0; c < nPal; c++) sat[at(x + 1, y + 1, c)] = sat[at(x, y + 1, c)] + sat[at(x + 1, y, c)] - sat[at(x, y, c)] + (c === v ? 1 : 0); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1), v = id(src[y * W + x]);
+      share[y * W + x] = (sat[at(x1, y1, v)] - sat[at(x0, y1, v)] - sat[at(x1, y0, v)] + sat[at(x0, y0, v)]) / ((x1 - x0) * (y1 - y0));
+    } }
+  // Each new stitch weighs the old stitches it covers by how much it covers them; a color that's rare nearby (a thin
+  // outline, the gap between two legs) counts for more than the big area around it, so it isn't voted away.
+  const cover = (a0, a1, i) => Math.max(0, Math.min(a1, i + 1) - Math.max(a0, i));
+  const score = new Float64Array(nPal), cov = new Float64Array(nPal);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X0 = x * fx, X1 = (x + 1) * fx, Y0 = y * fy, Y1 = (y + 1) * fy; score.fill(0); cov.fill(0);
+    for (let yy = Math.floor(Y0); yy < Math.min(H, Math.ceil(Y1)); yy++) { const wy = cover(Y0, Y1, yy); if (!wy) continue;
+      for (let xx = Math.floor(X0); xx < Math.min(W, Math.ceil(X1)); xx++) { const wgt = wy * cover(X0, X1, xx); if (!wgt) continue; const i = yy * W + xx, c = id(src[i]); cov[c] += wgt; score[c] += wgt / Math.max(0.12, share[i]) ** 0.75; } }
+    let b = 0; for (let c = 1; c < nPal; c++) if (score[c] > score[b] || (score[c] === score[b] && cov[c] > cov[b])) b = c;
+    out[y * w + x] = b - 1;
+  }
+  // Small shapes that still vanished get back the stitch that covers most of them.
+  const restored = new Uint8Array(w * h);
+  for (const c of comps.filter(c => !c.tiny && c.v >= 0 && c.q.length <= 6 * fx * fy).sort((a, b) => b.q.length - a.q.length)) {
+    const got = new Map();
+    for (const j of c.q) { const x = j % W, y = (j / W) | 0; for (let ty = Math.floor(y / fy); ty <= Math.min(h - 1, Math.floor((y + 1 - 1e-9) / fy)); ty++) for (let tx = Math.floor(x / fx); tx <= Math.min(w - 1, Math.floor((x + 1 - 1e-9) / fx)); tx++) { const t = ty * w + tx; got.set(t, (got.get(t) || 0) + cover(tx * fx, (tx + 1) * fx, x) * cover(ty * fy, (ty + 1) * fy, y)); } }
+    if ([...got.keys()].some(t => out[t] === c.v)) continue;
+    let bt = -1, bw = 0; for (const [t, g] of got) if (!restored[t] && g > bw) { bw = g; bt = t; }
+    if (bt >= 0 && bw >= 0.25) { out[bt] = c.v; restored[bt] = 1; }
+  }
+  // The tiny shapes, biggest first so the smallest (an eye inside a face) end up on top.
+  for (const c of comps.filter(c => c.tiny).sort((a, b) => b.q.length - a.q.length)) {
+    let sx = 0, sy = 0; for (const j of c.q) { sx += j % W + 0.5; sy += ((j / W) | 0) + 0.5; }
+    const tx = Math.min(w - 1, Math.floor(sx / c.q.length / fx)), ty = Math.min(h - 1, Math.floor(sy / c.q.length / fy));
+    out[ty * w + tx] = c.v;
+  }
+  return out;
+}
 // Resize. Straight from a picture (nothing edited yet): read the picture again at the new size. Once you've cropped,
 // erased or painted, the edited stitches themselves are scaled, so nothing you removed comes back. Shrinking takes the
-// most common stitch in each area (bare canvas counts too, so erased parts stay erased).
+// most common stitch in each area (bare canvas counts too, so erased parts stay erased), except that small details
+// (eyes, snowflakes, thin lines) are kept: see shrinkKeepDetail.
 function resizeDesign(w, h) {
   if (S.layers.length && !S.edited) { S.wSt = w; S.hSt = h; convert(); return; }
   if (!S.design) return;
-  pushUndo(); const d = S.design, px = new Int16Array(w * h), fx = w / d.w, fy = h / d.h;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  pushUndo(); const d = S.design, fx = w / d.w, fy = h / d.h, shrinking = fx < 0.95 && fy < 0.95;
+  // Shrinking keeps small details (see shrinkKeepDetail); growing or a small change uses the stitch it lands on.
+  const px = shrinking ? shrinkKeepDetail(d, w, h) : new Int16Array(w * h);
+  if (!shrinking) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const sx0 = Math.floor(x / fx), sx1 = Math.max(sx0 + 1, Math.ceil((x + 1) / fx)), sy0 = Math.floor(y / fy), sy1 = Math.max(sy0 + 1, Math.ceil((y + 1) / fy));
     const mid = d.px[Math.min(d.h - 1, Math.floor((y + 0.5) / fy)) * d.w + Math.min(d.w - 1, Math.floor((x + 0.5) / fx))];
     if (sx1 - sx0 <= 1 && sy1 - sy0 <= 1) { px[y * w + x] = mid; continue; }
