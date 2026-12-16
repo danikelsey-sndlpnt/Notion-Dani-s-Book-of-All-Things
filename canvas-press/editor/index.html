@@ -109,6 +109,30 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .qbar { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; gap: 6px; pointer-events: none; }
 .qbar > div { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; width: max-content; max-width: 100%; padding: 4px; border-radius: 12px; background: rgba(23,18,28,.82); backdrop-filter: blur(6px); }
 .qbar > div::-webkit-scrollbar { display: none; }
+/* Every tool and color shows: the rows wrap onto more lines instead of hiding the rest off the edge (the design is fitted below them). */
+.qbar { grid-template-columns: minmax(0, 1fr); }
+.qbar > div { flex-wrap: wrap; overflow-x: visible; width: fit-content; }
+.qbar .qsep { align-self: stretch; }
+.qbar .qmore { display: none; }
+/* Phones: the everyday tools in one row and More ▾ for the rest, so the rows don't cover the design. A tool that's in
+   use stays showing. Colors wrap, a little smaller. */
+@media (max-width: 700px) {
+  .qbar .qmore { display: inline-block; color: #F8BBD0; }
+  .qbar [role=toolbar]:not(.open) > .qx:not([aria-pressed=true]) { display: none; }
+  .qbar [role=toolbar]:not(.open) > .qsep { display: none; }
+  .qbar { gap: 4px; left: 6px; right: 6px; top: 6px; }
+  .qbar > div { padding: 3px; gap: 2px; }
+  .qbar button { padding: 5px 6px; min-height: 30px; font-size: 12px; }
+  .qbar [role=toolbar]:not(.open) { flex-wrap: nowrap; }
+  .qbar #qUndo, .qbar #qRedo { font-size: 0; padding: 5px 8px; }
+  .qbar #qUndo::before { content: "↶"; font-size: 19px; line-height: 1; }
+  .qbar #qRedo::before { content: "↷"; font-size: 19px; line-height: 1; }
+  .qbar .qsw { width: 27px; height: 27px; min-height: 0; border-radius: 7px; }
+  .qbar .qsize { padding: 2px 6px; gap: 6px; }
+  .qbar .stepper button { min-height: 30px; min-width: 34px; padding: 0 6px; }
+}
+@media (max-width: 700px) { .screen { height: 54vh; height: 54svh; } }
+@media (max-width: 370px) { .qbar [role=toolbar]:not(.open) { flex-wrap: wrap; } }
 .qbar button { flex: none; border: 0; background: transparent; color: #EEE9F3; font: 600 12px var(--body); padding: 7px 9px; border-radius: 8px; cursor: pointer; min-height: 34px; }
 .qbar button[aria-pressed=true] { background: #EEE9F3; color: #17121C; }
 .qbar .qsw { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 2px solid transparent; }
@@ -398,18 +422,19 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button data-tool="paint" aria-pressed="true">Paint</button>
             <button data-tool="fill" aria-pressed="false">Fill</button>
             <button data-tool="erase" aria-pressed="false">Erase</button>
-            <button data-tool="wand" aria-pressed="false">Magic erase</button>
+            <button class="qx" data-tool="wand" aria-pressed="false">Magic erase</button>
             <button data-tool="pick" aria-pressed="false">Pick</button>
-            <button data-tool="select" aria-pressed="false">Select</button>
+            <button class="qx" data-tool="select" aria-pressed="false">Select</button>
             <button class="qpaste" data-paste hidden>Paste</button>
-            <button data-shapes>Shapes</button>
-            <button data-outline>Outline</button>
-            <button data-logo>Logo</button>
-            <button data-sguide>Stitch guide</button>
-            <button data-tool="pan" aria-pressed="false">Move view</button>
+            <button class="qx" data-shapes>Shapes</button>
+            <button class="qx" data-outline>Outline</button>
+            <button class="qx" data-logo>Logo</button>
+            <button class="qx" data-sguide>Stitch guide</button>
+            <button class="qx" data-tool="pan" aria-pressed="false">Move view</button>
             <span class="qsep"></span>
             <button id="qUndo" aria-label="Undo">Undo</button>
             <button id="qRedo" aria-label="Redo">Redo</button>
+            <button class="qmore" id="qMore" aria-expanded="false" title="Show the other tools">More ▾</button>
           </div>
           <div id="qpal" aria-label="Colors"></div>
           <div id="qselRow" hidden role="toolbar" aria-label="Selection">
@@ -1553,7 +1578,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-h";
+const APP_VERSION = "2026.12.09-i";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9227,6 +9252,7 @@ $("sizePreset").onchange = e => {
 };
 $("hSt").onchange = e => { const h = clamp(+e.target.value | 0, 4, 400); const w = S.lock ? clamp(Math.round(h / aspect()), 4, 400) : S.wSt; resizeDesign(w, h); };
 $("lock").onchange = e => S.lock = e.target.checked;
+$("qMore").onclick = () => { const tb = $("qMore").parentElement, open = tb.classList.toggle("open"); $("qMore").setAttribute("aria-expanded", open); $("qMore").textContent = open ? "Less ▴" : "More ▾"; if (typeof softFit === "function") requestAnimationFrame(softFit); };
 // One-tap sizes: the design keeps its proportions; shrinking keeps small details (shrinkKeepDetail). Undo goes back.
 function quickSize(w, h, what) {
   const d = S.design; if (!d) { toast("Make or open a design first."); return; }

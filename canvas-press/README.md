@@ -471,3 +471,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.09-h
 - **"Make it smaller" buttons** in Canvas and size: ▼ 10% smaller, and 4 in / 3.5 in / 3 in on the longest side (at the current mesh). They keep the design's proportions and its small details, and Undo puts it back. Also in ☰ Contents, and search finds it under shrink, smaller, resize and reduce.
+
+### 2026.12.09-i
+- **Every tool and color in the bar over the design shows.** The rows used to scroll sideways with no scrollbar, so the tools and colors past the edge looked missing. Now they wrap onto more lines.
+- **Phones:** one row of everyday tools (Paint, Fill, Erase, Pick, ↶ Undo, ↷ Redo) plus **More ▾** for the rest (Magic erase, Select, Shapes, Outline, Logo, Stitch guide, Move view). A tool from More that's in use stays showing. Colors are a little smaller and wrap, the bar is more compact, and the picture area is a bit taller (54% of the screen).
