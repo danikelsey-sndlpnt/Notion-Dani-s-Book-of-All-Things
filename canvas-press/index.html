@@ -1581,7 +1581,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-i";
+const APP_VERSION = "2026.12.10-j";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9317,14 +9317,17 @@ $("tcExtra").oninput = e => { tcData().extra = e.target.value; saveCards(false);
 async function packListPdf() {
   const d = S.design; if (!d) { toast("Make a design first."); return; }
   const tc = tcData(), spots = cardSpots(), counts = new Map(); d.px.forEach(v => { if (v >= 0) { const k = hex(d.pal[v]); counts.set(k, (counts.get(k) || 0) + 1); } });
-  const nCards = new Set([...spots.values()].map(s2 => s2.card)).size;
+  const cardList = tc.names.map((nm, ci) => { const ks = [...spots.entries()].filter(([, s2]) => s2.card === ci).map(([k]) => k); return { ci, nm: (nm || "").trim(), n: ks.length, yd: ks.reduce((a, k) => a + yardsFor(counts.get(k) || 0, S.mesh, k), 0) }; }).filter(cd => cd.n);
+  const nCards = cardList.length;
   // Threads in card order (card, spot), then the ones not on a card, biggest first.
   const th = [...counts.entries()].map(([k, n]) => ({ k, n, c: unhex(k), s: spots.get(k) })).sort((a, b) => a.s && b.s ? a.s.card - b.s.card || a.s.spot - b.s.spot : a.s ? -1 : b.s ? 1 : b.n - a.n);
   const mesh = S.mesh, totalYd = th.reduce((a, e) => a + yardsFor(e.n, mesh, e.k), 0);
   const kit = [
     ["Canvas", `${d.w} x ${d.h} stitches, ${(d.w / mesh).toFixed(1)} x ${(d.h / mesh).toFixed(1)} in on ${mesh} mesh`],
     ["Threads", `${th.length} colors, about ${totalYd} yards in all (listed below)`],
-    nCards ? ["Thread cards", `${nCards} card${nCards > 1 ? "s" : ""}, threads looped on their spots`] : null,
+    // Thread cards: the count up front, then a box for each card so none gets left out of the bag.
+    ["Thread cards", nCards ? `${nCards} card${nCards > 1 ? "s" : ""} in all, threads looped on their spots (tick each card below)` : "none made yet (Thread cards in Canvas Press)"],
+    ...cardList.map(cd => [`Card ${cd.ci + 1}${cd.nm ? " - " + cd.nm : ""}`, `${cd.n} color${cd.n > 1 ? "s" : ""}, ${cd.yd} yd`, true]),
     ["Needle", `size ${needleFor(mesh)} tapestry needle`],
     ["Needle threader", ""],
     ["Pattern / stitch guide", "printed chart and color key"],
@@ -9339,8 +9342,10 @@ async function packListPdf() {
     const newPage = () => { if (c) pages.push({ content: c, imgs: [] }); c = "0.1 g\n" + pdfText(L, 0.6, 13, `${name}  -  packing checklist`); y = 0.95; };
     newPage();
     c += "0.1 g\n" + pdfText(L, y + 0.2, 10.5, "KIT") + `0.6 G 0.5 w ${pt(L)} ${ptY(y + 0.27)} m ${pt(R)} ${ptY(y + 0.27)} l S\n`; y += 0.38;
-    for (const [what, note] of kit) {
-      c += box(L, y) + "0.1 g\n" + pdfText(L + 0.32, y + 0.15, 10.5, ascii(what)) + "0.4 g\n" + pdfText(L + 2.2, y + 0.15, 8.5, ascii(note)); y += RH;
+    for (const [what, note, sub] of kit) {
+      if (y + RH > BOT) newPage();
+      const ix = sub ? 0.35 : 0;
+      c += box(L + ix, y) + "0.1 g\n" + pdfText(L + ix + 0.32, y + 0.15, sub ? 9.5 : 10.5, ascii(what).slice(0, sub ? 28 : 40)) + "0.4 g\n" + pdfText(L + 2.6, y + 0.15, 8.5, ascii(note)); y += sub ? 0.27 : RH;
     }
     y += 0.2;
     const thHead = () => { c += "0.1 g\n" + pdfText(L, y + 0.2, 10.5, "THREADS") + "0.45 g\n" + pdfText(L + 0.6, y + 0.4, 6.5, "SPOT") + pdfText(L + 1.15, y + 0.4, 6.5, "CARD / COLOR NAME") + pdfText(L + 3.6, y + 0.4, 6.5, "YARDS") + pdfText(L + 4.2, y + 0.4, 6.5, "YOUR THREAD"); y += 0.2; c += "" + `0.6 G 0.5 w ${pt(L)} ${ptY(y + 0.27)} m ${pt(R)} ${ptY(y + 0.27)} l S\n`; y += 0.38; };
@@ -9355,7 +9360,7 @@ async function packListPdf() {
     if (y + 0.6 > BOT) newPage();
     y += 0.35; c += "0.2 g\n" + pdfText(L, y, 9.5, "Packed by") + `0.6 G 0.4 w ${pt(L + 0.75)} ${ptY(y + 0.02)} m ${pt(L + 3.4)} ${ptY(y + 0.02)} l S\n` + "0.2 g\n" + pdfText(L + 3.7, y, 9.5, "Date") + `0.6 G 0.4 w ${pt(L + 4.1)} ${ptY(y + 0.02)} m ${pt(R)} ${ptY(y + 0.02)} l S\n`;
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Yards: ${ydPerSqIn(mesh).toFixed(2)} yd per sq in on ${mesh} mesh, ${anyStitch() ? "x1.7, enough for any stitch (rice uses the most)" : "times each color's stitch (Stitch guide; never less than basketweave)"}, +${wastePct()}%, rounded up to the half yard. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Yards: ${ydPerSqIn(mesh).toFixed(2)} yd per sq in on ${mesh} mesh, ${anyStitch() ? "x1.7 for any stitch" : "x stitch"}, +${wastePct()}%, rounded up to the half yard. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-packing-checklist.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }

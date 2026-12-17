@@ -520,3 +520,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-i
 - Yardage is back to basketweave plus 20% extra by default. "Enough for any stitch" (×1.7) is now off unless ticked, and its 10% waste rule is gone: the extra is always 20% unless you change it. A stitch picked in the Stitch guide still uses its own number, never less than basketweave. The calculators are the same, with Basketweave as the default stitch at 20%.
+
+### 2026.12.10-j
+- Packing checklist: the "Thread cards" line now gives how many cards there are, followed by a box for each card ("Card 1 - Hair", with its color count and yards), so you can tick off every card as it goes in the kit.
