@@ -869,6 +869,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <input type="text" id="tcExtra" maxlength="200" placeholder="Magnet, beads, project bag…"></label>
           <details class="tcYd"><summary>Thread yardage: <span id="ydSum"></span></summary>
             <p class="hint">Yards for each color = its stitches × yards per square inch for this mesh ÷ (mesh × mesh) × its stitch, plus extra for waste, rounded up to the half yard. Change the mesh and every yard changes with it. The stitch comes from the Stitch guide (basketweave if none is picked): continental ×1.05; long straight stitches use less because most of the thread lies on the front: Gobelin, brick, Parisian ×0.65, slanted Gobelin and Hungarian ×0.75; box stitches about the same: Scotch and cashmere ×0.9, mosaic ×0.95, Scotch checker ×1; crossed and layered stitches use more: upright cross ×1.1, Smyrna ×1.4, French knots ×1.5, cross stitch ×1.65, rice ×1.7. Worked out from the length of thread each stitch lays on the front and back (the same math gives the shop figures for basketweave), plus 10% on decorative stitches for compensating stitches and extra starts. Your own test square always wins.</p>
+            <label class="tog"><input type="checkbox" id="ydAny" checked> Enough for any stitch: every color gets enough for rice stitch, the stitch that uses the most thread (×1.7). Untick to use the Stitch guide's stitch for each color instead (never less than basketweave).</label>
             <div class="tcYdRow">
               <label>Extra for waste <select id="ydWaste"><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select> %</label>
               <label>My test square: <input type="number" id="ydCal" min="0" step="0.05" inputmode="decimal"> yd per sq in on <span id="ydMesh"></span> mesh</label>
@@ -1580,7 +1581,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-f";
+const APP_VERSION = "2026.12.10-g";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9113,7 +9114,12 @@ function ydStitch(k) { return ({ basketweave: 1, continental: 1.05, cross: 1.65,
 function ydPerSqIn(mesh) { const tc = S.sguide && S.sguide.cards, own = tc && tc.cal && +tc.cal[mesh]; return own > 0 ? own : 1.5 * Math.pow((mesh || 13) / 13, 0.88); }
 function stitchOf(k) { const a = k && S.sguide && S.sguide.areas && S.sguide.areas[k]; return a && ydStitch(a.stitch) ? a.stitch : "basketweave"; }
 function wastePct() { const w = S.sguide && S.sguide.cards && S.sguide.cards.waste; return w != null && w !== "" && isFinite(+w) ? +w : 20; }
-function yardsRaw(n, mesh, k) { mesh = mesh || 13; return n * ydPerSqIn(mesh) / (mesh * mesh) * ydStitch(stitchOf(k)) * (1 + wastePct() / 100); }
+// "Enough for any stitch" (on unless turned off): you don't know what stitch the customer will use, so every color
+// gets enough for the hungriest stitch (rice, ×1.7). Off: the Stitch guide's stitch, never less than basketweave.
+const YD_ANY = 1.7;
+function anyStitch() { const tc = S.sguide && S.sguide.cards; return !tc || tc.any !== false; }
+function stitchMult(k) { return anyStitch() ? YD_ANY : Math.max(1, ydStitch(stitchOf(k))); }
+function yardsRaw(n, mesh, k) { mesh = mesh || 13; return n * ydPerSqIn(mesh) / (mesh * mesh) * stitchMult(k) * (1 + wastePct() / 100); }
 function yardsFor(n, mesh, k) { return n > 0 ? Math.max(0.5, Math.ceil(yardsRaw(n, mesh, k) * 2) / 2) : 0; }
 const fmtYd = y => `${String(y).replace(/\.5$/, "½")} yd`;
 // Tapestry needle size that suits each mesh.
@@ -9173,7 +9179,7 @@ function renderCardColors() {
     sel.value = e.sp ? String(e.sp.card) : "";
     sel.onchange = () => { if (sel.value === "") delete tc.of[e.k]; else { tc.of[e.k] = +sel.value; S.tcFocus = +sel.value; } saveCards(); };
     sel.onfocus = () => { if (e.sp && S.tcFocus !== e.sp.card) { S.tcFocus = e.sp.card; $("tcCards").querySelectorAll(".tcCard").forEach((r, j) => r.classList.toggle("on", j === S.tcFocus)); drawCardPrev(); } };
-    const n = document.createElement("span"); n.className = "n"; n.textContent = `${e.n} st · ${fmtYd(yardsFor(e.n, S.mesh, e.k))}`; n.title = `${e.n} stitches, about ${yardsFor(e.n, S.mesh, e.k)} yards of thread (${stitchOf(e.k)} on ${S.mesh} mesh, +${wastePct()}%)`;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = `${e.n} st · ${fmtYd(yardsFor(e.n, S.mesh, e.k))}`; n.title = `${e.n} stitches, about ${yardsFor(e.n, S.mesh, e.k)} yards of thread (${anyStitch() ? "enough for any stitch" : stitchOf(e.k)} on ${S.mesh} mesh, +${wastePct()}%)`;
     // The color's own name on its card (Light skin, Shadow…): any words, no DMC needed.
     const nm = document.createElement("input"); nm.type = "text"; nm.className = "cname"; nm.maxLength = 30; nm.value = (tc.cn && tc.cn[e.k]) || ""; nm.placeholder = "Name this color (light skin, shadow…)"; nm.setAttribute("aria-label", "Color name");
     nm.oninput = () => { (tc.cn || (tc.cn = {}))[e.k] = nm.value.trim() ? nm.value : ""; if (!nm.value.trim()) delete tc.cn[e.k]; saveCards(false); };
@@ -9291,17 +9297,18 @@ async function cardsListPdf() {
       y += 0.12;
     }
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Yards: ${ydPerSqIn(S.mesh).toFixed(2)} yd per sq in on ${S.mesh} mesh, times each color's stitch, +${wastePct()}%. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Yards: ${ydPerSqIn(S.mesh).toFixed(2)} yd per sq in on ${S.mesh} mesh, ${anyStitch() ? "x1.7 so any stitch will do" : "times each color's stitch"}, +${wastePct()}%. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-card-list.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }
 $("tcList").onclick = cardsListPdf;
 function syncYdUi() {
-  const tc = tcData(), m = S.mesh; $("ydMesh").textContent = m; $("ydWaste").value = String(wastePct());
+  const tc = tcData(), m = S.mesh; $("ydMesh").textContent = m; $("ydAny").checked = anyStitch(); $("ydWaste").value = String(wastePct());
   if (document.activeElement !== $("ydCal")) $("ydCal").value = (tc.cal && tc.cal[m]) || "";
   $("ydCal").placeholder = (1.5 * Math.pow(m / 13, 0.88)).toFixed(2);
-  $("ydSum").textContent = `${ydPerSqIn(m).toFixed(2)} yd per sq in on ${m} mesh${tc.cal && tc.cal[m] ? " (your test square)" : ""}, +${wastePct()}%`;
+  $("ydSum").textContent = `${ydPerSqIn(m).toFixed(2)} yd per sq in on ${m} mesh${tc.cal && tc.cal[m] ? " (your test square)" : ""}, ${anyStitch() ? "×1.7 for any stitch" : "× each color's stitch"}, +${wastePct()}%`;
 }
+$("ydAny").onchange = e => { tcData().any = e.target.checked; saveCards(false); renderCardColors(); syncYdUi(); };
 $("ydWaste").onchange = e => { tcData().waste = +e.target.value; saveCards(false); renderCardColors(); syncYdUi(); };
 $("ydCal").oninput = e => { const tc = tcData(), v = parseFloat(e.target.value); tc.cal = tc.cal || {}; if (v > 0) tc.cal[S.mesh] = v; else delete tc.cal[S.mesh]; saveCards(false); renderCardColors(); syncYdUi(); };
 $("tcNoPic").onchange = e => { tcData().noPic = e.target.checked; saveCards(false); };
@@ -9348,7 +9355,7 @@ async function packListPdf() {
     if (y + 0.6 > BOT) newPage();
     y += 0.35; c += "0.2 g\n" + pdfText(L, y, 9.5, "Packed by") + `0.6 G 0.4 w ${pt(L + 0.75)} ${ptY(y + 0.02)} m ${pt(L + 3.4)} ${ptY(y + 0.02)} l S\n` + "0.2 g\n" + pdfText(L + 3.7, y, 9.5, "Date") + `0.6 G 0.4 w ${pt(L + 4.1)} ${ptY(y + 0.02)} m ${pt(R)} ${ptY(y + 0.02)} l S\n`;
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Yards: ${ydPerSqIn(mesh).toFixed(2)} yd per sq in on ${mesh} mesh, times each color's stitch (Stitch guide; basketweave if none), +${wastePct()}%, rounded up to the half yard. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Yards: ${ydPerSqIn(mesh).toFixed(2)} yd per sq in on ${mesh} mesh, ${anyStitch() ? "x1.7, enough for any stitch (rice uses the most)" : "times each color's stitch (Stitch guide; never less than basketweave)"}, +${wastePct()}%, rounded up to the half yard. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-packing-checklist.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }
