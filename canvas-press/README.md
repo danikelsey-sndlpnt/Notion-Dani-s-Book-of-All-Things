@@ -535,3 +535,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-m
 - Yardage is off the customer printouts. The thread cards and the one list of all cards show stitches, not yards. Yards stay on the packing checklist and in the Thread cards panel, which are for you.
+
+### 2026.12.10-n
+- The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.

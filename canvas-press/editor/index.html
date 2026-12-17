@@ -1632,7 +1632,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-m";
+const APP_VERSION = "2026.12.10-n";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9382,7 +9382,7 @@ async function cardsPdf() {
         if (cd.list.length > 12) c += "0.45 g\n" + pdfText(X + PADX, Y + CH - 0.12, 6.5, `+ ${cd.list.length - 12} more colors: split this card in two`);
         else if (!two) c += "0.55 g\n" + pdfText(X + PADX + 0.32 + (cd.list.some(e => e.s.cname) ? 1.42 : 1.05), Y + 0.68, 6, "YOUR THREAD");
       }
-      c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest. ${loose ? loose + " color" + (loose > 1 ? "s aren't" : " isn't") + " on a card yet. " : ""}Made with Sookie's Canvas Press.`));
+      c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest. 1 stitch = 1 canvas intersection. ${loose ? loose + " color" + (loose > 1 ? "s aren't" : " isn't") + " on a card yet. " : ""}Made with Sookie's Canvas Press.`));
       pages.push({ content: c, imgs });
     }
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-cards.pdf`, buildPdfPages(pages));
@@ -9431,7 +9431,7 @@ async function cardsListPdf() {
       y += 0.12;
     }
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Stitches: 1 stitch = 1 canvas intersection (tent stitch). Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-card-list.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }
