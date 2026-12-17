@@ -514,3 +514,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-g
 - New "Enough for any stitch" option in Thread yardage, on by default. Every color's yards assume rice stitch (×1.7), the stitch that uses the most thread, because the customer could use any stitch. Turn it off to use the Stitch guide's stitch per color, never less than basketweave.
 - Kit Calculator and Quick Thread Calculator: "Any stitch (most thread) ×1.7" is the new default stitch, and no stitch counts as less than basketweave.
+
+### 2026.12.10-h
+- Extra for waste is now 10% by default when "Enough for any stitch" is on, because the rice-stitch amount already has room built in. It stays at 20% for a known stitch. A waste you picked yourself is kept. The calculators were changed the same way.

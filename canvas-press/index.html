@@ -1581,7 +1581,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-g";
+const APP_VERSION = "2026.12.10-h";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9113,7 +9113,8 @@ function shrinkKeepDetail(d, w, h) {
 function ydStitch(k) { return ({ basketweave: 1, continental: 1.05, cross: 1.65, scotch: 0.9, mosaic: 0.95, cashmere: 0.9, checker: 1, smyrna: 1.4, rice: 1.7, upright: 1.1, gobelin: 0.65, slanted: 0.75, brick: 0.65, parisian: 0.65, hungarian: 0.75, knot: 1.5 })[k]; }
 function ydPerSqIn(mesh) { const tc = S.sguide && S.sguide.cards, own = tc && tc.cal && +tc.cal[mesh]; return own > 0 ? own : 1.5 * Math.pow((mesh || 13) / 13, 0.88); }
 function stitchOf(k) { const a = k && S.sguide && S.sguide.areas && S.sguide.areas[k]; return a && ydStitch(a.stitch) ? a.stitch : "basketweave"; }
-function wastePct() { const w = S.sguide && S.sguide.cards && S.sguide.cards.waste; return w != null && w !== "" && isFinite(+w) ? +w : 20; }
+// Extra for waste: 10% when packing for any stitch (rice already leaves room to spare), 20% for a known stitch.
+function wastePct() { const w = S.sguide && S.sguide.cards && S.sguide.cards.waste; return w != null && w !== "" && isFinite(+w) ? +w : anyStitch() ? 10 : 20; }
 // "Enough for any stitch" (on unless turned off): you don't know what stitch the customer will use, so every color
 // gets enough for the hungriest stitch (rice, ×1.7). Off: the Stitch guide's stitch, never less than basketweave.
 const YD_ANY = 1.7;
