@@ -539,5 +539,11 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-p
+- Printed thread cards are now just a guide to where each part is on the canvas: the card's number, its name and a big picture with that card's colors bright and everything else faded. No thread spots, holes or write-in lines.
+- Cards you don't name are simply "Card 1", "Card 2"… Picking a card in a color's drop-down no longer jumps to its name box.
+- A card with no colors picked yet shows the whole picture faded (not all bright) and says so, on screen and on the printout. Every card you've added prints.
+- Saved cards, names and colors are kept as they were.
+
 ### 2026.12.10-o
 - Print thread cards includes every named card, even one with no colors picked yet. Such a card prints with its number, name, picture and 4 blank spots (1-1…1-4) to fill in by hand. Before, cards without colors were left out, and if none had colors nothing printed.
