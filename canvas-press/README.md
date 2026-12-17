@@ -491,3 +491,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-c
 - Thread cards: new "Print one list of all cards (PDF)" button. It puts every card on one list (a pull sheet): each card's number and name, then a row for each of its colors with its spot (1-1, 1-2…), color name, stitch count, a line to write your thread, and a box to tick. Colors not on a card yet come last. Long lists carry on to the next page.
+
+### 2026.12.10-d
+- Thread cards: "Print packing checklist (PDF)" with no pictures, only small color squares. A KIT section has boxes for the canvas (size and mesh), the threads (total yards), the thread cards, the needle (tapestry size picked for the mesh: #18 for 10 mesh, #20 for 12–14, #22 for 18, #24 finer), the needle threader, the pattern/stitch guide, and anything typed in "Also pack". A THREADS section gives each color a box, its spot, card and color name, yardage, and a line for your thread. "Packed by" and "Date" lines go at the bottom.
+- Yardage for each color: about 1 yard per 10 × mesh stitches (tent stitch, tails counted), plus 15% extra, rounded up to the half yard, with at least 1 yard. Shown on the checklist, the one-list PDF (YARDS column, plus totals per card) and the thread cards.
+- New "Leave the picture off the thread cards (saves ink)" option.

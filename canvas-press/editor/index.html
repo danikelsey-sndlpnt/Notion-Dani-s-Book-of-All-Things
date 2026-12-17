@@ -235,6 +235,7 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .tcCard .rm { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; padding: 2px 6px; }
 .tcColors { display: grid; gap: 4px; }
 .tcColor { display: grid; grid-template-columns: 30px 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tcExtraL { display: grid; gap: 4px; font-size: 13px; margin-top: 8px; }
 .tcColor .cname { grid-column: 3 / 5; min-width: 0; width: 100%; }
 /* Phones: while typing in the panel, the picture stops sticking to the top, so it can't cover the box being typed in. */
 @media (max-width: 700px) { body.typing .stage { position: static; box-shadow: none; } }
@@ -911,6 +912,12 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
           <div class="row">
             <button class="btn small primary" id="tcPdf" title="A sheet of cut-out thread cards: each card's number and name, where its colors go, and a spot for each color with its stitch count and a line to write your thread">Print thread cards (PDF)</button>
             <button class="btn small" id="tcList" title="Every card on one list: each card's number and name, then its colors with their spots, names, stitch counts and a line to write your thread">Print one list of all cards (PDF)</button>
+          </div>
+          <label class="tog"><input type="checkbox" id="tcNoPic"> Leave the picture off the thread cards (saves ink)</label>
+          <label class="tcExtraL">Also pack (optional, separate with commas)
+            <input type="text" id="tcExtra" maxlength="200" placeholder="Magnet, beads, project bag…"></label>
+          <div class="row">
+            <button class="btn small" id="tcPack" title="A no-picture checklist to tick off while you pack the kit: canvas, each thread with its yardage, thread cards, needle, threader, pattern and anything you add">Print packing checklist (PDF)</button>
           </div>
           <datalist id="tcNames"><option>Hair</option><option>Skin</option><option>Eyes</option><option>Face</option><option>Clothes</option><option>Hat</option><option>Shoes</option><option>Background</option><option>Sky</option><option>Snow</option><option>Ground</option><option>Lettering</option><option>Border</option><option>Outline</option><option>Flowers</option><option>Leaves</option><option>Ornament</option><option>Highlights</option></datalist>
         </div>
@@ -1614,7 +1621,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-c";
+const APP_VERSION = "2026.12.10-d";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5850,7 +5857,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", card: "thread cards", cards: "thread cards", pull: "thread cards", shrink: "smaller", smaller: "smaller", resize: "smaller", reduce: "smaller", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", card: "thread cards", cards: "thread cards", pull: "thread cards", packing: "thread cards", pack: "thread cards", checklist: "thread cards", yardage: "thread cards", yards: "thread cards", needle: "thread cards", threader: "thread cards", kit: "thread cards", shrink: "smaller", smaller: "smaller", resize: "smaller", reduce: "smaller", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -9211,6 +9218,12 @@ function shrinkKeepDetail(d, w, h) {
 /* ---------------- thread cards ---------------- */
 // Colors sorted onto numbered thread cards, one card per part of the canvas (1 Hair, 2 Skin…). Saved with the design
 // (inside its stitch guide data) and keyed by color, so editing the design doesn't mix them up.
+// Thread to cut for a color: tent stitch (basketweave/continental) uses about 1 yard per 10 x mesh stitches
+// (130 on 13 mesh, 180 on 18), counting tails and waste. Then 15% extra, rounded up to the half yard, at least 1 yard.
+function yardsFor(n, mesh) { const y = n * 1.15 / (10 * (mesh || 13)); return Math.max(1, Math.ceil(y * 2) / 2); }
+const fmtYd = y => `${String(y).replace(/\.5$/, "½")} yd`;
+// Tapestry needle size that suits each mesh.
+function needleFor(mesh) { return mesh <= 10 ? 18 : mesh <= 14 ? 20 : mesh <= 18 ? 22 : 24; }
 function tcData() { const g = S.sguide || (S.sguide = { title: "", by: "", areas: {} }); return g.cards || (g.cards = { names: [], of: {}, key: true }); }
 // Which card and spot each color in the design has: Map hex → { card (0-based), spot (1-based), label "1-2", name }.
 function cardSpots() {
@@ -9247,7 +9260,8 @@ function renderCards() {
     row.append(num, inp, cnt, rm); cb.appendChild(row);
   });
   renderCardColors(); drawCardPrev();
-  $("tcKey").checked = tc.key !== false;
+  $("tcKey").checked = tc.key !== false; $("tcNoPic").checked = !!tc.noPic;
+  if (document.activeElement !== $("tcExtra")) $("tcExtra").value = tc.extra || "";
 }
 function renderCardColors() {
   const d = S.design, cl = $("tcColors"); if (!d || !cl) return; cl.textContent = "";
@@ -9314,8 +9328,9 @@ async function cardsPdf() {
         const ns = String(cd.ci + 1), fsN = ns.length > 1 ? 13 : 16; c += "1 g\n" + pdfText(cx - textW(ns, fsN) / 2, cy + fsN / 72 * 0.36, fsN, ns);
         c += "0.1 g\n" + pdfText(X + 0.68, Y + 0.43, 14, ascii(cd.nm || `Card ${cd.ci + 1}`).slice(0, 22));
         // Where it goes: the design with this card's colors lit up.
-        const pic = cardPrevCanvas(cd.ci, 420), im = await canvasToPdfImage(pic), box = 1.25, sc = Math.min(box / d.w, box / d.h), iw = d.w * sc, ih = d.h * sc, ix = X + CW - PADX - iw, iy = Y + 0.72;
-        imgs.push(im); c += `q ${pt(iw)} 0 0 ${pt(ih)} ${pt(ix)} ${ptY(iy + ih)} cm /Im${imgs.length - 1} Do Q\n0.7 G 0.4 w ${pt(ix)} ${ptY(iy + ih)} ${pt(iw)} ${pt(ih)} re S\n`;
+        const box = tc.noPic ? 0 : 1.25;
+        if (!tc.noPic) { const pic = cardPrevCanvas(cd.ci, 420), im = await canvasToPdfImage(pic), sc = Math.min(box / d.w, box / d.h), iw = d.w * sc, ih = d.h * sc, ix = X + CW - PADX - iw, iy = Y + 0.72;
+        imgs.push(im); c += `q ${pt(iw)} 0 0 ${pt(ih)} ${pt(ix)} ${ptY(iy + ih)} cm /Im${imgs.length - 1} Do Q\n0.7 G 0.4 w ${pt(ix)} ${ptY(iy + ih)} ${pt(iw)} ${pt(ih)} re S\n`; }
         // The spots: one column up to 6 colors, two narrower columns after that (12 fit).
         const two = cd.list.length > 6, rows = two ? Math.ceil(cd.list.length / 2) : cd.list.length, rh = Math.min(0.27, 1.5 / Math.max(1, rows)), colW = two ? 1.05 : 2.0;
         cd.list.slice(0, 12).forEach((e, q) => {
@@ -9325,13 +9340,13 @@ async function cardsPdf() {
           const hx = sx + sw + 0.12, hy = sy + sw / 2, hr = 0.05, hk = 0.5523 * hr;
           c += `0.4 G 0.6 w ${pt(hx + hr)} ${ptY(hy)} m ${pt(hx + hr)} ${ptY(hy - hk)} ${pt(hx + hk)} ${ptY(hy - hr)} ${pt(hx)} ${ptY(hy - hr)} c ${pt(hx - hk)} ${ptY(hy - hr)} ${pt(hx - hr)} ${ptY(hy - hk)} ${pt(hx - hr)} ${ptY(hy)} c ${pt(hx - hr)} ${ptY(hy + hk)} ${pt(hx - hk)} ${ptY(hy + hr)} ${pt(hx)} ${ptY(hy + hr)} c ${pt(hx + hk)} ${ptY(hy + hr)} ${pt(hx + hr)} ${ptY(hy + hk)} ${pt(hx + hr)} ${ptY(hy)} c S\n`;
           c += "0.1 g\n" + pdfText(hx + 0.1, sy + sw * 0.78, 10, e.s.label);
-          if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st`); }
-          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
-          const lx0 = hx + (e.s.cname ? 1.42 : 0.85);
+          if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st, ${yardsFor(e.n, S.mesh)} yd`); }
+          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, two ? `${yardsFor(e.n, S.mesh)} yd` : `${e.n} st, ${yardsFor(e.n, S.mesh)} yd`);
+          const lx0 = hx + (e.s.cname ? 1.42 : 1.05);
           if (!two && lx0 < X + CW - PADX - box - 0.3) c += `0.7 G 0.4 w ${pt(lx0)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
         });
         if (cd.list.length > 12) c += "0.45 g\n" + pdfText(X + PADX, Y + CH - 0.12, 6.5, `+ ${cd.list.length - 12} more colors: split this card in two`);
-        else if (!two) c += "0.55 g\n" + pdfText(X + PADX + 1.13, Y + 0.68, 6, "YOUR THREAD");
+        else if (!two) c += "0.55 g\n" + pdfText(X + PADX + 0.32 + (cd.list.some(e => e.s.cname) ? 1.42 : 1.05), Y + 0.68, 6, "YOUR THREAD");
       }
       c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest. ${loose ? loose + " color" + (loose > 1 ? "s aren't" : " isn't") + " on a card yet. " : ""}Made with Sookie's Canvas Press.`));
       pages.push({ content: c, imgs });
@@ -9357,7 +9372,7 @@ async function cardsListPdf() {
     const newPage = () => {
       if (c) pages.push({ content: c, imgs: [] });
       c = "0.1 g\n" + pdfText(L, 0.6, 13, `${name}  -  thread card list`) + "0.45 g\n" + pdfText(L, 0.82, 7.5, ascii(`${d.w} x ${d.h} stitches on ${S.mesh} mesh  -  ${cards.filter(k => k.ci >= 0).length} cards, ${total} colors  -  write the thread you pull on each line, tick the box once it's on the card`));
-      c += "0.45 g\n" + pdfText(L + 0.35, 1.08, 6.5, "SPOT") + pdfText(L + 0.95, 1.08, 6.5, "COLOR NAME") + pdfText(L + 3.0, 1.08, 6.5, "STITCHES") + pdfText(L + 3.8, 1.08, 6.5, "YOUR THREAD") + `0.6 G 0.5 w ${pt(L)} ${ptY(1.14)} m ${pt(R)} ${ptY(1.14)} l S\n`;
+      c += "0.45 g\n" + pdfText(L + 0.35, 1.08, 6.5, "SPOT") + pdfText(L + 0.95, 1.08, 6.5, "COLOR NAME") + pdfText(L + 2.75, 1.08, 6.5, "STITCHES") + pdfText(L + 3.4, 1.08, 6.5, "YARDS") + pdfText(L + 3.95, 1.08, 6.5, "YOUR THREAD") + `0.6 G 0.5 w ${pt(L)} ${ptY(1.14)} m ${pt(R)} ${ptY(1.14)} l S\n`;
       y = TOP;
     };
     newPage();
@@ -9369,24 +9384,73 @@ async function cardsListPdf() {
         c += `0.1 g ${pt(cx + r)} ${ptY(cy)} m ${pt(cx + r)} ${ptY(cy - kk)} ${pt(cx + kk)} ${ptY(cy - r)} ${pt(cx)} ${ptY(cy - r)} c ${pt(cx - kk)} ${ptY(cy - r)} ${pt(cx - r)} ${ptY(cy - kk)} ${pt(cx - r)} ${ptY(cy)} c ${pt(cx - r)} ${ptY(cy + kk)} ${pt(cx - kk)} ${ptY(cy + r)} ${pt(cx)} ${ptY(cy + r)} c ${pt(cx + kk)} ${ptY(cy + r)} ${pt(cx + r)} ${ptY(cy + kk)} ${pt(cx + r)} ${ptY(cy)} c f\n`;
         const ns = String(cd.ci + 1), fs = ns.length > 1 ? 9 : 11; c += "1 g\n" + pdfText(cx - textW(ns, fs) / 2, cy + fs / 72 * 0.36, fs, ns);
       }
-      c += "0.1 g\n" + pdfText(L + (cd.ci >= 0 ? 0.4 : 0), y + 0.27, 12, ascii(cd.ci >= 0 ? (cd.nm || `Card ${cd.ci + 1}`) : cd.nm).slice(0, 40)) + "0.45 g\n" + pdfText(R - 1.2, y + 0.27, 7.5, `${cd.list.length} color${cd.list.length > 1 ? "s" : ""}, ${cd.list.reduce((a, e) => a + e.n, 0)} st`);
+      c += "0.1 g\n" + pdfText(L + (cd.ci >= 0 ? 0.4 : 0), y + 0.27, 12, ascii(cd.ci >= 0 ? (cd.nm || `Card ${cd.ci + 1}`) : cd.nm).slice(0, 40)) + "0.45 g\n" + pdfText(R - 1.6, y + 0.27, 7.5, `${cd.list.length} color${cd.list.length > 1 ? "s" : ""}, ${cd.list.reduce((a, e) => a + e.n, 0)} st, ${cd.list.reduce((a, e) => a + yardsFor(e.n, S.mesh), 0)} yd`);
       y += HH;
       for (const e of cd.list) {
         if (y + RH > BOT) { newPage(); c += "0.45 g\n" + pdfText(L, y + 0.12, 7.5, ascii(`${cd.ci >= 0 ? "Card " + (cd.ci + 1) + " " : ""}${cd.nm || ""} (continued)`)); y += 0.25; }
         const sw = 0.2, sy = y + 0.03;
         c += `${pdfRgb(e.c)} rg ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
-        c += "0.1 g\n" + pdfText(L + 0.35, y + 0.19, 10, e.s.label) + "0.2 g\n" + pdfText(L + 0.95, y + 0.19, 9, ascii(e.s.cname || "").slice(0, 30)) + "0.35 g\n" + pdfText(L + 3.0, y + 0.19, 9, String(e.n));
-        c += `0.7 G 0.4 w ${pt(L + 3.8)} ${ptY(y + 0.21)} m ${pt(R - 0.4)} ${ptY(y + 0.21)} l S 0.4 G 0.6 w ${pt(R - 0.2)} ${ptY(y + 0.22)} ${pt(0.18)} ${pt(0.18)} re S\n`;
+        c += "0.1 g\n" + pdfText(L + 0.35, y + 0.19, 10, e.s.label) + "0.2 g\n" + pdfText(L + 0.95, y + 0.19, 9, ascii(e.s.cname || "").slice(0, 30)) + "0.35 g\n" + pdfText(L + 2.75, y + 0.19, 9, String(e.n)) + "0.1 g\n" + pdfText(L + 3.4, y + 0.19, 9, fmtYd(yardsFor(e.n, S.mesh)).replace("½", ".5"));
+        c += `0.7 G 0.4 w ${pt(L + 3.95)} ${ptY(y + 0.21)} m ${pt(R - 0.4)} ${ptY(y + 0.21)} l S 0.4 G 0.6 w ${pt(R - 0.2)} ${ptY(y + 0.22)} ${pt(0.18)} ${pt(0.18)} re S\n`;
         y += RH;
       }
       y += 0.12;
     }
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Yards are for tent stitch with about 15% extra. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-card-list.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }
 $("tcList").onclick = cardsListPdf;
+$("tcNoPic").onchange = e => { tcData().noPic = e.target.checked; saveCards(false); };
+$("tcExtra").oninput = e => { tcData().extra = e.target.value; saveCards(false); };
+// Packing checklist: no pictures (just small color squares), a box for everything that goes in the kit.
+async function packListPdf() {
+  const d = S.design; if (!d) { toast("Make a design first."); return; }
+  const tc = tcData(), spots = cardSpots(), counts = new Map(); d.px.forEach(v => { if (v >= 0) { const k = hex(d.pal[v]); counts.set(k, (counts.get(k) || 0) + 1); } });
+  const nCards = new Set([...spots.values()].map(s2 => s2.card)).size;
+  // Threads in card order (card, spot), then the ones not on a card, biggest first.
+  const th = [...counts.entries()].map(([k, n]) => ({ k, n, c: unhex(k), s: spots.get(k) })).sort((a, b) => a.s && b.s ? a.s.card - b.s.card || a.s.spot - b.s.spot : a.s ? -1 : b.s ? 1 : b.n - a.n);
+  const mesh = S.mesh, totalYd = th.reduce((a, e) => a + yardsFor(e.n, mesh), 0);
+  const kit = [
+    ["Canvas", `${d.w} x ${d.h} stitches, ${(d.w / mesh).toFixed(1)} x ${(d.h / mesh).toFixed(1)} in on ${mesh} mesh`],
+    ["Threads", `${th.length} colors, about ${totalYd} yards in all (listed below)`],
+    nCards ? ["Thread cards", `${nCards} card${nCards > 1 ? "s" : ""}, threads looped on their spots`] : null,
+    ["Needle", `size ${needleFor(mesh)} tapestry needle`],
+    ["Needle threader", ""],
+    ["Pattern / stitch guide", "printed chart and color key"],
+    ...String(tc.extra || "").split(",").map(t => t.trim()).filter(Boolean).map(t => [t[0].toUpperCase() + t.slice(1, 50), ""]),
+  ].filter(Boolean);
+  busy(true, "Making the checklist…", 0.2); await tick();
+  try {
+    const name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, "")), pages = [];
+    const L = 0.75, R = PAGE.w - 0.75, BOT = PAGE.h - 0.6, RH = 0.3;
+    let c = "", y = 0;
+    const box = (x, yy) => `0.3 G 0.7 w ${pt(x)} ${ptY(yy + 0.18)} ${pt(0.18)} ${pt(0.18)} re S\n`;
+    const newPage = () => { if (c) pages.push({ content: c, imgs: [] }); c = "0.1 g\n" + pdfText(L, 0.6, 13, `${name}  -  packing checklist`); y = 0.95; };
+    newPage();
+    c += "0.1 g\n" + pdfText(L, y + 0.2, 10.5, "KIT") + `0.6 G 0.5 w ${pt(L)} ${ptY(y + 0.27)} m ${pt(R)} ${ptY(y + 0.27)} l S\n`; y += 0.38;
+    for (const [what, note] of kit) {
+      c += box(L, y) + "0.1 g\n" + pdfText(L + 0.32, y + 0.15, 10.5, ascii(what)) + "0.4 g\n" + pdfText(L + 2.2, y + 0.15, 8.5, ascii(note)); y += RH;
+    }
+    y += 0.2;
+    const thHead = () => { c += "0.1 g\n" + pdfText(L, y + 0.2, 10.5, "THREADS") + "0.45 g\n" + pdfText(L + 0.6, y + 0.4, 6.5, "SPOT") + pdfText(L + 1.15, y + 0.4, 6.5, "CARD / COLOR NAME") + pdfText(L + 3.6, y + 0.4, 6.5, "YARDS") + pdfText(L + 4.2, y + 0.4, 6.5, "YOUR THREAD"); y += 0.2; c += "" + `0.6 G 0.5 w ${pt(L)} ${ptY(y + 0.27)} m ${pt(R)} ${ptY(y + 0.27)} l S\n`; y += 0.38; };
+    thHead();
+    for (const e of th) {
+      if (y + RH > BOT) { newPage(); thHead(); }
+      const who = e.s ? `${e.s.name || "Card " + (e.s.card + 1)}${e.s.cname ? " - " + e.s.cname : ""}` : ((tc.cn && tc.cn[e.k]) || "not on a card");
+      c += box(L, y) + `${pdfRgb(e.c)} rg ${pt(L + 0.3)} ${ptY(y + 0.18)} ${pt(0.16)} ${pt(0.16)} re f 0.5 G 0.3 w ${pt(L + 0.3)} ${ptY(y + 0.18)} ${pt(0.16)} ${pt(0.16)} re S\n`;
+      c += "0.1 g\n" + pdfText(L + 0.6, y + 0.15, 10, e.s ? e.s.label : "-") + "0.2 g\n" + pdfText(L + 1.15, y + 0.15, 9, ascii(who).slice(0, 32)) + "0.1 g\n" + pdfText(L + 3.6, y + 0.15, 10, fmtYd(yardsFor(e.n, mesh)).replace("½", ".5"));
+      c += `0.7 G 0.4 w ${pt(L + 4.2)} ${ptY(y + 0.17)} m ${pt(R)} ${ptY(y + 0.17)} l S\n`; y += RH;
+    }
+    if (y + 0.6 > BOT) newPage();
+    y += 0.35; c += "0.2 g\n" + pdfText(L, y, 9.5, "Packed by") + `0.6 G 0.4 w ${pt(L + 0.75)} ${ptY(y + 0.02)} m ${pt(L + 3.4)} ${ptY(y + 0.02)} l S\n` + "0.2 g\n" + pdfText(L + 3.7, y, 9.5, "Date") + `0.6 G 0.4 w ${pt(L + 4.1)} ${ptY(y + 0.02)} m ${pt(R)} ${ptY(y + 0.02)} l S\n`;
+    pages.push({ content: c, imgs: [] });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Yards are for tent stitch (basketweave or continental) with about 15% extra, at least 1 yard a color. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-packing-checklist.pdf`, buildPdfPages(pages));
+  } finally { busy(false); }
+}
+$("tcPack").onclick = packListPdf;
 // Phones: typing in a box in the panel unpins the picture (it would cover the box once the keyboard is up).
 document.addEventListener("focusin", e => {
   const t = e.target; if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) || !/^(text|search|number|email|tel|url|)$/.test(t.type || "") || t.closest(".stage, dialog")) return;
