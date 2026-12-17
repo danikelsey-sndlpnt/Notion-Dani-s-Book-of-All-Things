@@ -910,6 +910,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
           <label class="tog"><input type="checkbox" id="tcKey" checked> Use the card numbers in the pattern PDF's color key (instead of DMC numbers)</label>
           <div class="row">
             <button class="btn small primary" id="tcPdf" title="A sheet of cut-out thread cards: each card's number and name, where its colors go, and a spot for each color with its stitch count and a line to write your thread">Print thread cards (PDF)</button>
+            <button class="btn small" id="tcList" title="Every card on one list: each card's number and name, then its colors with their spots, names, stitch counts and a line to write your thread">Print one list of all cards (PDF)</button>
           </div>
           <datalist id="tcNames"><option>Hair</option><option>Skin</option><option>Eyes</option><option>Face</option><option>Clothes</option><option>Hat</option><option>Shoes</option><option>Background</option><option>Sky</option><option>Snow</option><option>Ground</option><option>Lettering</option><option>Border</option><option>Outline</option><option>Flowers</option><option>Leaves</option><option>Ornament</option><option>Highlights</option></datalist>
         </div>
@@ -1613,7 +1614,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-b";
+const APP_VERSION = "2026.12.10-c";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9339,6 +9340,53 @@ async function cardsPdf() {
   } finally { busy(false); }
 }
 $("tcPdf").onclick = cardsPdf;
+// Every card on one list (a pull sheet): card headers, then a row per color with a line to write the thread and a box to tick.
+async function cardsListPdf() {
+  const d = S.design; if (!d) { toast("Make a design first."); return; }
+  const tc = tcData(), spots = cardSpots(), counts = new Map(); d.px.forEach(v => { if (v >= 0) { const k = hex(d.pal[v]); counts.set(k, (counts.get(k) || 0) + 1); } });
+  const cards = tc.names.map((nm, ci) => ({ ci, nm, list: [...spots.entries()].filter(([, s2]) => s2.card === ci).map(([k, s2]) => ({ k, s: s2, c: unhex(k), n: counts.get(k) || 0 })).sort((a, b) => a.s.spot - b.s.spot) })).filter(c => c.list.length);
+  if (!cards.length) { toast("Put some colors on cards first: pick a card for each color in Thread cards."); return; }
+  const loose = [...counts.keys()].filter(k => !spots.has(k)).map(k => ({ k, c: unhex(k), n: counts.get(k) }));
+  if (loose.length) cards.push({ ci: -1, nm: "Not on a card yet", list: loose.map(e => ({ ...e, s: { label: "-", cname: (tc.cn && tc.cn[e.k]) || "" } })) });
+  busy(true, "Making the list…", 0.2); await tick();
+  try {
+    const name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, "")), pages = [];
+    const L = 0.75, R = PAGE.w - 0.75, TOP = 1.25, BOT = PAGE.h - 0.6, RH = 0.3, HH = 0.48;
+    const total = cards.reduce((a, c) => a + c.list.length, 0);
+    let c = "", y = 0;
+    const newPage = () => {
+      if (c) pages.push({ content: c, imgs: [] });
+      c = "0.1 g\n" + pdfText(L, 0.6, 13, `${name}  -  thread card list`) + "0.45 g\n" + pdfText(L, 0.82, 7.5, ascii(`${d.w} x ${d.h} stitches on ${S.mesh} mesh  -  ${cards.filter(k => k.ci >= 0).length} cards, ${total} colors  -  write the thread you pull on each line, tick the box once it's on the card`));
+      c += "0.45 g\n" + pdfText(L + 0.35, 1.08, 6.5, "SPOT") + pdfText(L + 0.95, 1.08, 6.5, "COLOR NAME") + pdfText(L + 3.0, 1.08, 6.5, "STITCHES") + pdfText(L + 3.8, 1.08, 6.5, "YOUR THREAD") + `0.6 G 0.5 w ${pt(L)} ${ptY(1.14)} m ${pt(R)} ${ptY(1.14)} l S\n`;
+      y = TOP;
+    };
+    newPage();
+    for (const cd of cards) {
+      if (y + HH + RH * Math.min(2, cd.list.length) > BOT) newPage();
+      // Card header: number in a circle and the name.
+      const cx = L + 0.14, cy = y + 0.2, r = 0.14, kk = 0.5523 * r;
+      if (cd.ci >= 0) {
+        c += `0.1 g ${pt(cx + r)} ${ptY(cy)} m ${pt(cx + r)} ${ptY(cy - kk)} ${pt(cx + kk)} ${ptY(cy - r)} ${pt(cx)} ${ptY(cy - r)} c ${pt(cx - kk)} ${ptY(cy - r)} ${pt(cx - r)} ${ptY(cy - kk)} ${pt(cx - r)} ${ptY(cy)} c ${pt(cx - r)} ${ptY(cy + kk)} ${pt(cx - kk)} ${ptY(cy + r)} ${pt(cx)} ${ptY(cy + r)} c ${pt(cx + kk)} ${ptY(cy + r)} ${pt(cx + r)} ${ptY(cy + kk)} ${pt(cx + r)} ${ptY(cy)} c f\n`;
+        const ns = String(cd.ci + 1), fs = ns.length > 1 ? 9 : 11; c += "1 g\n" + pdfText(cx - textW(ns, fs) / 2, cy + fs / 72 * 0.36, fs, ns);
+      }
+      c += "0.1 g\n" + pdfText(L + (cd.ci >= 0 ? 0.4 : 0), y + 0.27, 12, ascii(cd.ci >= 0 ? (cd.nm || `Card ${cd.ci + 1}`) : cd.nm).slice(0, 40)) + "0.45 g\n" + pdfText(R - 1.2, y + 0.27, 7.5, `${cd.list.length} color${cd.list.length > 1 ? "s" : ""}, ${cd.list.reduce((a, e) => a + e.n, 0)} st`);
+      y += HH;
+      for (const e of cd.list) {
+        if (y + RH > BOT) { newPage(); c += "0.45 g\n" + pdfText(L, y + 0.12, 7.5, ascii(`${cd.ci >= 0 ? "Card " + (cd.ci + 1) + " " : ""}${cd.nm || ""} (continued)`)); y += 0.25; }
+        const sw = 0.2, sy = y + 0.03;
+        c += `${pdfRgb(e.c)} rg ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
+        c += "0.1 g\n" + pdfText(L + 0.35, y + 0.19, 10, e.s.label) + "0.2 g\n" + pdfText(L + 0.95, y + 0.19, 9, ascii(e.s.cname || "").slice(0, 30)) + "0.35 g\n" + pdfText(L + 3.0, y + 0.19, 9, String(e.n));
+        c += `0.7 G 0.4 w ${pt(L + 3.8)} ${ptY(y + 0.21)} m ${pt(R - 0.4)} ${ptY(y + 0.21)} l S 0.4 G 0.6 w ${pt(R - 0.2)} ${ptY(y + 0.22)} ${pt(0.18)} ${pt(0.18)} re S\n`;
+        y += RH;
+      }
+      y += 0.12;
+    }
+    pages.push({ content: c, imgs: [] });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-card-list.pdf`, buildPdfPages(pages));
+  } finally { busy(false); }
+}
+$("tcList").onclick = cardsListPdf;
 // Phones: typing in a box in the panel unpins the picture (it would cover the box once the keyboard is up).
 document.addEventListener("focusin", e => {
   const t = e.target; if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) || !/^(text|search|number|email|tel|url|)$/.test(t.type || "") || t.closest(".stage, dialog")) return;

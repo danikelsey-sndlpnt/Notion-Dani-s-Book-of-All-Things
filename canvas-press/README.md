@@ -488,3 +488,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-b
 - Thread cards: each color now has its own name box ("Light skin", "Shadow"…) under its card drop-down. The name prints next to its spot on the thread card and in the pattern key's PART column ("Skin - Light skin").
 - Phones: tapping a name box un-pins the picture at the top so it can't cover the box while the keyboard is up; it pins again when you're done typing.
+
+### 2026.12.10-c
+- Thread cards: new "Print one list of all cards (PDF)" button. It puts every card on one list (a pull sheet): each card's number and name, then a row for each of its colors with its spot (1-1, 1-2…), color name, stitch count, a line to write your thread, and a box to tick. Colors not on a card yet come last. Long lists carry on to the next page.
