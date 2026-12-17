@@ -538,3 +538,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
+
+### 2026.12.10-o
+- Print thread cards includes every named card, even one with no colors picked yet. Such a card prints with its number, name, picture and 4 blank spots (1-1…1-4) to fill in by hand. Before, cards without colors were left out, and if none had colors nothing printed.

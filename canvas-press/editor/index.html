@@ -1632,7 +1632,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-n";
+const APP_VERSION = "2026.12.10-o";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9343,8 +9343,10 @@ $("tcKey").onchange = e => { tcData().key = e.target.checked; saveCards(false); 
 async function cardsPdf() {
   const d = S.design; if (!d) { toast("Make a design first."); return; }
   const tc = tcData(), spots = cardSpots(), counts = new Map(); d.px.forEach(v => { if (v >= 0) { const k = hex(d.pal[v]); counts.set(k, (counts.get(k) || 0) + 1); } });
-  const cards = tc.names.map((nm, ci) => ({ ci, nm, list: [...spots.entries()].filter(([, s2]) => s2.card === ci).map(([k, s2]) => ({ k, s: s2, c: unhex(k), n: counts.get(k) || 0 })).sort((a, b) => a.s.spot - b.s.spot) })).filter(c => c.list.length);
-  if (!cards.length) { toast("Put some colors on cards first: pick a card for each color in Thread cards."); return; }
+  const cards = tc.names.map((nm, ci) => ({ ci, nm, list: [...spots.entries()].filter(([, s2]) => s2.card === ci).map(([k, s2]) => ({ k, s: s2, c: unhex(k), n: counts.get(k) || 0 })).sort((a, b) => a.s.spot - b.s.spot) })).filter(c => c.list.length || (c.nm || "").trim());
+  // A named card with no colors picked yet still prints, with 4 blank spots to fill in by hand.
+  cards.forEach(cd => { if (!cd.list.length) cd.list = [1, 2, 3, 4].map(j => ({ blank: true, c: null, n: null, s: { label: `${cd.ci + 1}-${j}`, cname: "" } })); });
+  if (!cards.length) { toast("Name a card or pick a card for some colors first, in Thread cards."); return; }
   busy(true, "Making the thread cards…", 0.2); await tick();
   try {
     const name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, "")), pages = [];
@@ -9369,13 +9371,13 @@ async function cardsPdf() {
         const two = cd.list.length > 6, rows = two ? Math.ceil(cd.list.length / 2) : cd.list.length, rh = Math.min(0.27, 1.5 / Math.max(1, rows)), colW = two ? 1.05 : 2.0;
         cd.list.slice(0, 12).forEach((e, q) => {
           const col = two ? Math.floor(q / rows) : 0, sx = X + PADX + col * colW, sy = Y + 0.72 + (q % rows) * rh, sw = Math.min(0.2, rh - 0.05);
-          c += `${pdfRgb(e.c)} rg ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
+          c += (e.c ? `${pdfRgb(e.c)} rg ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f ` : "") + `0.5 G 0.4 w ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
           // A hole to loop the thread through.
           const hx = sx + sw + 0.12, hy = sy + sw / 2, hr = 0.05, hk = 0.5523 * hr;
           c += `0.4 G 0.6 w ${pt(hx + hr)} ${ptY(hy)} m ${pt(hx + hr)} ${ptY(hy - hk)} ${pt(hx + hk)} ${ptY(hy - hr)} ${pt(hx)} ${ptY(hy - hr)} c ${pt(hx - hk)} ${ptY(hy - hr)} ${pt(hx - hr)} ${ptY(hy - hk)} ${pt(hx - hr)} ${ptY(hy)} c ${pt(hx - hr)} ${ptY(hy + hk)} ${pt(hx - hk)} ${ptY(hy + hr)} ${pt(hx)} ${ptY(hy + hr)} c ${pt(hx + hk)} ${ptY(hy + hr)} ${pt(hx + hr)} ${ptY(hy + hk)} ${pt(hx + hr)} ${ptY(hy)} c S\n`;
           c += "0.1 g\n" + pdfText(hx + 0.1, sy + sw * 0.78, 10, e.s.label);
           if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st`); }
-          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
+          else if (e.n != null) c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
           const lx0 = hx + (e.s.cname ? 1.42 : 1.05);
           if (!two && lx0 < X + CW - PADX - box - 0.3) c += `0.7 G 0.4 w ${pt(lx0)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
         });
