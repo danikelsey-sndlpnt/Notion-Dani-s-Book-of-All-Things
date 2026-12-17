@@ -505,3 +505,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - New "Thread yardage" section in Thread cards: extra for waste (10–30%) and "My test square" yards per sq in for this mesh, which replaces the estimate for that mesh only. Both are saved with the design.
 - Each color row shows its yards live, and changing the mesh updates them.
 - Stitch guide floss skein counts now come from the same yards (a skein is 8.7 yd × 6 strands ÷ the strands you use).
+
+### 2026.12.10-f
+- Stitch thread numbers now come from thread-path math. For each stitch, the thread on the front, the thread on the back, and a little for each pass through the canvas are worked out per square of canvas and compared with basketweave. The same math gives 1.49 yd/sq in for basketweave on 13 mesh and 2.06 on 18, matching the shop figures, and half cross at about ¼ less, matching the guides. No published per-stitch chart was found for decorative stitches. Decorative stitches get +10% for compensating stitches and extra starts.
+- Continental 1.05; Gobelin, brick, Parisian 0.65; slanted Gobelin and Hungarian 0.75; Scotch and cashmere 0.9; mosaic 0.95; Scotch checker 1; upright cross 1.1; Smyrna 1.4; French knots 1.5; cross 1.65; rice 1.7.
+- The Kit Calculator and Quick Thread Calculator were updated to the same numbers (half cross 0.75 there).
