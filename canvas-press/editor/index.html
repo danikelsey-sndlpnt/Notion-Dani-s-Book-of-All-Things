@@ -1632,7 +1632,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-l";
+const APP_VERSION = "2026.12.10-m";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9374,8 +9374,8 @@ async function cardsPdf() {
           const hx = sx + sw + 0.12, hy = sy + sw / 2, hr = 0.05, hk = 0.5523 * hr;
           c += `0.4 G 0.6 w ${pt(hx + hr)} ${ptY(hy)} m ${pt(hx + hr)} ${ptY(hy - hk)} ${pt(hx + hk)} ${ptY(hy - hr)} ${pt(hx)} ${ptY(hy - hr)} c ${pt(hx - hk)} ${ptY(hy - hr)} ${pt(hx - hr)} ${ptY(hy - hk)} ${pt(hx - hr)} ${ptY(hy)} c ${pt(hx - hr)} ${ptY(hy + hk)} ${pt(hx - hk)} ${ptY(hy + hr)} ${pt(hx)} ${ptY(hy + hr)} c ${pt(hx + hk)} ${ptY(hy + hr)} ${pt(hx + hr)} ${ptY(hy + hk)} ${pt(hx + hr)} ${ptY(hy)} c S\n`;
           c += "0.1 g\n" + pdfText(hx + 0.1, sy + sw * 0.78, 10, e.s.label);
-          if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st, ${yardsFor(e.n, S.mesh, e.k)} yd`); }
-          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, two ? `${yardsFor(e.n, S.mesh, e.k)} yd` : `${e.n} st, ${yardsFor(e.n, S.mesh, e.k)} yd`);
+          if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st`); }
+          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
           const lx0 = hx + (e.s.cname ? 1.42 : 1.05);
           if (!two && lx0 < X + CW - PADX - box - 0.3) c += `0.7 G 0.4 w ${pt(lx0)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
         });
@@ -9406,7 +9406,7 @@ async function cardsListPdf() {
     const newPage = () => {
       if (c) pages.push({ content: c, imgs: [] });
       c = "0.1 g\n" + pdfText(L, 0.6, 13, `${name}  -  thread card list`) + "0.45 g\n" + pdfText(L, 0.82, 7.5, ascii(`${d.w} x ${d.h} stitches on ${S.mesh} mesh  -  ${cards.filter(k => k.ci >= 0).length} cards, ${total} colors  -  write the thread you pull on each line, tick the box once it's on the card`));
-      c += "0.45 g\n" + pdfText(L + 0.35, 1.08, 6.5, "SPOT") + pdfText(L + 0.95, 1.08, 6.5, "COLOR NAME") + pdfText(L + 2.75, 1.08, 6.5, "STITCHES") + pdfText(L + 3.4, 1.08, 6.5, "YARDS") + pdfText(L + 3.95, 1.08, 6.5, "YOUR THREAD") + `0.6 G 0.5 w ${pt(L)} ${ptY(1.14)} m ${pt(R)} ${ptY(1.14)} l S\n`;
+      c += "0.45 g\n" + pdfText(L + 0.35, 1.08, 6.5, "SPOT") + pdfText(L + 0.95, 1.08, 6.5, "COLOR NAME") + pdfText(L + 2.75, 1.08, 6.5, "STITCHES") + pdfText(L + 3.6, 1.08, 6.5, "YOUR THREAD") + `0.6 G 0.5 w ${pt(L)} ${ptY(1.14)} m ${pt(R)} ${ptY(1.14)} l S\n`;
       y = TOP;
     };
     newPage();
@@ -9418,20 +9418,20 @@ async function cardsListPdf() {
         c += `0.1 g ${pt(cx + r)} ${ptY(cy)} m ${pt(cx + r)} ${ptY(cy - kk)} ${pt(cx + kk)} ${ptY(cy - r)} ${pt(cx)} ${ptY(cy - r)} c ${pt(cx - kk)} ${ptY(cy - r)} ${pt(cx - r)} ${ptY(cy - kk)} ${pt(cx - r)} ${ptY(cy)} c ${pt(cx - r)} ${ptY(cy + kk)} ${pt(cx - kk)} ${ptY(cy + r)} ${pt(cx)} ${ptY(cy + r)} c ${pt(cx + kk)} ${ptY(cy + r)} ${pt(cx + r)} ${ptY(cy + kk)} ${pt(cx + r)} ${ptY(cy)} c f\n`;
         const ns = String(cd.ci + 1), fs = ns.length > 1 ? 9 : 11; c += "1 g\n" + pdfText(cx - textW(ns, fs) / 2, cy + fs / 72 * 0.36, fs, ns);
       }
-      c += "0.1 g\n" + pdfText(L + (cd.ci >= 0 ? 0.4 : 0), y + 0.27, 12, ascii(cd.ci >= 0 ? (cd.nm || `Card ${cd.ci + 1}`) : cd.nm).slice(0, 40)) + "0.45 g\n" + pdfText(R - 1.6, y + 0.27, 7.5, cd.list.length ? `${cd.list.length} color${cd.list.length > 1 ? "s" : ""}, ${cd.list.reduce((a, e) => a + e.n, 0)} st, ${cd.list.reduce((a, e) => a + yardsFor(e.n, S.mesh, e.k), 0)} yd` : "no colors on it yet");
+      c += "0.1 g\n" + pdfText(L + (cd.ci >= 0 ? 0.4 : 0), y + 0.27, 12, ascii(cd.ci >= 0 ? (cd.nm || `Card ${cd.ci + 1}`) : cd.nm).slice(0, 40)) + "0.45 g\n" + pdfText(R - 1.6, y + 0.27, 7.5, cd.list.length ? `${cd.list.length} color${cd.list.length > 1 ? "s" : ""}, ${cd.list.reduce((a, e) => a + e.n, 0)} st` : "no colors on it yet");
       y += HH;
       for (const e of cd.list) {
         if (y + RH > BOT) { newPage(); c += "0.45 g\n" + pdfText(L, y + 0.12, 7.5, ascii(`${cd.ci >= 0 ? "Card " + (cd.ci + 1) + " " : ""}${cd.nm || ""} (continued)`)); y += 0.25; }
         const sw = 0.2, sy = y + 0.03;
         c += `${pdfRgb(e.c)} rg ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(L)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
-        c += "0.1 g\n" + pdfText(L + 0.35, y + 0.19, 10, e.s.label) + "0.2 g\n" + pdfText(L + 0.95, y + 0.19, 9, ascii(e.s.cname || "").slice(0, 30)) + "0.35 g\n" + pdfText(L + 2.75, y + 0.19, 9, String(e.n)) + "0.1 g\n" + pdfText(L + 3.4, y + 0.19, 9, fmtYd(yardsFor(e.n, S.mesh, e.k)).replace("½", ".5"));
-        c += `0.7 G 0.4 w ${pt(L + 3.95)} ${ptY(y + 0.21)} m ${pt(R - 0.4)} ${ptY(y + 0.21)} l S 0.4 G 0.6 w ${pt(R - 0.2)} ${ptY(y + 0.22)} ${pt(0.18)} ${pt(0.18)} re S\n`;
+        c += "0.1 g\n" + pdfText(L + 0.35, y + 0.19, 10, e.s.label) + "0.2 g\n" + pdfText(L + 0.95, y + 0.19, 9, ascii(e.s.cname || "").slice(0, 30)) + "0.35 g\n" + pdfText(L + 2.75, y + 0.19, 9, String(e.n));
+        c += `0.7 G 0.4 w ${pt(L + 3.6)} ${ptY(y + 0.21)} m ${pt(R - 0.4)} ${ptY(y + 0.21)} l S 0.4 G 0.6 w ${pt(R - 0.2)} ${ptY(y + 0.22)} ${pt(0.18)} ${pt(0.18)} re S\n`;
         y += RH;
       }
       y += 0.12;
     }
     pages.push({ content: c, imgs: [] });
-    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Yards: ${ydPerSqIn(S.mesh).toFixed(2)} yd per sq in on ${S.mesh} mesh, ${anyStitch() ? "x1.7 so any stitch will do" : "times each color's stitch"}, +${wastePct()}%. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
+    pages.forEach((pg, i) => { pg.content += "0.5 g\n" + pdfText(L, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest on each card. Page ${i + 1} of ${pages.length}. Made with Sookie's Canvas Press.`)); });
     await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-card-list.pdf`, buildPdfPages(pages));
   } finally { busy(false); }
 }

@@ -532,3 +532,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - Back to calling them cards ("Thread cards", "Card 1 · Hair"), as before 2026.12.10-k.
 - The drop-down still lists Card 1 to Card 12. Picking a card that has no name yet jumps to its name box so you can type what it is (Hair, Skin…), and the name then shows in every drop-down.
 - The packing checklist and the one-list PDF show every named card, even one with no colors on it yet ("no colors on it yet"), so the card count includes them all.
+
+### 2026.12.10-m
+- Yardage is off the customer printouts. The thread cards and the one list of all cards show stitches, not yards. Yards stay on the packing checklist and in the Thread cards panel, which are for you.
