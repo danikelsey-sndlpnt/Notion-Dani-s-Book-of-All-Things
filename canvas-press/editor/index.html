@@ -920,7 +920,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <input type="text" id="tcExtra" maxlength="200" placeholder="Magnet, beads, project bag…"></label>
           <details class="tcYd"><summary>Thread yardage: <span id="ydSum"></span></summary>
             <p class="hint">Yards for each color = its stitches × yards per square inch for this mesh ÷ (mesh × mesh) × its stitch, plus extra for waste, rounded up to the half yard. Change the mesh and every yard changes with it. The stitch comes from the Stitch guide (basketweave if none is picked): continental ×1.05; long straight stitches use less because most of the thread lies on the front: Gobelin, brick, Parisian ×0.65, slanted Gobelin and Hungarian ×0.75; box stitches about the same: Scotch and cashmere ×0.9, mosaic ×0.95, Scotch checker ×1; crossed and layered stitches use more: upright cross ×1.1, Smyrna ×1.4, French knots ×1.5, cross stitch ×1.65, rice ×1.7. Worked out from the length of thread each stitch lays on the front and back (the same math gives the shop figures for basketweave), plus 10% on decorative stitches for compensating stitches and extra starts. Your own test square always wins.</p>
-            <label class="tog"><input type="checkbox" id="ydAny" checked> Enough for any stitch: every color gets enough for rice stitch, the stitch that uses the most thread (×1.7). Untick to use the Stitch guide's stitch for each color instead (never less than basketweave).</label>
+            <label class="tog"><input type="checkbox" id="ydAny"> Enough for any stitch: every color gets enough for rice stitch, the stitch that uses the most thread (×1.7). Untick to use the Stitch guide's stitch for each color instead (never less than basketweave).</label>
             <div class="tcYdRow">
               <label>Extra for waste <select id="ydWaste"><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select> %</label>
               <label>My test square: <input type="number" id="ydCal" min="0" step="0.05" inputmode="decimal"> yd per sq in on <span id="ydMesh"></span> mesh</label>
@@ -1632,7 +1632,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-h";
+const APP_VERSION = "2026.12.10-i";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9243,12 +9243,11 @@ function shrinkKeepDetail(d, w, h) {
 function ydStitch(k) { return ({ basketweave: 1, continental: 1.05, cross: 1.65, scotch: 0.9, mosaic: 0.95, cashmere: 0.9, checker: 1, smyrna: 1.4, rice: 1.7, upright: 1.1, gobelin: 0.65, slanted: 0.75, brick: 0.65, parisian: 0.65, hungarian: 0.75, knot: 1.5 })[k]; }
 function ydPerSqIn(mesh) { const tc = S.sguide && S.sguide.cards, own = tc && tc.cal && +tc.cal[mesh]; return own > 0 ? own : 1.5 * Math.pow((mesh || 13) / 13, 0.88); }
 function stitchOf(k) { const a = k && S.sguide && S.sguide.areas && S.sguide.areas[k]; return a && ydStitch(a.stitch) ? a.stitch : "basketweave"; }
-// Extra for waste: 10% when packing for any stitch (rice already leaves room to spare), 20% for a known stitch.
-function wastePct() { const w = S.sguide && S.sguide.cards && S.sguide.cards.waste; return w != null && w !== "" && isFinite(+w) ? +w : anyStitch() ? 10 : 20; }
-// "Enough for any stitch" (on unless turned off): you don't know what stitch the customer will use, so every color
-// gets enough for the hungriest stitch (rice, ×1.7). Off: the Stitch guide's stitch, never less than basketweave.
+function wastePct() { const w = S.sguide && S.sguide.cards && S.sguide.cards.waste; return w != null && w !== "" && isFinite(+w) ? +w : 20; }
+// "Enough for any stitch" (off unless ticked): every color gets enough for the hungriest stitch (rice, ×1.7).
+// Off: the Stitch guide's stitch (basketweave if none), never less than basketweave, plus the 20% extra.
 const YD_ANY = 1.7;
-function anyStitch() { const tc = S.sguide && S.sguide.cards; return !tc || tc.any !== false; }
+function anyStitch() { const tc = S.sguide && S.sguide.cards; return !!(tc && tc.any === true); }
 function stitchMult(k) { return anyStitch() ? YD_ANY : Math.max(1, ydStitch(stitchOf(k))); }
 function yardsRaw(n, mesh, k) { mesh = mesh || 13; return n * ydPerSqIn(mesh) / (mesh * mesh) * stitchMult(k) * (1 + wastePct() / 100); }
 function yardsFor(n, mesh, k) { return n > 0 ? Math.max(0.5, Math.ceil(yardsRaw(n, mesh, k) * 2) / 2) : 0; }

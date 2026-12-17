@@ -517,3 +517,6 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-h
 - Extra for waste is now 10% by default when "Enough for any stitch" is on, because the rice-stitch amount already has room built in. It stays at 20% for a known stitch. A waste you picked yourself is kept. The calculators were changed the same way.
+
+### 2026.12.10-i
+- Yardage is back to basketweave plus 20% extra by default. "Enough for any stitch" (×1.7) is now off unless ticked, and its 10% waste rule is gone: the extra is always 20% unless you change it. A stitch picked in the Stitch guide still uses its own number, never less than basketweave. The calculators are the same, with Basketweave as the default stitch at 20%.
