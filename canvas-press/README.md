@@ -496,3 +496,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 - Thread cards: "Print packing checklist (PDF)" with no pictures, only small color squares. A KIT section has boxes for the canvas (size and mesh), the threads (total yards), the thread cards, the needle (tapestry size picked for the mesh: #18 for 10 mesh, #20 for 12–14, #22 for 18, #24 finer), the needle threader, the pattern/stitch guide, and anything typed in "Also pack". A THREADS section gives each color a box, its spot, card and color name, yardage, and a line for your thread. "Packed by" and "Date" lines go at the bottom.
 - Yardage for each color: about 1 yard per 10 × mesh stitches (tent stitch, tails counted), plus 15% extra, rounded up to the half yard, with at least 1 yard. Shown on the checklist, the one-list PDF (YARDS column, plus totals per card) and the thread cards.
 - New "Leave the picture off the thread cards (saves ink)" option.
+
+### 2026.12.10-e
+- Thread yardage now uses the same math as the Kit Calculator and follows the mesh and the stitch:
+  - Basketweave yd per sq in = 1.5 × (mesh/13)^0.88, which gives 1.19 on 10 mesh, 1.5 on 13 and 2.0 on 18. Shop guides give 1–1.5 on 13 and 1.9–2.0 on 18.
+  - Per color: stitches × that ÷ (mesh × mesh) × the stitch picked for that color in the Stitch guide, plus extra for waste (20% by default), rounded up to the half yard.
+  - Stitch multipliers: continental 1, cross 1.6, Scotch/cashmere/Parisian/Hungarian/upright cross 1.3, mosaic/Gobelin/brick/checker 1.2, slanted Gobelin 1.1, French knots 1.5, Smyrna/rice 2.
+- New "Thread yardage" section in Thread cards: extra for waste (10–30%) and "My test square" yards per sq in for this mesh, which replaces the estimate for that mesh only. Both are saved with the design.
+- Each color row shows its yards live, and changing the mesh updates them.
+- Stitch guide floss skein counts now come from the same yards (a skein is 8.7 yd × 6 strands ÷ the strands you use).
