@@ -234,7 +234,10 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .tcCard .cnt { flex: none; font-size: 12px; color: var(--muted); }
 .tcCard .rm { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; padding: 2px 6px; }
 .tcColors { display: grid; gap: 4px; }
-.tcColor { display: grid; grid-template-columns: 30px 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.tcColor { display: grid; grid-template-columns: 30px 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tcColor .cname { grid-column: 3 / 5; min-width: 0; width: 100%; }
+/* Phones: while typing in the panel, the picture stops sticking to the top, so it can't cover the box being typed in. */
+@media (max-width: 700px) { body.typing .stage { position: static; box-shadow: none; } }
 .tcColor .sq { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--line); }
 .tcColor .lab { font: 800 14px var(--body); text-align: center; color: var(--ink); }
 .tcColor .lab.none { color: var(--muted); font-weight: 600; }
@@ -1610,7 +1613,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-a";
+const APP_VERSION = "2026.12.10-b";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -7669,7 +7672,7 @@ async function patternPdf() {
         const cl = Math.floor(k2 / perCol), x0 = 0.75 + cl * colW, y = ty + 0.2 + (k2 % perCol) * rh, sw = Math.min(0.22, rh - 0.04);
         c += `${pdfRgb(r.c)} rg ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
         const fs = sw * 72 * 0.72; c += (r.lum < 120 ? "1 g\n" : "0 g\n") + pdfText(x0 + sw / 2 - textW(r.sym, fs) / 2, y + sw * 0.78, fs, r.sym);
-        if (byCard) c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, r.sp ? r.sp.label : "-") + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii(r.sp ? (r.sp.name || `Card ${r.sp.card + 1}`) : "Not on a card").slice(0, cols === 2 ? 24 : 60));
+        if (byCard) c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, r.sp ? r.sp.label : "-") + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii(r.sp ? (r.sp.name || `Card ${r.sp.card + 1}`) + (r.sp.cname ? " - " + r.sp.cname : "") : "Not on a card").slice(0, cols === 2 ? 24 : 60));
         else c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, ascii(r.dm[0])) + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii((r.dm[4] ? r.dm[4] + (r.dm[1] ? " - " : "") : "") + r.dm[1]).slice(0, cols === 2 ? 24 : 60));
         c += "0.1 g\n" + pdfText(x0 + colW - 0.65, y + sw * 0.75, 8.5, r.n.toLocaleString("en-US"));
       });
@@ -9216,7 +9219,7 @@ function cardSpots() {
   for (const v of used) { const k = hex(d.pal[v]), ci = tc.of[k]; if (ci != null && ci < per.length) per[ci].push({ k, c: d.pal[v] }); }
   per.forEach((list, ci) => {
     list.sort((a, b) => rgb2lab(...b.c)[0] - rgb2lab(...a.c)[0]); // lightest first
-    list.forEach((e, j) => out.set(e.k, { card: ci, spot: j + 1, label: `${ci + 1}-${j + 1}`, name: tc.names[ci] || "" }));
+    list.forEach((e, j) => out.set(e.k, { card: ci, spot: j + 1, label: `${ci + 1}-${j + 1}`, name: tc.names[ci] || "", cname: (tc.cn && tc.cn[e.k]) || "" }));
   });
   return out;
 }
@@ -9262,7 +9265,10 @@ function renderCardColors() {
     sel.onchange = () => { if (sel.value === "") delete tc.of[e.k]; else { tc.of[e.k] = +sel.value; S.tcFocus = +sel.value; } saveCards(); };
     sel.onfocus = () => { if (e.sp && S.tcFocus !== e.sp.card) { S.tcFocus = e.sp.card; $("tcCards").querySelectorAll(".tcCard").forEach((r, j) => r.classList.toggle("on", j === S.tcFocus)); drawCardPrev(); } };
     const n = document.createElement("span"); n.className = "n"; n.textContent = `${e.n} st`; n.title = `${e.n} stitches`;
-    row.append(sq, lab, sel, n); cl.appendChild(row);
+    // The color's own name on its card (Light skin, Shadow…): any words, no DMC needed.
+    const nm = document.createElement("input"); nm.type = "text"; nm.className = "cname"; nm.maxLength = 30; nm.value = (tc.cn && tc.cn[e.k]) || ""; nm.placeholder = "Name this color (light skin, shadow…)"; nm.setAttribute("aria-label", "Color name");
+    nm.oninput = () => { (tc.cn || (tc.cn = {}))[e.k] = nm.value.trim() ? nm.value : ""; if (!nm.value.trim()) delete tc.cn[e.k]; saveCards(false); };
+    row.append(sq, lab, sel, n, document.createElement("span"), document.createElement("span"), nm); cl.appendChild(row);
   }
 }
 // The design with the chosen card's colors bright and everything else faded.
@@ -9318,8 +9324,10 @@ async function cardsPdf() {
           const hx = sx + sw + 0.12, hy = sy + sw / 2, hr = 0.05, hk = 0.5523 * hr;
           c += `0.4 G 0.6 w ${pt(hx + hr)} ${ptY(hy)} m ${pt(hx + hr)} ${ptY(hy - hk)} ${pt(hx + hk)} ${ptY(hy - hr)} ${pt(hx)} ${ptY(hy - hr)} c ${pt(hx - hk)} ${ptY(hy - hr)} ${pt(hx - hr)} ${ptY(hy - hk)} ${pt(hx - hr)} ${ptY(hy)} c ${pt(hx - hr)} ${ptY(hy + hk)} ${pt(hx - hk)} ${ptY(hy + hr)} ${pt(hx)} ${ptY(hy + hr)} c ${pt(hx + hk)} ${ptY(hy + hr)} ${pt(hx + hr)} ${ptY(hy + hk)} ${pt(hx + hr)} ${ptY(hy)} c S\n`;
           c += "0.1 g\n" + pdfText(hx + 0.1, sy + sw * 0.78, 10, e.s.label);
-          c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
-          if (!two) c += `0.7 G 0.4 w ${pt(hx + 0.85)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
+          if (e.s.cname) { c += "0.2 g\n" + pdfText(hx + 0.44, sy + sw * 0.62, 7.5, ascii(e.s.cname).slice(0, two ? 9 : 20)) + "0.45 g\n" + pdfText(hx + 0.44, sy + sw * 1.02, 5.5, `${e.n} st`); }
+          else c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
+          const lx0 = hx + (e.s.cname ? 1.42 : 0.85);
+          if (!two && lx0 < X + CW - PADX - box - 0.3) c += `0.7 G 0.4 w ${pt(lx0)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
         });
         if (cd.list.length > 12) c += "0.45 g\n" + pdfText(X + PADX, Y + CH - 0.12, 6.5, `+ ${cd.list.length - 12} more colors: split this card in two`);
         else if (!two) c += "0.55 g\n" + pdfText(X + PADX + 1.13, Y + 0.68, 6, "YOUR THREAD");
@@ -9331,6 +9339,13 @@ async function cardsPdf() {
   } finally { busy(false); }
 }
 $("tcPdf").onclick = cardsPdf;
+// Phones: typing in a box in the panel unpins the picture (it would cover the box once the keyboard is up).
+document.addEventListener("focusin", e => {
+  const t = e.target; if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) || !/^(text|search|number|email|tel|url|)$/.test(t.type || "") || t.closest(".stage, dialog")) return;
+  if (!matchMedia("(max-width: 700px)").matches) return;
+  clearTimeout(document.body.typingT); if (!document.body.classList.contains("typing")) { document.body.classList.add("typing"); setTimeout(() => t.scrollIntoView({ block: "center" }), 60); }
+});
+document.addEventListener("focusout", () => { clearTimeout(document.body.typingT); document.body.typingT = setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches("input, textarea") && !a.closest(".stage, dialog"))) document.body.classList.remove("typing"); }, 250); });
 // Resize. Straight from a picture (nothing edited yet): read the picture again at the new size. Once you've cropped,
 // erased or painted, the edited stitches themselves are scaled, so nothing you removed comes back. Shrinking takes the
 // most common stitch in each area (bare canvas counts too, so erased parts stay erased), except that small details

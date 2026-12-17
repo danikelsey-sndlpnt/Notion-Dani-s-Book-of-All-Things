@@ -484,3 +484,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
   - **Print thread cards (PDF):** cut-out cards, 8 to a page. Each card has its number and name, a little picture with its part lit up, and a spot for each color: swatch, spot number, a circle to punch or loop the thread through, stitch count and a "your thread" write-in line.
   - The **pattern PDF's color key** lists the colors by card and spot (CARD 1-2, PART Hair) instead of DMC. A checkbox turns that off.
   - Saved with the design (design files, My designs, earlier designs); keyed by color, so edits don't mix them up.
+
+### 2026.12.10-b
+- Thread cards: each color now has its own name box ("Light skin", "Shadow"…) under its card drop-down. The name prints next to its spot on the thread card and in the pattern key's PART column ("Skin - Light skin").
+- Phones: tapping a name box un-pins the picture at the top so it can't cover the box while the keyboard is up; it pins again when you're done typing.
