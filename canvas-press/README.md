@@ -523,3 +523,7 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 
 ### 2026.12.10-j
 - Packing checklist: the "Thread cards" line now gives how many cards there are, followed by a box for each card ("Card 1 - Hair", with its color count and yards), so you can tick off every card as it goes in the kit.
+
+### 2026.12.10-k
+- Thread cards are now called thread boxes everywhere: the panel ("Thread boxes", "Add a box"), the drop-down, the printouts (box cards, box list, packing checklist) and the pattern key's BOX column.
+- The drop-down next to each color always lists Box 1 to Box 12 (more once you have more boxes). Picking a number that has no box yet makes that box, so you don't need to press "Add a box" first.
