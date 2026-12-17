@@ -475,3 +475,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.09-i
 - **Every tool and color in the bar over the design shows.** The rows used to scroll sideways with no scrollbar, so the tools and colors past the edge looked missing. Now they wrap onto more lines.
 - **Phones:** one row of everyday tools (Paint, Fill, Erase, Pick, ↶ Undo, ↷ Redo) plus **More ▾** for the rest (Magic erase, Select, Shapes, Outline, Logo, Stitch guide, Move view). A tool from More that's in use stays showing. Colors are a little smaller and wrap, the bar is more compact, and the picture area is a bit taller (54% of the screen).
+
+### 2026.12.10-a
+- **Thread cards** (new section on the Design step, also in ☰ Contents; search "card", "cards" or "pull"):
+  - Number and name the cards, one per part of the canvas (1 Hair, 2 Skin…). Names come with suggestions, and ＋ Add a card / × removes one.
+  - Every color has a drop-down to put it on a card. Each color gets a spot on its card (1-1, 1-2…), lightest first. There are no DMC names, so any thread brand works.
+  - A preview lights up the chosen card's part of the design (tap a card).
+  - **Print thread cards (PDF):** cut-out cards, 8 to a page. Each card has its number and name, a little picture with its part lit up, and a spot for each color: swatch, spot number, a circle to punch or loop the thread through, stitch count and a "your thread" write-in line.
+  - The **pattern PDF's color key** lists the colors by card and spot (CARD 1-2, PART Hair) instead of DMC. A checkbox turns that off.
+  - Saved with the design (design files, My designs, earlier designs); keyed by color, so edits don't mix them up.

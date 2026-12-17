@@ -226,6 +226,21 @@ h1 .ver { display: inline-block; vertical-align: middle; font: 700 12px var(--mo
 .sec { padding: 18px; display: grid; gap: 20px; }
 .group { display: grid; gap: 10px; }
 .group + .group { border-top: 1px solid var(--line); padding-top: 18px; }
+.tcCards { display: grid; gap: 6px; }
+.tcCard { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.tcCard.on { border-color: #F06292; box-shadow: 0 0 0 2px rgba(240,98,146,.25); }
+.tcCard .num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font: 800 14px var(--body); }
+.tcCard input { flex: 1 1 auto; min-width: 0; }
+.tcCard .cnt { flex: none; font-size: 12px; color: var(--muted); }
+.tcCard .rm { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; padding: 2px 6px; }
+.tcColors { display: grid; gap: 4px; }
+.tcColor { display: grid; grid-template-columns: 30px 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.tcColor .sq { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--line); }
+.tcColor .lab { font: 800 14px var(--body); text-align: center; color: var(--ink); }
+.tcColor .lab.none { color: var(--muted); font-weight: 600; }
+.tcColor select { min-width: 0; width: 100%; }
+.tcColor .n { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tcPrev { width: 100%; max-width: 360px; height: auto; border-radius: 10px; background: #EEECE7; justify-self: center; }
 .sec h3 { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .hint { color: var(--muted); font-size: 13px; margin: 0; }
 .hint b { color: var(--ink-2); }
@@ -877,6 +892,23 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button class="btn small" id="snapDmc">Change all colors to their closest DMC</button>
           </div>
           <p class="credit">Each color shows its closest DMC floss. Screen colors are approximate. DMC color data: craft-color-codes by <a href="https://makebead.com/" target="_blank" rel="noopener">MakeBead</a>, CC BY 4.0.</p>
+        </div>
+
+        <div class="group" id="tcGroup">
+          <h3>Thread cards</h3>
+          <p class="hint">Sort the colors onto numbered thread cards, one for each part of the canvas (1 Hair, 2 Skin…). Each color gets its own spot on its card (1-1, 1-2…), lightest first, so you can use any thread: the cards show your numbers, not DMC names.</p>
+          <div id="tcCards" class="tcCards"></div>
+          <div class="row">
+            <button class="btn small" id="tcAdd">＋ Add a card</button>
+            <button class="btn small" id="tcClear" title="Take every color off its card (the card names stay)">Clear the colors</button>
+          </div>
+          <div id="tcColors" class="tcColors"></div>
+          <canvas id="tcPrev" class="tcPrev" aria-label="Where the chosen card's colors are on the design"></canvas>
+          <label class="tog"><input type="checkbox" id="tcKey" checked> Use the card numbers in the pattern PDF's color key (instead of DMC numbers)</label>
+          <div class="row">
+            <button class="btn small primary" id="tcPdf" title="A sheet of cut-out thread cards: each card's number and name, where its colors go, and a spot for each color with its stitch count and a line to write your thread">Print thread cards (PDF)</button>
+          </div>
+          <datalist id="tcNames"><option>Hair</option><option>Skin</option><option>Eyes</option><option>Face</option><option>Clothes</option><option>Hat</option><option>Shoes</option><option>Background</option><option>Sky</option><option>Snow</option><option>Ground</option><option>Lettering</option><option>Border</option><option>Outline</option><option>Flowers</option><option>Leaves</option><option>Ornament</option><option>Highlights</option></datalist>
         </div>
 
         <div class="group">
@@ -1578,7 +1610,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.09-i";
+const APP_VERSION = "2026.12.10-a";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2132,6 +2164,7 @@ function renderSuggest() {
   row("Neutrals", sg.neutrals);
 }
 function renderPalette() {
+  clearTimeout(renderPalette.tc); renderPalette.tc = setTimeout(() => { if (typeof renderCards === "function") renderCards(); }, 120);
   const d = S.design, box = $("pal"); box.textContent = "";
   if (!d) return;
   const counts = new Int32Array(d.pal.length); let empty = 0;
@@ -5813,7 +5846,7 @@ function toolIndex() {
   }
   return out;
 }
-const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", shrink: "smaller", smaller: "smaller", resize: "smaller", reduce: "smaller", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
+const SYNONYMS = { m2: "xtool", laser: "xtool", svg: "xtool", symbol: "pattern", symbols: "pattern", stitchly: "pattern", cross: "chart", pattern: "chart", round: "circle", ornament: "circle", oval: "oval", ellipse: "oval", egg: "egg", eggs: "egg", easter: "egg", border: "border", borders: "border", frame: "border", vine: "border", vines: "border", scallop: "border", scallops: "border", rickrack: "border", stripe: "stripes", striped: "stripes", box: "box", square: "box", rectangle: "box", dot: "dots", guide: "guide", ink: "ink", align: "nudge", offset: "nudge", shift: "nudge", save: "save", backup: "backup", background: "background", erase: "erase", ai: "claude", help: "claude", copy: "copy", paste: "paste", size: "size", inch: "size", card: "thread cards", cards: "thread cards", pull: "thread cards", shrink: "smaller", smaller: "smaller", resize: "smaller", reduce: "smaller", mesh: "mesh", photo: "photo", key: "key", chart: "chart", initials: "initials", text: "text", shape: "shapes", heart: "shapes", star: "shapes", bow: "shapes" };
 function runToolSearch() {
   const q = $("toolSearch").value.trim().toLowerCase(), box = $("searchRes");
   if (!q) { box.hidden = true; return; }
@@ -7603,6 +7636,9 @@ async function patternPdf() {
   try {
     const counts = new Int32Array(d.pal.length); let total = 0; for (const v of d.px) if (v >= 0) { counts[v]++; total++; }
     const rows = d.pal.map((c, i) => ({ i, c, dm: threadOf(c), n: counts[i] })).filter(r => r.n).sort((a, b) => b.n - a.n);
+    // Thread cards: the key lists the colors by card and spot (1-1, 1-2…) instead of DMC numbers, when chosen.
+    const spots = cardSpots(), byCard = S.sguide && S.sguide.cards && S.sguide.cards.key !== false && spots.size > 0;
+    if (byCard) { rows.forEach(r => r.sp = spots.get(hex(r.c))); rows.sort((a, b) => a.sp && b.sp ? a.sp.card - b.sp.card || a.sp.spot - b.sp.spot : a.sp ? -1 : b.sp ? 1 : b.n - a.n); }
     rows.forEach((r, k) => { r.sym = PATTERN_SYMBOLS[k % PATTERN_SYMBOLS.length] + (k >= PATTERN_SYMBOLS.length ? "'" : ""); r.lum = 0.3 * r.c[0] + 0.59 * r.c[1] + 0.11 * r.c[2]; });
     const byIdx = new Map(rows.map(r => [r.i, r]));
     const mesh = S.mesh, bd = S.canvasBorder || 2, name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, ""));
@@ -7628,15 +7664,16 @@ async function patternPdf() {
       let ty = Math.max(iy + ih, iy + 0.15 + info.length * 0.32) + 0.45;
       c += "0.1 g\n" + pdfText(0.75, ty, 11, "Color key"); ty += 0.12;
       const cols = rows.length > 22 ? 2 : 1, perCol = Math.ceil(rows.length / cols), rh = Math.min(0.27, (PAGE.h - 0.6 - ty) / Math.max(1, perCol)), colW = cols === 2 ? 3.55 : 7;
-      for (let cl = 0; cl < cols; cl++) { const x0 = 0.75 + cl * colW; c += "0.45 g\n" + pdfText(x0, ty + 0.12, 6.5, "SYMBOL") + pdfText(x0 + 0.55, ty + 0.12, 6.5, rows.some(r => r.dm[4]) ? "THREAD" : "DMC") + pdfText(x0 + 1.05, ty + 0.12, 6.5, "COLOR NAME") + pdfText(x0 + colW - 0.65, ty + 0.12, 6.5, "STITCHES"); }
+      for (let cl = 0; cl < cols; cl++) { const x0 = 0.75 + cl * colW; c += "0.45 g\n" + pdfText(x0, ty + 0.12, 6.5, "SYMBOL") + pdfText(x0 + 0.55, ty + 0.12, 6.5, byCard ? "CARD" : rows.some(r => r.dm[4]) ? "THREAD" : "DMC") + pdfText(x0 + 1.05, ty + 0.12, 6.5, byCard ? "PART" : "COLOR NAME") + pdfText(x0 + colW - 0.65, ty + 0.12, 6.5, "STITCHES"); }
       rows.forEach((r, k2) => {
         const cl = Math.floor(k2 / perCol), x0 = 0.75 + cl * colW, y = ty + 0.2 + (k2 % perCol) * rh, sw = Math.min(0.22, rh - 0.04);
         c += `${pdfRgb(r.c)} rg ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(x0)} ${ptY(y + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
         const fs = sw * 72 * 0.72; c += (r.lum < 120 ? "1 g\n" : "0 g\n") + pdfText(x0 + sw / 2 - textW(r.sym, fs) / 2, y + sw * 0.78, fs, r.sym);
-        c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, ascii(r.dm[0])) + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii((r.dm[4] ? r.dm[4] + (r.dm[1] ? " - " : "") : "") + r.dm[1]).slice(0, cols === 2 ? 24 : 60));
+        if (byCard) c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, r.sp ? r.sp.label : "-") + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii(r.sp ? (r.sp.name || `Card ${r.sp.card + 1}`) : "Not on a card").slice(0, cols === 2 ? 24 : 60));
+        else c += "0.1 g\n" + pdfText(x0 + 0.55, y + sw * 0.75, 9, ascii(r.dm[0])) + "0.3 g\n" + pdfText(x0 + 1.05, y + sw * 0.75, 8, ascii((r.dm[4] ? r.dm[4] + (r.dm[1] ? " - " : "") : "") + r.dm[1]).slice(0, cols === 2 ? 24 : 60));
         c += "0.1 g\n" + pdfText(x0 + colW - 0.65, y + sw * 0.75, 8.5, r.n.toLocaleString("en-US"));
       });
-      c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, "DMC numbers are the closest match to each color; check them against real floss. Made with Sookie's Canvas Press.");
+      c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, byCard ? "Card numbers match the thread cards: card 1, spot 2 is 1-2. Made with Sookie's Canvas Press." : "DMC numbers are the closest match to each color; check them against real floss. Made with Sookie's Canvas Press.");
       pages.push({ content: c, imgs: [img] });
     }
     // ---- Chart pages
@@ -9166,6 +9203,134 @@ function shrinkKeepDetail(d, w, h) {
   }
   return out;
 }
+
+/* ---------------- thread cards ---------------- */
+// Colors sorted onto numbered thread cards, one card per part of the canvas (1 Hair, 2 Skin…). Saved with the design
+// (inside its stitch guide data) and keyed by color, so editing the design doesn't mix them up.
+function tcData() { const g = S.sguide || (S.sguide = { title: "", by: "", areas: {} }); return g.cards || (g.cards = { names: [], of: {}, key: true }); }
+// Which card and spot each color in the design has: Map hex → { card (0-based), spot (1-based), label "1-2", name }.
+function cardSpots() {
+  const d = S.design, out = new Map(); if (!d || !S.sguide || !S.sguide.cards) return out;
+  const tc = S.sguide.cards, used = new Set(); d.px.forEach(v => { if (v >= 0) used.add(v); });
+  const per = tc.names.map(() => []);
+  for (const v of used) { const k = hex(d.pal[v]), ci = tc.of[k]; if (ci != null && ci < per.length) per[ci].push({ k, c: d.pal[v] }); }
+  per.forEach((list, ci) => {
+    list.sort((a, b) => rgb2lab(...b.c)[0] - rgb2lab(...a.c)[0]); // lightest first
+    list.forEach((e, j) => out.set(e.k, { card: ci, spot: j + 1, label: `${ci + 1}-${j + 1}`, name: tc.names[ci] || "" }));
+  });
+  return out;
+}
+S.tcFocus = 0;
+function renderCards() {
+  const d = S.design, cb = $("tcCards"), cl = $("tcColors"); if (!cb) return;
+  cb.textContent = ""; cl.textContent = "";
+  if (!d) return;
+  const tc = tcData(), spots = cardSpots(), counts = new Int32Array(d.pal.length); d.px.forEach(v => { if (v >= 0) counts[v]++; });
+  if (!tc.names.length) tc.names.push("");
+  if (S.tcFocus >= tc.names.length) S.tcFocus = 0;
+  tc.names.forEach((nm, ci) => {
+    const row = document.createElement("div"); row.className = "tcCard" + (ci === S.tcFocus ? " on" : "");
+    const num = document.createElement("span"); num.className = "num"; num.textContent = ci + 1;
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = nm; inp.placeholder = ci === 0 ? "Name this card (Hair, Skin…)" : "Card name"; inp.setAttribute("list", "tcNames"); inp.maxLength = 30; inp.setAttribute("aria-label", `Card ${ci + 1} name`);
+    const n = [...spots.values()].filter(s2 => s2.card === ci).length, cnt = document.createElement("span"); cnt.className = "cnt"; cnt.textContent = n ? `${n} color${n > 1 ? "s" : ""}` : "no colors yet";
+    const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "×"; rm.title = "Remove this card"; rm.setAttribute("aria-label", `Remove card ${ci + 1}`);
+    inp.oninput = () => { tc.names[ci] = inp.value; saveCards(false); renderCardColors(); };
+    row.onclick = e => { if (e.target === rm) return; if (S.tcFocus !== ci) { S.tcFocus = ci; cb.querySelectorAll(".tcCard").forEach((r, j) => r.classList.toggle("on", j === ci)); drawCardPrev(); } };
+    rm.onclick = () => {
+      if (tc.names.length === 1) { tc.names[0] = ""; for (const k in tc.of) delete tc.of[k]; }
+      else { tc.names.splice(ci, 1); for (const k in tc.of) { if (tc.of[k] === ci) delete tc.of[k]; else if (tc.of[k] > ci) tc.of[k]--; } }
+      S.tcFocus = Math.min(S.tcFocus, tc.names.length - 1); saveCards(); };
+    row.append(num, inp, cnt, rm); cb.appendChild(row);
+  });
+  renderCardColors(); drawCardPrev();
+  $("tcKey").checked = tc.key !== false;
+}
+function renderCardColors() {
+  const d = S.design, cl = $("tcColors"); if (!d || !cl) return; cl.textContent = "";
+  const tc = tcData(), spots = cardSpots(), counts = new Int32Array(d.pal.length); d.px.forEach(v => { if (v >= 0) counts[v]++; });
+  // Colors grouped by card (in spot order), then the ones not on a card yet, biggest first.
+  const order = d.pal.map((c, i) => ({ i, c, k: hex(c), n: counts[i], sp: spots.get(hex(c)) })).filter(e => e.n)
+    .sort((a, b) => a.sp && b.sp ? a.sp.card - b.sp.card || a.sp.spot - b.sp.spot : a.sp ? -1 : b.sp ? 1 : b.n - a.n);
+  for (const e of order) {
+    const row = document.createElement("div"); row.className = "tcColor";
+    const sq = document.createElement("span"); sq.className = "sq"; sq.style.background = e.k;
+    const lab = document.createElement("span"); lab.className = "lab" + (e.sp ? "" : " none"); lab.textContent = e.sp ? e.sp.label : "–";
+    const sel = document.createElement("select"); sel.setAttribute("aria-label", "Thread card for this color");
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Not on a card"; sel.appendChild(o0);
+    tc.names.forEach((nm, ci) => { const o = document.createElement("option"); o.value = ci; o.textContent = `Card ${ci + 1}` + (nm ? ` · ${nm}` : ""); sel.appendChild(o); });
+    sel.value = e.sp ? String(e.sp.card) : "";
+    sel.onchange = () => { if (sel.value === "") delete tc.of[e.k]; else { tc.of[e.k] = +sel.value; S.tcFocus = +sel.value; } saveCards(); };
+    sel.onfocus = () => { if (e.sp && S.tcFocus !== e.sp.card) { S.tcFocus = e.sp.card; $("tcCards").querySelectorAll(".tcCard").forEach((r, j) => r.classList.toggle("on", j === S.tcFocus)); drawCardPrev(); } };
+    const n = document.createElement("span"); n.className = "n"; n.textContent = `${e.n} st`; n.title = `${e.n} stitches`;
+    row.append(sq, lab, sel, n); cl.appendChild(row);
+  }
+}
+// The design with the chosen card's colors bright and everything else faded.
+function cardPrevCanvas(ci, maxPx) {
+  const d = S.design, spots = cardSpots(), k = Math.max(2, Math.floor(maxPx / Math.max(d.w, d.h))), c = document.createElement("canvas"); c.width = d.w * k; c.height = d.h * k;
+  const x = c.getContext("2d"); x.fillStyle = "#EEECE7"; x.fillRect(0, 0, c.width, c.height);
+  const on = d.pal.map(col => { const sp = spots.get(hex(col)); return sp && sp.card === ci; }), any = on.some(Boolean);
+  const faded = d.pal.map(col => hex(col.map(v => Math.round(v * 0.22 + 232 * 0.78))));
+  for (let i = 0; i < d.w * d.h; i++) { const v = d.px[i]; if (v < 0) continue; x.fillStyle = on[v] || !any ? hex(d.pal[v]) : faded[v]; x.fillRect((i % d.w) * k, ((i / d.w) | 0) * k, k, k); }
+  return c;
+}
+function drawCardPrev() {
+  const v = $("tcPrev"); if (!v || !S.design) return;
+  const c = cardPrevCanvas(S.tcFocus, 360); v.width = c.width; v.height = c.height; v.getContext("2d").drawImage(c, 0, 0);
+}
+function saveCards(rerender = true) { if (typeof saveCurrent === "function") saveCurrent(); if (rerender) renderCards(); }
+$("tcAdd").onclick = () => { if (!S.design) { toast("Make or open a design first."); return; } const tc = tcData(); tc.names.push(""); S.tcFocus = tc.names.length - 1; saveCards(); const ins = $("tcCards").querySelectorAll("input"); const last = ins[ins.length - 1]; if (last) last.focus(); };
+$("tcClear").onclick = () => { const tc = tcData(); if (!Object.keys(tc.of).length) { toast("No colors are on cards yet."); return; } tc.of = {}; saveCards(); toast("Every color is off its card. The card names stayed."); };
+$("tcKey").onchange = e => { tcData().key = e.target.checked; saveCards(false); };
+// Printable cards, 2 across and 4 down on a letter page, with dashed cut lines. Each card: its number and name, a small
+// picture with its part of the design lit up, then one spot per color: the swatch, its spot number, a hole to loop the
+// thread through, the stitch count and a line to write in your thread.
+async function cardsPdf() {
+  const d = S.design; if (!d) { toast("Make a design first."); return; }
+  const tc = tcData(), spots = cardSpots(), counts = new Map(); d.px.forEach(v => { if (v >= 0) { const k = hex(d.pal[v]); counts.set(k, (counts.get(k) || 0) + 1); } });
+  const cards = tc.names.map((nm, ci) => ({ ci, nm, list: [...spots.entries()].filter(([, s2]) => s2.card === ci).map(([k, s2]) => ({ k, s: s2, c: unhex(k), n: counts.get(k) || 0 })).sort((a, b) => a.s.spot - b.s.spot) })).filter(c => c.list.length);
+  if (!cards.length) { toast("Put some colors on cards first: pick a card for each color in Thread cards."); return; }
+  busy(true, "Making the thread cards…", 0.2); await tick();
+  try {
+    const name = ascii((S.designName || "My design").replace(/\.[a-z0-9]+$/i, "")), pages = [];
+    const CW = 3.6, CH = 2.4, GX = 0.75, GY = 0.95, PADX = 0.2, per = 8, mesh = S.mesh;
+    const off = new Set([...spots.keys()]), loose = [...counts.keys()].filter(k => !off.has(k)).length;
+    for (let p0 = 0; p0 < cards.length; p0 += per) {
+      let c = "0.1 g\n" + pdfText(0.75, 0.55, 12, `${name}  -  thread cards`) + "0.45 g\n" + pdfText(0.75, 0.75, 7.5, ascii(`${d.w} x ${d.h} stitches on ${mesh} mesh  -  cut on the dashed lines, punch or loop the thread through each circle  -  page ${p0 / per + 1} of ${Math.ceil(cards.length / per)}`));
+      const imgs = [];
+      for (let j = 0; j < per && p0 + j < cards.length; j++) {
+        const cd = cards[p0 + j], X = GX + (j % 2) * (CW + 0.1), Y = GY + Math.floor(j / 2) * (CH + 0.1);
+        c += `[4 3] 0 d 0.55 G 0.6 w ${pt(X)} ${ptY(Y + CH)} ${pt(CW)} ${pt(CH)} re S [] 0 d\n`;
+        // Number in a circle, then the name.
+        const cx = X + 0.36, cy = Y + 0.36, r = 0.22, kk = 0.5523 * r;
+        c += `0.1 g ${pt(cx + r)} ${ptY(cy)} m ${pt(cx + r)} ${ptY(cy - kk)} ${pt(cx + kk)} ${ptY(cy - r)} ${pt(cx)} ${ptY(cy - r)} c ${pt(cx - kk)} ${ptY(cy - r)} ${pt(cx - r)} ${ptY(cy - kk)} ${pt(cx - r)} ${ptY(cy)} c ${pt(cx - r)} ${ptY(cy + kk)} ${pt(cx - kk)} ${ptY(cy + r)} ${pt(cx)} ${ptY(cy + r)} c ${pt(cx + kk)} ${ptY(cy + r)} ${pt(cx + r)} ${ptY(cy + kk)} ${pt(cx + r)} ${ptY(cy)} c f\n`;
+        const ns = String(cd.ci + 1), fsN = ns.length > 1 ? 13 : 16; c += "1 g\n" + pdfText(cx - textW(ns, fsN) / 2, cy + fsN / 72 * 0.36, fsN, ns);
+        c += "0.1 g\n" + pdfText(X + 0.68, Y + 0.43, 14, ascii(cd.nm || `Card ${cd.ci + 1}`).slice(0, 22));
+        // Where it goes: the design with this card's colors lit up.
+        const pic = cardPrevCanvas(cd.ci, 420), im = await canvasToPdfImage(pic), box = 1.25, sc = Math.min(box / d.w, box / d.h), iw = d.w * sc, ih = d.h * sc, ix = X + CW - PADX - iw, iy = Y + 0.72;
+        imgs.push(im); c += `q ${pt(iw)} 0 0 ${pt(ih)} ${pt(ix)} ${ptY(iy + ih)} cm /Im${imgs.length - 1} Do Q\n0.7 G 0.4 w ${pt(ix)} ${ptY(iy + ih)} ${pt(iw)} ${pt(ih)} re S\n`;
+        // The spots: one column up to 6 colors, two narrower columns after that (12 fit).
+        const two = cd.list.length > 6, rows = two ? Math.ceil(cd.list.length / 2) : cd.list.length, rh = Math.min(0.27, 1.5 / Math.max(1, rows)), colW = two ? 1.05 : 2.0;
+        cd.list.slice(0, 12).forEach((e, q) => {
+          const col = two ? Math.floor(q / rows) : 0, sx = X + PADX + col * colW, sy = Y + 0.72 + (q % rows) * rh, sw = Math.min(0.2, rh - 0.05);
+          c += `${pdfRgb(e.c)} rg ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re f 0.5 G 0.4 w ${pt(sx)} ${ptY(sy + sw)} ${pt(sw)} ${pt(sw)} re S\n`;
+          // A hole to loop the thread through.
+          const hx = sx + sw + 0.12, hy = sy + sw / 2, hr = 0.05, hk = 0.5523 * hr;
+          c += `0.4 G 0.6 w ${pt(hx + hr)} ${ptY(hy)} m ${pt(hx + hr)} ${ptY(hy - hk)} ${pt(hx + hk)} ${ptY(hy - hr)} ${pt(hx)} ${ptY(hy - hr)} c ${pt(hx - hk)} ${ptY(hy - hr)} ${pt(hx - hr)} ${ptY(hy - hk)} ${pt(hx - hr)} ${ptY(hy)} c ${pt(hx - hr)} ${ptY(hy + hk)} ${pt(hx - hk)} ${ptY(hy + hr)} ${pt(hx)} ${ptY(hy + hr)} c ${pt(hx + hk)} ${ptY(hy + hr)} ${pt(hx + hr)} ${ptY(hy + hk)} ${pt(hx + hr)} ${ptY(hy)} c S\n`;
+          c += "0.1 g\n" + pdfText(hx + 0.1, sy + sw * 0.78, 10, e.s.label);
+          c += "0.45 g\n" + pdfText(hx + 0.42, sy + sw * 0.78, 6.5, `${e.n} st`);
+          if (!two) c += `0.7 G 0.4 w ${pt(hx + 0.85)} ${ptY(sy + sw * 0.85)} m ${pt(X + CW - PADX - box - 0.12)} ${ptY(sy + sw * 0.85)} l S\n`;
+        });
+        if (cd.list.length > 12) c += "0.45 g\n" + pdfText(X + PADX, Y + CH - 0.12, 6.5, `+ ${cd.list.length - 12} more colors: split this card in two`);
+        else if (!two) c += "0.55 g\n" + pdfText(X + PADX + 1.13, Y + 0.68, 6, "YOUR THREAD");
+      }
+      c += "0.5 g\n" + pdfText(0.75, PAGE.h - 0.35, 6.5, ascii(`Spots go lightest to darkest. ${loose ? loose + " color" + (loose > 1 ? "s aren't" : " isn't") + " on a card yet. " : ""}Made with Sookie's Canvas Press.`));
+      pages.push({ content: c, imgs });
+    }
+    await saveFile(`${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "design"}-thread-cards.pdf`, buildPdfPages(pages));
+  } finally { busy(false); }
+}
+$("tcPdf").onclick = cardsPdf;
 // Resize. Straight from a picture (nothing edited yet): read the picture again at the new size. Once you've cropped,
 // erased or painted, the edited stitches themselves are scaled, so nothing you removed comes back. Shrinking takes the
 // most common stitch in each area (bare canvas counts too, so erased parts stay erased), except that small details
