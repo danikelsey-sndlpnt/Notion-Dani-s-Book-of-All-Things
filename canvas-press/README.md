@@ -527,3 +527,8 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-k
 - Thread cards are now called thread boxes everywhere: the panel ("Thread boxes", "Add a box"), the drop-down, the printouts (box cards, box list, packing checklist) and the pattern key's BOX column.
 - The drop-down next to each color always lists Box 1 to Box 12 (more once you have more boxes). Picking a number that has no box yet makes that box, so you don't need to press "Add a box" first.
+
+### 2026.12.10-l
+- Back to calling them cards ("Thread cards", "Card 1 · Hair"), as before 2026.12.10-k.
+- The drop-down still lists Card 1 to Card 12. Picking a card that has no name yet jumps to its name box so you can type what it is (Hair, Skin…), and the name then shows in every drop-down.
+- The packing checklist and the one-list PDF show every named card, even one with no colors on it yet ("no colors on it yet"), so the card count includes them all.
