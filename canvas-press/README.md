@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-u
+- New **Measure** tool (in the stitch screen's tools, and in Contents/search): drag across the design and a yellow ruler line shows the size in inches and stitches right beside it. The ends snap to the lines between stitches, so it's always whole stitches. The bar under the design and a note also give centimeters and the straight-line length. Uses the design's mesh. It doesn't change any stitches.
+
 ### 2026.12.10-t
 - Open a chart PDF reads one-page color charts that state their size ("13 mesh / 36 × 55 stitches") even when the grid lines are colored instead of gray (like the Passport Princess chart). It finds the chart block, splits it into the stated number of stitches, and takes the mesh from the text.
 - On those flat color charts, near-white stitches (ivory, cream) are kept as stitches instead of bare canvas, and close colors (ivory next to blush) stay separate.

@@ -446,6 +446,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button class="qx" data-tool="wand" aria-pressed="false">Magic erase</button>
             <button data-tool="pick" aria-pressed="false">Pick</button>
             <button class="qx" data-tool="select" aria-pressed="false">Select</button>
+            <button class="qx" data-tool="measure" aria-pressed="false" title="Drag across the design to measure it in stitches and inches">Measure</button>
             <button class="qpaste" data-paste hidden>Paste</button>
             <button class="qx" data-shapes>Shapes</button>
             <button class="qx" data-outline>Outline</button>
@@ -759,6 +760,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button data-tool="crop" aria-pressed="false">Crop</button>
             <button data-tool="text" aria-pressed="false">Text</button>
             <button data-tool="select" aria-pressed="false">Select &amp; copy</button>
+            <button data-tool="measure" aria-pressed="false" title="Drag across the design to measure it in stitches and inches">Measure</button>
             <button data-shapes>Shapes</button>
             <button data-outline>Outline</button>
             <button data-logo>Logo</button>
@@ -1632,7 +1634,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-t";
+const APP_VERSION = "2026.12.10-u";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2650,7 +2652,35 @@ function syncSizeInputs() {
   const cn = $("copyNote"); if (cn) cn.textContent = copyPlan();
   if (typeof roomNote === "function") roomNote();
 }
-function setTool(t) { if (t !== "select" && t !== "pan" && S.selection) { S.selection = null; } if (t !== "text" && t !== "pan" && S.stamp) { S.stamp = null; S.stampPos = null; if ($("textBar")) { $("textBar").hidden = true; $("qbar").hidden = S.view !== "design"; } } S.tool = t; document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t)); const bm = $("bigMove"); if (bm) bm.setAttribute("aria-pressed", t === "pan"); if ($("qsizeRow")) syncBrushUI(); if ($("qselRow")) syncSelUI(); if ($("nudgePad")) syncNudge(); if (S.design) renderPalette(); }
+// Measure: ends snap to the canvas lines (the corners between stitches), so a measurement is whole stitches.
+function measurePt(wx, wy) { const d = S.design; return [clamp(Math.round(wx), 0, d.w), clamp(Math.round(wy), 0, d.h)]; }
+function measureText(m) {
+  const dx = Math.abs(m.b[0] - m.a[0]), dy = Math.abs(m.b[1] - m.a[1]), M = S.mesh, inch = n => (n / M).toFixed(2), cm = n => (n / M * 2.54).toFixed(1);
+  const out = [];
+  if (dx && dy) out.push(`${dx} × ${dy} stitches = ${inch(dx)} × ${inch(dy)} in (${cm(dx)} × ${cm(dy)} cm)`);
+  else { const n = dx || dy; out.push(`${n} stitches ${dx ? "across" : "down"} = ${inch(n)} in (${cm(n)} cm)`); }
+  if (dx && dy) { const L = Math.hypot(dx, dy); out.push(`straight line ${(L / M).toFixed(2)} in (${(L / M * 2.54).toFixed(1)} cm)`); }
+  return out;
+}
+function drawMeasure(stat) {
+  const m = S.measure, X = p => V.tx + p[0] * V.s, Y = p => V.ty + p[1] * V.s, a = m.a, b = m.b;
+  if (a[0] === b[0] && a[1] === b[1]) return;
+  vctx.save();
+  if (a[0] !== b[0] && a[1] !== b[1]) { vctx.strokeStyle = "rgba(255,255,255,.75)"; vctx.lineWidth = 1; vctx.setLineDash([5, 4]); vctx.strokeRect(Math.min(X(a), X(b)), Math.min(Y(a), Y(b)), Math.abs(X(b) - X(a)), Math.abs(Y(b) - Y(a))); }
+  vctx.setLineDash([]); vctx.lineCap = "round";
+  vctx.strokeStyle = "#17121C"; vctx.lineWidth = 5; vctx.beginPath(); vctx.moveTo(X(a), Y(a)); vctx.lineTo(X(b), Y(b)); vctx.stroke();
+  vctx.strokeStyle = "#FFD400"; vctx.lineWidth = 2.5; vctx.beginPath(); vctx.moveTo(X(a), Y(a)); vctx.lineTo(X(b), Y(b)); vctx.stroke();
+  for (const p of [a, b]) { vctx.fillStyle = "#FFD400"; vctx.strokeStyle = "#17121C"; vctx.lineWidth = 2; vctx.beginPath(); vctx.arc(X(p), Y(p), 6, 0, 7); vctx.fill(); vctx.stroke(); }
+  // A small tag beside the middle of the line: inches, then stitches.
+  const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]), M = S.mesh, lines = dx && dy ? [`${(dx / M).toFixed(2)} × ${(dy / M).toFixed(2)} in`, `${dx} × ${dy} stitches`] : [`${((dx || dy) / M).toFixed(2)} in`, `${dx || dy} stitches`], fs = 12;
+  vctx.font = `700 ${fs}px system-ui, sans-serif`;
+  const tw = Math.max(...lines.map(t => vctx.measureText(t).width)) + 12, th = lines.length * (fs + 3) + 8, W = vctx.canvas.width / (window.devicePixelRatio || 1), H = vctx.canvas.height / (window.devicePixelRatio || 1);
+  const lx = clamp((X(a) + X(b)) / 2 + 10, 4, Math.max(4, W - tw - 4)), ly = clamp((Y(a) + Y(b)) / 2 - th - 6, 4, Math.max(4, H - th - 4));
+  vctx.fillStyle = "rgba(23,18,28,.9)"; vctx.fillRect(lx, ly, tw, th); vctx.textBaseline = "top";
+  lines.forEach((t, i) => { vctx.fillStyle = i ? "#e8dcef" : "#FFD400"; vctx.fillText(t, lx + 6, ly + 5 + i * (fs + 3)); });
+  vctx.restore(); stat.push(measureText(m)[0]);
+}
+function setTool(t) { if (t === "measure" && S.tool !== "measure" && S.design) toast("Drag across the design to measure. The ends snap to the lines between stitches.", 5000); if (t !== "select" && t !== "pan" && S.selection) { S.selection = null; } if (t !== "text" && t !== "pan" && S.stamp) { S.stamp = null; S.stampPos = null; if ($("textBar")) { $("textBar").hidden = true; $("qbar").hidden = S.view !== "design"; } } S.tool = t; document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t)); const bm = $("bigMove"); if (bm) bm.setAttribute("aria-pressed", t === "pan"); if ($("qsizeRow")) syncBrushUI(); if ($("qselRow")) syncSelUI(); if ($("nudgePad")) syncNudge(); if (S.design) renderPalette(); }
 
 function renderLayers() {
   const box = $("layers"); box.textContent = "";
@@ -5927,6 +5957,7 @@ const TOC_EXTRA = {
   "Artwork": [["Add a file to this design", "#addToDesign"], ["Blank canvas", "#blankOpen"], ["Artwork layers (opacity, size, up / down)", "#layers"]],
   "Canvas and size": [["Make it smaller (keeps details)", "#shrinkRow"], ["Border around the design", "#canvasBorder"]],
   "Edit stitches": [["Text", () => $("pane1").querySelector('[data-tool="text"]').click()],
+    ["Measure (ruler: stitches, inches, cm)", () => $("pane1").querySelector('[data-tool="measure"]').click()],
     ["Shapes (heart, egg, star…)", () => { renderShapeGrid(); $("shapeBox").hidden = false; return $("shapeBox"); }],
     ["My logo", () => $("pane1").querySelector("[data-logo]").click()],
     ["Outline (circle, oval, egg, box)", () => openOutline()],
@@ -8684,6 +8715,7 @@ function drawMain() {
         stat.push(`selection ${r.x1 - r.x0} × ${r.y1 - r.y0}`);
       }
     }
+    if (S.view === "design" && S.tool === "measure" && S.measure) drawMeasure(stat);
     if (drag && drag.type === "crop") {
       const x0 = Math.max(0, Math.min(drag.a[0], drag.b[0])), x1 = Math.min(d.w - 1, Math.max(drag.a[0], drag.b[0])) + 1, y0 = Math.max(0, Math.min(drag.a[1], drag.b[1])), y1 = Math.min(d.h - 1, Math.max(drag.a[1], drag.b[1])) + 1;
       vctx.save(); vctx.fillStyle = "rgba(10,8,14,.5)";
@@ -8901,6 +8933,7 @@ view.addEventListener("pointerdown", e => {
   const tool = rightErase ? (S.tool === "fill" ? "fill" : "erase") : S.tool;
   if (S.view === "design" && S.design && !panReq && tool !== "pan") {
     const cell = [Math.floor(wx), Math.floor(wy)];
+    if (tool === "measure") { const pt0 = measurePt(wx, wy); drag = { type: "measure" }; S.measure = { a: pt0, b: pt0 }; renderView(); return; }
     if (tool !== "move" && tool !== "crop" && tool !== "text" && tool !== "select" && (cell[0] < 0 || cell[1] < 0 || cell[0] >= S.design.w || cell[1] >= S.design.h)) { drag = rightErase ? null : { type: "pan", last: [sx, sy] }; return; }
     const i = cell[1] * S.design.w + cell[0];
     if (tool === "move") { drag = { type: "move", start: [wx, wy], delta: [0, 0] }; return; }
@@ -8969,6 +9002,7 @@ view.addEventListener("pointermove", e => {
   if (drag.type === "pan") { if (drag.s0 && Math.hypot(sx - drag.s0[0], sy - drag.s0[1]) > 6) drag.moved = true; V.user = true; V.tx += sx - drag.last[0]; V.ty += sy - drag.last[1]; drag.last = [sx, sy]; renderView(); }
   else if (drag.type === "textmove") { if (!drag.moved && Math.hypot(sx - drag.s0[0], sy - drag.s0[1]) < 6) return; drag.moved = true; const c = [Math.round(wx + drag.off[0]), Math.round(wy + drag.off[1])]; if (c[0] !== S.stampPos[0] || c[1] !== S.stampPos[1]) { S.stampPos = c; renderView(); } }
   else if (drag.type === "select") { const c = [Math.floor(wx), Math.floor(wy)]; if (c[0] !== drag.b[0] || c[1] !== drag.b[1]) { drag.b = c; renderView(); } }
+  else if (drag.type === "measure") { const c = measurePt(wx, wy), m = S.measure; if (m && (c[0] !== m.b[0] || c[1] !== m.b[1])) { m.b = c; renderView(); } }
   else if (drag.type === "crop") { const c = [Math.floor(wx), Math.floor(wy)]; if (c[0] !== drag.b[0] || c[1] !== drag.b[1]) { drag.b = c; renderView(); } }
   else if (drag.type === "move") { const nd = [Math.round(wx - drag.start[0]), Math.round(wy - drag.start[1])]; if (nd[0] !== drag.delta[0] || nd[1] !== drag.delta[1]) { drag.delta = nd; renderView(); } }
   else if (drag.type === "paint") { const c = [Math.floor(wx), Math.floor(wy)]; paintLine(drag.last, c, drag.v); drag.last = c; }
@@ -8996,6 +9030,7 @@ const endPtr = e => {
   if (drag && drag.type === "ini") { view.style.cursor = ""; store.set("ccp-initials", S.initials); iniSummary(); previewDirty(); }
   if (drag && drag.type === "move") { const dl = drag.delta; drag = null; shiftDesign(dl[0], dl[1]); return; }
   if (drag && drag.type === "crop") { const a = drag.a, b = drag.b; drag = null; cropDesign(a, b); return; }
+  if (drag && drag.type === "measure") { drag = null; const m = S.measure; if (m && m.a[0] === m.b[0] && m.a[1] === m.b[1]) S.measure = null; else if (m) toast(measureText(m).join("  ·  "), 6000); renderView(); return; }
   if (drag && drag.type === "textmove" && !drag.moved && drag.jump && S.stamp) { S.stampPos = drag.jump; drag = null; renderView(); return; }
   if (drag && drag.type === "select") { const a = drag.a, b = drag.b; drag = null; S.selection = selRect(a, b); syncSelUI(); renderView(); return; }
   if (ptrs.size < 2) drag = null;
