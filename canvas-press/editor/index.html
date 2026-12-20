@@ -1634,7 +1634,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-v";
+const APP_VERSION = "2026.12.10-x";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3017,8 +3017,8 @@ function chartFromStatedSize(c, W, H) {
   const runV = new Int32Array(w), runH = new Int32Array(h);
   for (let x = 0; x < w; x++) { let cur = 0, best = 0; for (let y = 0; y < h; y++) { if (line(y * w + x)) { cur++; if (cur > best) best = cur; } else cur = 0; } runV[x] = best; }
   for (let y = 0; y < h; y++) { let cur = 0, best = 0; for (let x = 0; x < w; x++) { if (line(y * w + x)) { cur++; if (cur > best) best = cur; } else cur = 0; } runH[y] = best; }
-  const borders = (R, n) => {
-    const mx = Math.max(...R), xs = []; for (let i = 0; i < n; i++) if (R[i] >= mx * 0.8) xs.push(i);
+  const borders = (R, n, cut = 0.8) => {
+    const mx = Math.max(...R), xs = []; for (let i = 0; i < n; i++) if (R[i] >= mx * cut) xs.push(i);
     if (xs.length < 2) return null;
     const groups = []; for (const v of xs) { const g = groups[groups.length - 1]; if (g && v - g[1] <= 3) g[1] = v; else groups.push([v, v]); }
     if (groups.length < 2) return null;
@@ -3029,6 +3029,18 @@ function chartFromStatedSize(c, W, H) {
     return best.length >= 2 ? { a: best[0], b: best[best.length - 1], n: best.length - 1 } : null;
   };
   let bx = borders(runV, w), by = borders(runH, h), solid = false;
+  // Stitches drawn over the grid break its lines (a row of letters), so one direction can come out short. When the
+  // other direction matches the stated size, count the line pixels inside that span instead of needing whole lines.
+  const near = (b, n) => b && Math.abs(b.n - n) <= 2;
+  // Light gray lines count here too (some charts draw the thin lines very pale).
+  const faint = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.max(r, g, b) - Math.min(r, g, b) < 26 && (r + g + b) / 3 < 238; };
+  const recount = (horiz, lo, hi) => { const n = horiz ? h : w, R = new Int32Array(n);
+    for (let i = 0; i < n; i++) { let k = 0; for (let j = Math.ceil(lo); j <= hi; j++) if (faint(horiz ? i * w + j : j * w + i)) k++; R[i] = k; }
+    return borders(R, n, 0.45); };
+  for (const [A, B] of [[W, H], [H, W]]) {
+    if (near(bx, A) && !near(by, B)) { const nb = recount(true, bx.a, bx.b); if (near(nb, B)) by = nb; }
+    else if (near(by, B) && !near(bx, A)) { const nb = recount(false, by.a, by.b); if (near(nb, A)) bx = nb; }
+  }
   if (bx && by) {
     // Use the counted grid; the stated size only confirms it (some charts list height × width).
     if (bx.n === H && by.n === W && W !== H) { const t = W; W = H; H = t; }
@@ -5908,7 +5920,8 @@ function setPanel(show) {
 function initFolding() {
   const folded = store.get("ccp-folded") || [];
   document.querySelectorAll("#panel .group > h3").forEach(h => {
-    const key = h.textContent.trim(); if (folded.includes(key)) h.parentElement.classList.add("folded");
+    // Artwork always opens unfolded: it's where you start (open a chart, add a picture).
+    const key = h.textContent.trim(); if (folded.includes(key) && key !== "Artwork") h.parentElement.classList.add("folded");
     h.setAttribute("role", "button"); h.tabIndex = 0; h.title = "Tap to fold or unfold this section";
     const flip = () => { h.parentElement.classList.toggle("folded"); const now = [...document.querySelectorAll("#panel .group.folded > h3")].map(x => x.textContent.trim()); store.set("ccp-folded", now); };
     h.onclick = flip; h.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
@@ -8148,7 +8161,7 @@ async function startOver() {
   setStatus("scanStatus", "No scan loaded yet.", ""); $("printStatus").hidden = true; $("checkStatus").hidden = true; $("importStatus").hidden = true; $("printAllRow").hidden = true;
   $("backToMine").hidden = true; $("redoBar").hidden = true;
   // Every section starts folded (and every open details box closed), so the panel is a short list to pick from.
-  document.querySelectorAll("#panel .group > h3").forEach(h => h.parentElement.classList.add("folded"));
+  document.querySelectorAll("#panel .group > h3").forEach(h => h.parentElement.classList.toggle("folded", h.textContent.trim() !== "Artwork"));
   document.querySelectorAll("#panel details[open]").forEach(dt => { dt.open = false; });
   store.set("ccp-folded", [...document.querySelectorAll("#panel .group.folded > h3")].map(x => x.textContent.trim()));
   { const pn = $("panel"); if (pn) pn.scrollTop = 0; }

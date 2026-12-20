@@ -539,6 +539,12 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-x
+- Artwork always opens unfolded: when the app opens and after Start over (every other section starts folded).
+
+### 2026.12.10-w
+- Open a chart PDF reads charts whose stitches cover the grid lines in whole rows (letters) and whose thin lines are very pale gray, like Out of Office: the columns set the grid, then the rows are counted from the line pixels inside it. Out of Office opens at 55 × 36 stitches with its white squares left unprinted.
+
 ### 2026.12.10-v
 - Start over folds every section in all three steps (and closes any open boxes), so you start from a short list. Tap a section title to open it; it remembers what you open.
 
