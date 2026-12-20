@@ -1583,7 +1583,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-u";
+const APP_VERSION = "2026.12.10-v";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8017,6 +8017,11 @@ async function startOver() {
   idb.del("scan-img"); idb.del("scan-state"); idb.del("before-test");
   setStatus("scanStatus", "No scan loaded yet.", ""); $("printStatus").hidden = true; $("checkStatus").hidden = true; $("importStatus").hidden = true; $("printAllRow").hidden = true;
   $("backToMine").hidden = true; $("redoBar").hidden = true;
+  // Every section starts folded (and every open details box closed), so the panel is a short list to pick from.
+  document.querySelectorAll("#panel .group > h3").forEach(h => h.parentElement.classList.add("folded"));
+  document.querySelectorAll("#panel details[open]").forEach(dt => { dt.open = false; });
+  store.set("ccp-folded", [...document.querySelectorAll("#panel .group.folded > h3")].map(x => x.textContent.trim()));
+  { const pn = $("panel"); if (pn) pn.scrollTop = 0; }
   setTool("paint"); setTab(1); setView("design"); updateUI(); updateMeshWarn(); renderAll(); renderLibrary(); fitView(); saveCurrent();
   toast("Started over. Your last design is in Earlier designs if you need it.", 5000);
 }
