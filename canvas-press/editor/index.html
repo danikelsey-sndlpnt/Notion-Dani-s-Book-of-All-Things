@@ -1632,7 +1632,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-r";
+const APP_VERSION = "2026.12.10-s";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9151,6 +9151,13 @@ function changeRoom(n) {
   const free = [b.x0, d.w - 1 - b.x1, b.y0, d.h - 1 - b.y1];
   const ch = n > 0 ? [n, n, n, n] : free.map(f => -Math.min(f, -n));
   if (ch.every(v => v === 0)) { toast("There's no empty room left to take away. Making it smaller would cut the design, so nothing changed. Use the size boxes to shrink the design itself."); return; }
+  applyRoom(ch);
+  const W = S.design.w, H = S.design.h;
+  toast(`Stitch area now ${W} × ${H} (${(W / S.mesh).toFixed(2)} × ${(H / S.mesh).toFixed(2)} in). The design kept its size.`);
+}
+// Add (or take away) empty stitches on each side: ch = [left, right, top, bottom]. The art keeps its stitch size.
+function applyRoom(ch) {
+  const d = S.design; if (!d) return;
   const W = d.w + ch[0] + ch[1], H = d.h + ch[2] + ch[3];
   if (W > 400 || H > 400) { toast("That would be more than 400 stitches."); return; }
   if (S.layers.length && !S.edited) {
@@ -9169,7 +9176,6 @@ function changeRoom(n) {
     setDesign(d.pal, px, W, H, true, (d.sx || 0) + ch[0], (d.sy || 0) + ch[2]); S.edited = true; fitView();
   }
   syncSizeInputs(); roomNote();
-  toast(`Stitch area now ${W} × ${H} (${(W / S.mesh).toFixed(2)} × ${(H / S.mesh).toFixed(2)} in). The design kept its size.`);
 }
 // Shrinking that keeps small details. Each new stitch weighs every old stitch it covers by how much of it it covers.
 // A color that's rare nearby (an eye, a snowflake, a thin outline) counts for more than the big area around it, so it
@@ -9598,7 +9604,12 @@ $("sizePreset").onchange = e => {
   const label = e.target.selectedOptions[0].textContent.split(" · ")[0]; e.target.value = "";
   S.finish = label.includes("×") ? null : { name: label, w: wi, h: hi };
   // Fit the artwork inside the chosen size when proportions are kept.
-  if (S.lock) { const a = aspect(), f = Math.min(wi, hi / a); fromInches(f, f * a); toast(`Fit inside ${wi} × ${hi} in, keeping the artwork's proportions.`); }
+  // The stitch area becomes exactly that size: the artwork fits inside keeping its proportions, then empty room
+  // fills the rest, split evenly on each side.
+  if (S.lock && S.design) { const a = aspect(), f = Math.min(wi, hi / a); fromInches(f, f * a);
+    const W = clamp(Math.round(wi * S.mesh), 4, 400), H = clamp(Math.round(hi * S.mesh), 4, 400), d = S.design;
+    if (d && (W > d.w || H > d.h)) { const dx = Math.max(0, W - d.w), dy = Math.max(0, H - d.h); applyRoom([dx >> 1, dx - (dx >> 1), dy >> 1, dy - (dy >> 1)]); }
+    toast(`Now ${S.design.w} × ${S.design.h} stitches = ${(S.design.w / S.mesh).toFixed(2)} × ${(S.design.h / S.mesh).toFixed(2)} in on ${S.mesh} mesh. The artwork fits inside, keeping its proportions.`, 6000); }
   else fromInches(wi, hi);
 };
 $("hSt").onchange = e => { const h = clamp(+e.target.value | 0, 4, 400); const w = S.lock ? clamp(Math.round(h / aspect()), 4, 400) : S.wSt; resizeDesign(w, h); };

@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-s
+- Picking a size or finish now makes the stitch area exactly that size (e.g. passport cover 2.75 × 4.25 in = 36 × 55 stitches on 13 mesh). The artwork still keeps its proportions and fits inside; empty room fills the rest, split evenly. Before, the area shrank to the artwork, so the numbers never matched the finish.
+
 ### 2026.12.10-r
 - Passport cover size fixed to 2.75 × 4.25 in (was 3.25 × 4.75).
 
