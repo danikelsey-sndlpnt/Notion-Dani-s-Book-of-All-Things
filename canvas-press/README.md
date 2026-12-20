@@ -539,6 +539,10 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-t
+- Open a chart PDF reads one-page color charts that state their size ("13 mesh / 36 × 55 stitches") even when the grid lines are colored instead of gray (like the Passport Princess chart). It finds the chart block, splits it into the stated number of stitches, and takes the mesh from the text.
+- On those flat color charts, near-white stitches (ivory, cream) are kept as stitches instead of bare canvas, and close colors (ivory next to blush) stay separate.
+
 ### 2026.12.10-s
 - Picking a size or finish now makes the stitch area exactly that size (e.g. passport cover 2.75 × 4.25 in = 36 × 55 stitches on 13 mesh). The artwork still keeps its proportions and fits inside; empty room fills the rest, split evenly. Before, the area shrank to the artwork, so the numbers never matched the finish.
 
