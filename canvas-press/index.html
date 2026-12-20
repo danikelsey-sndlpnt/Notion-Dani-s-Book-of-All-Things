@@ -624,7 +624,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
                 <option value="1x6">Bookmark · 1 × 6 in</option>
                 <option value="2.25x3.5">Luggage tag · 2.25 × 3.5 in</option>
                 <option value="2.5x3.5">Card holder · 2.5 × 3.5 in</option>
-                <option value="3.25x4.75">Passport cover · 3.25 × 4.75 in</option>
+                <option value="2.75x4.25">Passport cover · 2.75 × 4.25 in</option>
                 <option value="3.5x3">Coin purse · 3.5 × 3 in</option>
                 <option value="2.75x6">Eyeglass case · 2.75 × 6 in</option>
                 <option value="3.5x3.5">Coaster · 3.5 × 3.5 in</option>
@@ -1581,7 +1581,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-q";
+const APP_VERSION = "2026.12.10-r";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});

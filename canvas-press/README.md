@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-r
+- Passport cover size fixed to 2.75 × 4.25 in (was 3.25 × 4.75).
+
 ### 2026.12.10-q
 - Each printed thread card lists its parts by number with their color: 1-1 Buckle, 1-2 Skin… (the name comes from the name box next to each color; no name leaves a line to write one).
 - The card's picture has a small tag (1-1, 1-2…) set inside each part, so the customer can match every number to its spot on the canvas. Tags move apart when parts are close. The on-screen card picture shows the tags too.
