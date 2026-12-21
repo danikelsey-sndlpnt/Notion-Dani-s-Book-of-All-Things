@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sookie's Shop Desk</title>
+<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a0e13);--panel:light-dark(#fbf3f5,#26151c);--line:light-dark(#ecd5dc,#43262f);
+--ink:light-dark(#2a1219,#f6e9ed);--ink2:light-dark(#6d4a54,#cfb2bb);
+--berry:light-dark(#8c1c3a,#e2738f);--berrydeep:#6e1530;--pink:light-dark(#f7c9d4,#4a2230);
+--gold:light-dark(#b98500,#f0c548);--ok:light-dark(#2f7a4f,#6fd19a);--okbg:light-dark(#e1f3e8,#163323);
+--warn:light-dark(#9a5d00,#f0b552);--warnbg:light-dark(#fdf0d6,#3a2a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Figtree,system-ui,sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05}
+h2{font-size:22px}h3{font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+textarea{min-height:110px;resize:vertical}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--berry);background:var(--bg);color:var(--berry);font-weight:600;cursor:pointer}
+button.main{background:var(--berry);color:#fff;border-color:var(--berry)}
+:root[data-theme=dark] button.main{color:#1a0e13}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.main{color:#1a0e13}}
+button:disabled{opacity:.5;cursor:default}
+button.ghost{border-color:transparent}
+.small{font-size:14px}.muted{color:var(--ink2)}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--berrydeep);color:#fff;
+ background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.13) 1.2px,transparent 1.3px);background-size:10px 10px}
+header .wrap{padding-block:28px 0;display:grid;gap:18px}
+header p{margin:0;color:#f7c9d4;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:rgba(255,255,255,.09);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font:700 clamp(26px,4vw,36px)/1 Sora,sans-serif}
+.stat span{font-size:14px;color:#f7c9d4}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+nav a{flex:none;color:#fff;text-decoration:none;padding:12px 18px;border-radius:12px 12px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--berry)}
+main .wrap{padding-block:26px 60px}
+section[data-view]{display:none}section[data-view].on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.bar input[type=search]{flex:1 1 220px;width:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);font-size:15px;cursor:pointer}
+.chip input{width:18px;height:18px;min-height:0;accent-color:var(--berry)}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:16px;padding:18px}
+.order{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:14px 0;border-top:1px solid var(--line)}
+.order:first-of-type{border-top:0}
+.order .who{font-weight:700}
+.order .items{color:var(--ink2);font-size:15px}
+.order .meta{font-size:14px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:4px 12px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--pink);color:var(--ink)}
+.tag.unpaid{background:var(--warnbg);color:var(--warn)}
+.tag.done{background:var(--okbg);color:var(--ok)}
+.stages{display:flex;gap:4px;flex-wrap:wrap;grid-column:1/-1}
+.stages button{min-height:38px;padding:4px 12px;font-size:14px;border-color:var(--line);color:var(--ink2)}
+.stages button[aria-pressed=true]{background:var(--berry);border-color:var(--berry);color:#fff}
+.ev{padding:12px 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:0}
+.ev .row{display:flex;justify-content:space-between;gap:10px}
+.ev .track{height:10px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}
+.ev .track i{display:block;height:100%;background:var(--berry)}
+.empty{padding:20px;text-align:center;color:var(--ink2)}
+.status{font-size:14px;color:var(--ink2);margin:0 0 14px}
+.err{background:var(--warnbg);color:var(--warn);padding:12px 14px;border-radius:12px;margin-bottom:14px}
+.todoadd{display:grid;grid-template-columns:minmax(0,1fr) 150px 160px auto;gap:10px;margin-bottom:16px}
+@media(max-width:700px){.todoadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.todoadd input#tText{grid-column:1/-1}}
+.todo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.todo:first-child{border-top:0}
+.todo input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--berry)}
+.todo.done .t{text-decoration:line-through;color:var(--ink2)}
+.todo .sub{font-size:13px;color:var(--ink2)}
+.todo .late{color:var(--berry);font-weight:600}
+.lists{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.lists button{min-height:38px;padding:4px 14px;font-size:14px;border-color:var(--line);color:var(--ink2)}
+.lists button[aria-pressed=true]{border-color:var(--berry);color:var(--berry);background:var(--pink)}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.form label{display:grid;gap:4px;font-weight:600;font-size:15px}
+.form .full{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}}
+.preview{white-space:pre-wrap;background:var(--bg);border:1.5px dashed var(--berry);border-radius:12px;padding:14px;font-size:15px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 26px}
+.flow div{background:var(--panel);border-radius:14px;padding:16px;border-top:5px solid var(--berry)}
+.flow b{font:700 15px Sora,sans-serif;display:block;margin-bottom:4px}
+.flow .n{font:700 32px/1 Sora,sans-serif;color:var(--berry)}
+@media(max-width:800px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ok{color:var(--ok);font-weight:600}
+.dialog{position:fixed;inset:0;background:rgba(20,5,10,.55);display:none;place-items:center;padding:16px;z-index:9}
+.dialog.on{display:grid}
+.dialog>div{background:var(--bg);border-radius:16px;padding:22px;max-width:520px;width:100%;display:grid;gap:14px}
+@media(prefers-reduced-motion:no-preference){nav a,button{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div>
+   <h1>Sookie's shop desk</h1>
+   <p>Every open Square order, what to do next, and your daily routine in one place.</p>
+  </div>
+  <div class="stats" id="stats">
+   <div class="stat"><b id="sHand">–</b><span>orders to hand off</span></div>
+   <div class="stat"><b id="sTix">–</b><span>class &amp; event seats sold</span></div>
+   <div class="stat"><b id="sTodo">–</b><span>to-dos left</span></div>
+   <div class="stat"><b id="sMoney">–</b><span>paid, still open</span></div>
+  </div>
+  <nav id="nav">
+   <a href="#orders">Orders</a>
+   <a href="#todo">To-do list</a>
+   <a href="#elf-kit">Elf kit item</a>
+   <a href="#system">My system</a>
+  </nav>
+ </div>
+</header>
+<main><div class="wrap">
+
+<section data-view="orders">
+ <div id="oErr"></div>
+ <p class="status" id="oStatus">Loading your open orders from Square…</p>
+ <div class="bar">
+  <input type="search" id="oSearch" placeholder="Search name, item or order #" aria-label="Search orders">
+  <label class="chip"><input type="checkbox" id="oUnpaid"> Show unpaid</label>
+  <label class="chip"><input type="checkbox" id="oDone"> Show finished</label>
+  <button id="oRefresh">Refresh</button>
+  <button id="oPrint">Print pull list</button>
+ </div>
+ <div class="cols">
+  <div class="card">
+   <h2>To hand off</h2>
+   <p class="small muted">Pickups and shipments. Tap a stage as you go; it saves here and doesn't change Square.</p>
+   <div id="oList"></div>
+  </div>
+  <div class="card">
+   <h2>Classes &amp; events</h2>
+   <p class="small muted">Seats sold on open orders, by class.</p>
+   <div id="eList"></div>
+  </div>
+ </div>
+</section>
+
+<section data-view="todo">
+ <form class="todoadd" id="tForm">
+  <input id="tText" placeholder="What needs doing?" aria-label="New to-do" required>
+  <select id="tList" aria-label="List"><option>Shop</option><option>Orders</option><option>Classes</option><option>Personal</option></select>
+  <input type="date" id="tDue" aria-label="Due date">
+  <button class="main" type="submit">Add</button>
+ </form>
+ <div class="bar">
+  <div class="lists" id="tFilter"></div>
+  <span style="flex:1"></span>
+  <button id="tPrint">Print list</button>
+  <button id="tCopy">Copy list</button>
+  <button class="ghost" id="tClear">Clear finished</button>
+ </div>
+ <p class="status" id="tStatus"></p>
+ <div class="card"><div id="tItems"></div></div>
+</section>
+
+<section data-view="elf-kit">
+ <div class="cols">
+  <div>
+   <h2>New elf kit for Square</h2>
+   <p class="muted">Filled in from your Christmas Elf - Boy canvas (18 mesh, 4×4 design) and the way your other kits are listed. Change anything, then create it.</p>
+   <form class="form" id="kForm">
+    <label class="full">Item name<input id="kName" value="Christmas Elf Kit - Boy" required></label>
+    <label>Price ($)<input id="kPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 85.00" required></label>
+    <label>SKU<input id="kSku"></label>
+    <label class="full">Description<textarea id="kDesc">18 Mesh
+Design Size: 4 x 4
+Canvas Size (For Your Stretcher Bars): 8 x 8 in
+Kit Includes: Canvas, Needle, Threader and Thread</textarea></label>
+    <fieldset class="full" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 14px">
+     <legend class="small" style="font-weight:600">Categories</legend>
+     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatCanvas" checked> Canvases</label>
+     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatXmas" checked> Christmas &amp; Winter</label>
+     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatGift" checked> Gift Sets</label>
+    </fieldset>
+    <label class="chip full" style="display:inline-flex;width:max-content"><input type="checkbox" id="kTax" checked> Charge sales tax (8.25%)</label>
+    <div class="full"><button class="main" type="submit">Review before creating</button></div>
+   </form>
+  </div>
+  <div class="card">
+   <h3>After it's created</h3>
+   <p class="small">Square makes the item at both locations with inventory tracking on. Then, in Square:</p>
+   <ol class="small">
+    <li>Add the photo (the page can't upload pictures to Square).</li>
+    <li>Set how many kits you have on hand.</li>
+    <li>Check it shows on Square Online.</li>
+   </ol>
+   <p class="small" id="kResult"></p>
+   <h3 style="margin-top:18px">Elf things already in Square</h3>
+   <div id="kExisting" class="small muted">Looking…</div>
+  </div>
+ </div>
+</section>
+
+<section data-view="system">
+ <h2>How an order moves</h2>
+ <p class="muted">Every pickup or shipment goes through four stages on the Orders tab. The counts are live.</p>
+ <div class="flow" id="flow"></div>
+ <div class="cols">
+  <div class="card">
+   <h2>Today's routine</h2>
+   <p class="small muted" id="rDate"></p>
+   <div id="rItems"></div>
+   <form class="todoadd" id="rForm" style="grid-template-columns:minmax(0,1fr) auto;margin-top:12px">
+    <input id="rText" placeholder="Add a step to the routine" aria-label="New routine step">
+    <button type="submit">Add step</button>
+   </form>
+  </div>
+  <div class="card">
+   <h2>The rules</h2>
+   <ol>
+    <li><b>Morning:</b> open Orders. Anything marked New gets pulled and bagged first.</li>
+    <li><b>Anything you can't do now</b> goes on the to-do list with a date, not in your head.</li>
+    <li><b>Ready means the customer is told.</b> Text or email them, then tap Ready.</li>
+    <li><b>Done means it left the shop.</b> Mark it picked up or shipped in Square too, so it stops showing as open.</li>
+    <li><b>Unpaid orders</b> are hidden. They're usually payment links nobody finished; check them weekly.</li>
+    <li><b>Before a class:</b> check the seat count on Orders against the room.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+</div></main>
+
+<div class="dialog" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+ <div>
+  <h3 id="dlgT">Create this item in Square?</h3>
+  <div class="preview" id="dlgBody"></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+   <button id="dlgNo">Not yet</button>
+   <button class="main" id="dlgYes">Create in Square</button>
+  </div>
+ </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'$'+(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const LOCS=['LBV57104VNB7X','LEWB7P715W6Y9'];
+const CATS={kCatCanvas:'YVW4S5JTV7SEE4U6GR5EOQKB',kCatXmas:'ABIPJASY7DGUXIOSXRM26ZSA',kCatGift:'ZGFW2SXFYNMY2ZTUXD4M2GAD'};
+const TAX='SL2ENFDNKO5PP5ZUAUZWXCMR';
+const STAGES=['New','Pulled','Ready','Done'];
+const EVENT_RX=/class|appointment|workshop|movie|night|party|brunch|lesson|stitch[- ]?in|retreat|embroider .*with|painting|ticket|seat|mahj/i;
+const localDay=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmtDay=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+
+let orders=[],stages={},todos=[],routine={steps:[],ticks:{}},db=null,mcp=null,tFilter='All';
+const DEFAULT_STEPS=['Open Orders tab and pull anything New','Check email and Square messages','Text customers whose orders are Ready','Mark handed-off orders complete in Square','Restock the wall from today\'s sales','Look at tomorrow\'s classes and seat counts','Add anything left over to the to-do list'];
+
+/* ---------- views ---------- */
+const views=['orders','todo','elf-kit','system'];
+function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'orders';
+ document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===v));
+ document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
+addEventListener('hashchange',route);route();
+
+/* ---------- square helpers ---------- */
+function payloadOf(r){let p=r?.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch{}}
+ if(!p||typeof p!=='object'){const t=r?.content?.find?.(c=>c.type==='text')?.text;try{p=JSON.parse(t)}catch{p=null}}return p}
+async function sqRead(service,method,request){const r=await mcp.callTool('Square','make_api_request_read',{service,method,request,characterization:'shop desk lookup'});
+ const p=payloadOf(r);if(!p)throw new Error('Square sent back something unexpected.');if(p.error||p.errors)throw new Error(typeof p.error==='string'?p.error:JSON.stringify(p.errors||p.error));return p}
+
+/* ---------- orders ---------- */
+function classify(o){
+ const f=(o.fulfillments||[])[0]||{};const names=(o.line_items||[]).map(l=>l.name||'');
+ const isClass=f.type!=='SHIPMENT'&&names.length>0&&names.every(n=>EVENT_RX.test(n));
+ const who=f.pickup_details?.recipient?.display_name||f.shipment_details?.recipient?.display_name||'';
+ return{id:o.id,ref:o.reference_id||o.id.slice(0,8),date:o.created_at,src:o.source?.name||'',
+  type:isClass?'EVENT':(f.type||'OTHER'),fstate:f.state||'',who:who.trim(),
+  paid:(o.tenders||[]).length>0,total:o.total_money?.amount||0,
+  lines:(o.line_items||[]).map(l=>({q:Number(l.quantity)||1,name:l.name||'Custom amount',v:l.variation_name&&l.variation_name!=='Regular'?l.variation_name:''})),
+  ship:f.shipment_details?.recipient?.address};
+}
+async function loadOrders(){
+ $('oErr').innerHTML='';$('oStatus').textContent='Loading your open orders from Square…';
+ try{
+  let all=[],cursor,page=0;
+  do{const req={location_ids:LOCS,limit:100,query:{filter:{state_filter:{states:['OPEN']}},sort:{sort_field:'CREATED_AT',sort_order:'DESC'}}};
+   if(cursor)req.cursor=cursor;const p=await sqRead('orders','search',req);all=all.concat(p.orders||[]);cursor=p.cursor;page++;
+   $('oStatus').textContent='Loaded '+all.length+' open orders…';}while(cursor&&page<15);
+  orders=all.map(classify);
+  $('oStatus').textContent=orders.length+' open orders in Square'+(cursor?' (showing the newest 1,500)':'')+' · updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  renderOrders();
+ }catch(e){$('oErr').innerHTML='<div class="err">Couldn\'t load orders: '+esc(e.message||e)+'. Check that Square is connected, then press Refresh.</div>';$('oStatus').textContent=''}
+}
+const stageOf=id=>stages[id]||'New';
+function handOffs(){const q=$('oSearch').value.trim().toLowerCase();
+ return orders.filter(o=>o.type!=='EVENT'&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED')
+  .filter(o=>$('oUnpaid').checked||o.paid)
+  .filter(o=>$('oDone').checked||stageOf(o.id)!=='Done')
+  .filter(o=>!q||(o.who+' '+o.ref+' '+o.lines.map(l=>l.name).join(' ')).toLowerCase().includes(q))}
+function renderOrders(){
+ const list=handOffs();
+ $('oList').innerHTML=list.length?list.map(o=>{const st=stageOf(o.id);return`<div class="order" data-id="${esc(o.id)}">
+  <div><div class="who">${esc(o.who||'No name on order')}</div>
+   <div class="items">${o.lines.map(l=>esc(l.q+'× '+l.name+(l.v?' ('+l.v+')':''))).join(' · ')}</div>
+   <div class="meta"><span>${esc(new Date(o.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</span><span>#${esc(o.ref)}</span><span>${o.type==='SHIPMENT'?'Ship':o.type==='PICKUP'?'Pickup':'In shop'}</span><span>${esc(o.src)}</span></div></div>
+  <div style="text-align:right"><div class="num" style="font-weight:700">${money(o.total)}</div>${o.paid?'':'<span class="tag unpaid">Unpaid</span>'}${st==='Done'?'<span class="tag done">Done</span>':''}</div>
+  <div class="stages">${STAGES.map(s=>`<button data-stage="${s}" aria-pressed="${s===st}">${s}</button>`).join('')}<button class="ghost" data-todo>+ To-do</button></div></div>`}).join(''):'<div class="empty">Nothing waiting. Nice.</div>';
+ const q=$('oSearch').value.trim().toLowerCase();const ev={};
+ orders.filter(o=>o.type==='EVENT'&&o.paid).forEach(o=>o.lines.forEach(l=>{if(q&&!l.name.toLowerCase().includes(q))return;(ev[l.name]??={seats:0,orders:0,last:o.date}).seats+=l.q;ev[l.name].orders++;if(o.date>ev[l.name].last)ev[l.name].last=o.date}));
+ const evs=Object.entries(ev).sort((a,b)=>b[1].last.localeCompare(a[1].last));const max=Math.max(1,...evs.map(e=>e[1].seats));
+ $('eList').innerHTML=evs.length?evs.map(([n,e])=>`<div class="ev"><div class="row"><b>${esc(n)}</b><span class="num">${e.seats} seat${e.seats===1?'':'s'}</span></div><div class="small muted">${e.orders} order${e.orders===1?'':'s'} · latest ${esc(new Date(e.last).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</div><div class="track"><i style="width:${e.seats/max*100}%"></i></div></div>`).join(''):'<div class="empty">No paid class or event orders open.</div>';
+ const waiting=orders.filter(o=>o.type!=='EVENT'&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED'&&stageOf(o.id)!=='Done');
+ $('sHand').textContent=waiting.length;
+ $('sTix').textContent=orders.filter(o=>o.type==='EVENT'&&o.paid).reduce((s,o)=>s+o.lines.reduce((a,l)=>a+l.q,0),0);
+ $('sMoney').textContent=money(orders.filter(o=>o.paid).reduce((s,o)=>s+o.total,0)).replace(/\.\d\d$/,'');
+ renderFlow();
+}
+$('oSearch').addEventListener('input',renderOrders);$('oUnpaid').addEventListener('change',renderOrders);$('oDone').addEventListener('change',renderOrders);
+$('oRefresh').addEventListener('click',()=>mcp?loadOrders():null);
+$('oList').addEventListener('click',async e=>{const row=e.target.closest('.order');if(!row)return;const id=row.dataset.id;const o=orders.find(x=>x.id===id);
+ const b=e.target.closest('[data-stage]');
+ if(b){stages[id]=b.dataset.stage;renderOrders();if(db)try{await db.doc('stages/'+id).set({stage:b.dataset.stage,at:Date.now()})}catch(err){$('oStatus').textContent='Stage not saved: '+(err.message||err)}}
+ if(e.target.closest('[data-todo]')&&o){await addTodo((o.type==='SHIPMENT'?'Ship ':'Get ready: ')+o.lines.map(l=>l.name).join(', ')+(o.who?' for '+o.who:'')+' (#'+o.ref+')','Orders','');e.target.closest('[data-todo]').textContent='Added ✓'}
+});
+function renderFlow(){const pool=orders.filter(o=>o.type!=='EVENT'&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED');
+ const help={New:'Paid in Square. Nothing done yet.',Pulled:'Canvas, threads and extras pulled and bagged.',Ready:'Customer told it\'s ready, or label made.',Done:'Picked up or shipped. Close it in Square.'};
+ $('flow').innerHTML=STAGES.map(s=>`<div><span class="n num">${orders.length?pool.filter(o=>stageOf(o.id)===s).length:'–'}</span><b>${s}</b><span class="small muted">${help[s]}</span></div>`).join('')}
+renderFlow();
+
+/* ---------- to-dos ---------- */
+const LISTS=['All','Shop','Orders','Classes','Personal'];
+function renderTodos(){
+ $('tFilter').innerHTML=LISTS.map(l=>`<button data-l="${l}" aria-pressed="${l===tFilter}">${l}</button>`).join('');
+ const today=localDay();
+ const shown=todos.filter(t=>tFilter==='All'||t.list===tFilter).sort((a,b)=>(a.done-b.done)||((a.due||'9999').localeCompare(b.due||'9999'))||(a.at-b.at));
+ $('tItems').innerHTML=shown.length?shown.map(t=>`<div class="todo${t.done?' done':''}" data-id="${esc(t.id)}"><input type="checkbox" ${t.done?'checked':''} aria-label="Done"><div><div class="t">${esc(t.text)}</div><div class="sub">${esc(t.list)}${t.due?` · <span class="${!t.done&&t.due<today?'late':''}">${t.due<today&&!t.done?'Late · ':''}${esc(fmtDay(t.due))}</span>`:''}</div></div><button class="ghost" data-del aria-label="Delete">✕</button></div>`).join(''):'<div class="empty">No to-dos here. Add one above.</div>';
+ $('sTodo').textContent=todos.filter(t=>!t.done).length;
+}
+async function addTodo(text,list,due){const t={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),text,list,due:due||'',done:false,at:Date.now()};
+ todos.push(t);renderTodos();if(db)try{await db.doc('todos/'+t.id).set(t)}catch(e){$('tStatus').textContent='Not saved: '+(e.message||e)}else $('tStatus').textContent='Saving is off right now, so this will be lost when the page closes.'}
+$('tForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('tText').value.trim();if(!text)return;await addTodo(text,$('tList').value,$('tDue').value);$('tText').value='';$('tDue').value='';$('tText').focus()});
+$('tFilter').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){tFilter=b.dataset.l;renderTodos()}});
+$('tItems').addEventListener('click',async e=>{const row=e.target.closest('.todo');if(!row)return;const t=todos.find(x=>x.id===row.dataset.id);if(!t)return;
+ if(e.target.matches('input[type=checkbox]')){t.done=e.target.checked;renderTodos();if(db)try{await db.doc('todos/'+t.id).update({done:t.done})}catch{}}
+ if(e.target.closest('[data-del]')){todos=todos.filter(x=>x!==t);renderTodos();if(db)try{await db.doc('todos/'+t.id).delete()}catch{}}});
+$('tClear').addEventListener('click',async()=>{const gone=todos.filter(t=>t.done);todos=todos.filter(t=>!t.done);renderTodos();if(db)for(const t of gone){try{await db.doc('todos/'+t.id).delete()}catch{}}});
+function todoText(){return todos.filter(t=>tFilter==='All'||t.list===tFilter).filter(t=>!t.done).map(t=>'☐ '+t.text+(t.due?' (due '+fmtDay(t.due)+')':'')).join('\n')}
+$('tCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('To-do · '+tFilter+'\n'+todoText());$('tStatus').textContent='Copied.'}catch{$('tStatus').textContent='Copy was blocked by the browser.'}});
+
+/* ---------- printing (PDF download) ---------- */
+let jsp=null;
+function loadPdf(){return jsp||(jsp=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=()=>{jsp=null;no(new Error('Could not load the PDF maker.'))};document.head.appendChild(s)}))}
+const pdfSafe=s=>String(s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/×/g,'x').replace(/[^\x20-\x7E]/g,'');
+async function makePdf(title,sub,groups,filename,statusEl){
+ try{statusEl.textContent='Making your printable list…';const J=await loadPdf();const d=new J({unit:'pt',format:'letter'});
+  let y=60;const L=54,W=504;const line=(txt,size,bold,indent=0)=>{d.setFont('helvetica',bold?'bold':'normal');d.setFontSize(size);for(const part of d.splitTextToSize(pdfSafe(txt),W-indent)){if(y>740){d.addPage();y=60}d.text(part,L+indent,y);y+=size*1.35}};
+  line(title,20,true);line(sub,11,false);y+=8;
+  for(const g of groups){if(g.head){y+=6;line(g.head,13,true)}for(const it of g.items){if(y>730){d.addPage();y=60}d.setLineWidth(1);d.rect(L,y-10,11,11);const y0=y;line(it,12,false,22);if(y===y0)y+=4;y+=4}}
+  const blob=d.output('blob');const dl=await claude.use('downloads');
+  if(!dl){statusEl.textContent='Printing isn\'t available in this view. Use Copy list instead.';return}
+  await dl.save({filename,data:blob});statusEl.textContent='Saved '+filename+'. Open it and print.';
+ }catch(e){statusEl.textContent=(e?.code==='cancelled'||/cancel|declin/i.test(e?.message||''))?'Print cancelled.':'Couldn\'t make the PDF: '+(e.message||e)}}
+$('tPrint').addEventListener('click',()=>{const open=todos.filter(t=>!t.done&&(tFilter==='All'||t.list===tFilter));
+ const groups=(tFilter==='All'?LISTS.slice(1):[tFilter]).map(l=>({head:l,items:open.filter(t=>t.list===l).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).map(t=>t.text+(t.due?'  - due '+fmtDay(t.due):''))})).filter(g=>g.items.length);
+ makePdf("Sookie's to-do list",new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+open.length+' left',groups.length?groups:[{items:['Nothing on the list']}],'to-do-'+localDay()+'.pdf',$('tStatus'))});
+$('oPrint').addEventListener('click',()=>{const list=handOffs().filter(o=>stageOf(o.id)!=='Done');
+ const g=t=>({head:t==='SHIPMENT'?'To ship':t==='PICKUP'?'For pickup':'Other',items:list.filter(o=>o.type===t).map(o=>(o.who||'No name')+' (#'+o.ref+', '+stageOf(o.id)+'): '+o.lines.map(l=>l.q+'x '+l.name).join(', '))});
+ makePdf('Pull list',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+list.length+' orders',['PICKUP','SHIPMENT','OTHER'].map(g).filter(x=>x.items.length),'pull-list-'+localDay()+'.pdf',$('oStatus'))});
+
+/* ---------- routine ---------- */
+function renderRoutine(){const day=localDay();const ticks=routine.ticks[day]||{};
+ $('rDate').textContent='Resets every morning · '+new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+ $('rItems').innerHTML=routine.steps.map((s,i)=>`<div class="todo${ticks[i]?' done':''}" data-i="${i}"><input type="checkbox" ${ticks[i]?'checked':''} aria-label="Done"><div class="t">${esc(s)}</div><button class="ghost" data-del aria-label="Remove step">✕</button></div>`).join('')+
+ (routine.steps.length&&routine.steps.every((_,i)=>ticks[i])?'<p class="ok">All done for today.</p>':'')}
+async function saveRoutine(){const day=localDay();routine.ticks={[day]:routine.ticks[day]||{}};if(db)try{await db.doc('system/routine').set(routine)}catch{}}
+$('rItems').addEventListener('click',e=>{const row=e.target.closest('[data-i]');if(!row)return;const i=+row.dataset.i,day=localDay();
+ if(e.target.matches('input')){(routine.ticks[day]??={})[i]=e.target.checked;renderRoutine();saveRoutine()}
+ if(e.target.closest('[data-del]')){routine.steps.splice(i,1);routine.ticks={};renderRoutine();saveRoutine()}});
+$('rForm').addEventListener('submit',e=>{e.preventDefault();const t=$('rText').value.trim();if(!t)return;routine.steps.push(t);$('rText').value='';renderRoutine();saveRoutine()});
+
+/* ---------- elf kit ---------- */
+$('kSku').value='E'+String(Math.floor(Math.random()*900000)+100000);
+let draft=null;
+$('kForm').addEventListener('submit',e=>{e.preventDefault();const price=Math.round(parseFloat($('kPrice').value)*100);if(!(price>0)){$('kPrice').focus();return}
+ const cats=Object.keys(CATS).filter(k=>$(k).checked).map(k=>CATS[k]);
+ const catNames={kCatCanvas:'Canvases',kCatXmas:'Christmas & Winter',kCatGift:'Gift Sets'};
+ draft={name:$('kName').value.trim(),price,sku:$('kSku').value.trim(),desc:$('kDesc').value.trim(),cats,tax:$('kTax').checked};
+ $('dlgBody').textContent='Name: '+draft.name+'\nPrice: '+money(price)+'\nSKU: '+(draft.sku||'none')+'\nCategories: '+(Object.keys(CATS).filter(k=>$(k).checked).map(k=>catNames[k]).join(', ')||'none')+'\nSales tax: '+(draft.tax?'yes, 8.25%':'no')+'\nInventory tracking: on\nWhere: all locations, visible online\n\n'+draft.desc;
+ $('dlg').classList.add('on');$('dlgYes').disabled=!mcp;$('dlgYes').textContent=mcp?'Create in Square':'Square not connected';$('dlgYes').focus()});
+$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('dlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').classList.remove('on')});
+$('dlgYes').addEventListener('click',async()=>{if(!draft||!mcp)return;$('dlgYes').disabled=true;$('dlgYes').textContent='Creating…';
+ const obj={type:'ITEM',id:'#elfkit',present_at_all_locations:true,item_data:{name:draft.name,description:draft.desc,is_taxable:draft.tax,tax_ids:draft.tax?[TAX]:[],
+  categories:draft.cats.map(id=>({id})),reporting_category:draft.cats[0]?{id:draft.cats[0]}:undefined,product_type:'REGULAR',ecom_visibility:'VISIBLE',
+  variations:[{type:'ITEM_VARIATION',id:'#elfkitreg',present_at_all_locations:true,item_variation_data:{item_id:'#elfkit',name:'Regular',sku:draft.sku||undefined,pricing_type:'FIXED_PRICING',price_money:{amount:draft.price,currency:'USD'},track_inventory:true,sellable:true,stockable:true}}]}};
+ try{const r=await mcp.callTool('Square','make_api_request',{service:'catalog',method:'batchInsertObjects',request:{idempotency_key:'elfkit-'+draft.sku+'-'+draft.price,batches:[{objects:[obj]}]},characterization:'catalog item create'});
+  const p=payloadOf(r);if(p?.errors||p?.error)throw new Error(typeof p.error==='string'?p.error:JSON.stringify(p.errors||p.error));
+  const made=(p?.objects||[]).find(o=>o.type==='ITEM');
+  $('kResult').innerHTML=made?'<span class="ok">Created in Square: '+esc(made.item_data?.name)+'.</span> Add its photo and stock count in Square next.':'Square answered, but didn\'t send the new item back. Check your item library before trying again.';
+  $('dlg').classList.remove('on');loadExisting();
+ }catch(e){$('kResult').innerHTML='<span class="err" style="display:block">Not created: '+esc(e.message||e)+'</span>';$('dlg').classList.remove('on')}
+ $('dlgYes').disabled=false;$('dlgYes').textContent='Create in Square'});
+async function loadExisting(){try{const p=await sqRead('catalog','searchItems',{text_filter:'elf'});const items=p.items||[];
+ $('kExisting').innerHTML=items.length?items.map(i=>{const v=i.item_data?.variations?.[0]?.item_variation_data;return'<div>'+esc(i.item_data?.name)+(v?.price_money?' · '+money(v.price_money.amount):'')+(v?.sku?' · SKU '+esc(v.sku):'')+'</div>'}).join(''):'None yet.'}
+ catch(e){$('kExisting').textContent='Couldn\'t check: '+(e.message||e)}}
+
+/* ---------- boot ---------- */
+renderTodos();routine.steps=DEFAULT_STEPS.slice();renderRoutine();
+(async()=>{
+ mcp=await claude.use('mcp');
+ if(mcp){loadOrders();loadExisting()}else{$('oStatus').textContent='';$('oErr').innerHTML='<div class="err">Square isn\'t connected in this view, so orders can\'t load. Open this page in Claude with your Square connector on.</div>';$('kExisting').textContent='Square isn\'t connected here.'}
+})();
+(async()=>{
+ db=await claude.use('db');
+ if(!db){$('tStatus').textContent='Saving is off in this view, so changes last only until you close the page.';return}
+ const timer=setTimeout(()=>{$('tStatus').textContent='Still loading your saved list…'},10000);
+ db.collection('todos').onSnapshot(s=>{clearTimeout(timer);$('tStatus').textContent='';todos=s.docs.map(d=>({...d.data()}));renderTodos()},e=>{clearTimeout(timer);$('tStatus').textContent='Couldn\'t load saved to-dos: '+(e.message||e)});
+ db.collection('stages').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data().stage);stages=m;if(orders.length)renderOrders();else renderFlow()},()=>{});
+ db.doc('system/routine').onSnapshot(s=>{if(s.exists){const d=s.data();routine={steps:[...(d.steps||[])],ticks:JSON.parse(JSON.stringify(d.ticks||{}))};renderRoutine()}},()=>{});
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#tText,#tList,#tDue,#oSearch,#kName,#kPrice,#kSku,#kDesc,#rText').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
