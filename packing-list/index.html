@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sookie's packing list</title>
+<meta name="claude:search" content="A needlepoint packing list and thread pull sheet. Add a picture of canvases or an order and Claude fills in the items, or type them in and paste thread recs. Tick off canvases, threads and supplies, see total skeins to pull, and download a copy to print. Teal and white, like a kit checklist or pick list.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1719);--ink:light-dark(#152226,#e6edee);--soft:light-dark(#4d6066,#a3b5b9);--line:light-dark(#cbd8da,#31434a);--tint:light-dark(#e3f1f2,#18292e);--teal:light-dark(#0b5e6e,#6fd0da);--on:light-dark(#fff,#0b1a1d);--top:light-dark(#0b5e6e,#0a3d48);--pink:light-dark(#b5264f,#ff91ac);--pinkbg:light-dark(#fde6ec,#3f1c27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1100px;margin:auto;padding-inline:max(16px,3vw)}
+header{background-color:var(--top);color:#fff;padding-block:28px 24px;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:13px 13px}
+h1{margin:0 0 16px;font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{margin:0;font-size:24px;line-height:1.2}
+p{margin:0;max-width:68ch}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,textarea,button{font:inherit;color:inherit}
+input:not([type=checkbox],[type=file]),textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;font-weight:400}
+input[type=checkbox]{width:26px;height:26px;margin:9px;accent-color:var(--teal);flex:none}
+button,.btn{min-height:44px;padding:8px 14px;border:1px solid var(--teal);border-radius:6px;background:transparent;color:var(--teal);font-weight:700;font-size:15px;cursor:pointer}
+button.main{background:var(--teal);color:var(--on)}button.x{border-color:transparent;color:var(--soft);padding:8px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.meta{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.bar{height:10px;border-radius:5px;background:#ffffff33;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ffb3c5}
+#prog{margin-top:18px;font-weight:700}#save{font-size:14px;margin-top:8px;opacity:.9}
+.photo{background:var(--tint);padding-block:24px}
+.photo .in{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center}.btn input{position:absolute;opacity:0;width:1px;height:1px}.btn:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+#pics{display:flex;gap:10px;flex-wrap:wrap}#pics img{height:150px;max-width:100%;object-fit:contain;border-radius:6px}
+.note{font-size:15px;color:var(--soft)}.msg{font-weight:600;color:var(--pink)}
+main{padding-block:28px}
+.head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.item{border-top:3px solid var(--teal);padding-block:14px 22px;display:grid;gap:10px}
+.top{display:grid;grid-template-columns:44px 2fr 1.3fr 80px auto;gap:8px;align-items:end}
+.line{display:grid;grid-template-columns:44px 1.3fr .8fr 1.6fr 80px 44px;gap:8px;align-items:center;padding-block:4px;border-top:1px solid var(--line)}
+.line.sup .nm{grid-column:2/5}
+.keys{font-size:14px;font-weight:600;color:var(--soft);border:0;padding:0}
+.done input:not([type=checkbox]){text-decoration:line-through;color:var(--soft)}
+.chk{background:var(--pinkbg);color:var(--pink);font-weight:600;padding:8px 12px;border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.paste{display:grid;gap:8px;background:var(--tint);padding:14px;border-radius:6px}
+.src{font-size:14px;overflow-wrap:anywhere}a{color:var(--teal)}
+.empty{padding:36px 0;font-size:18px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px 8px 9px 0;border-bottom:1px solid var(--line)}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.pull{background:var(--tint);padding-block:28px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
+#toast button{color:inherit;border-color:currentColor}
+@media(max-width:640px){.meta{grid-template-columns:1fr}
+.top{grid-template-columns:44px 1fr 72px}.top .de{grid-column:2/4}.top .x{grid-column:2/4;justify-self:start}.top .qt{grid-row:1;grid-column:3}
+.keys{display:none}.line{grid-template-columns:44px 1fr 1fr 64px 40px}.line .br{grid-column:2/4}.line .cd{grid-column:2;grid-row:2}.line .co{grid-column:3/6;grid-row:2}.line .q{grid-row:1;grid-column:4}.line .x{grid-row:1;grid-column:5}.line.sup .nm{grid-column:2/4}}
+@media print{.photo,button,#save,#toast,.paste{display:none!important}header{background:none;color:#000}}
+</style></head><body>
+<header><div class="in"><h1>Packing list</h1>
+<div class="meta"><label>List name<input id="title" placeholder="Class, order or customer" disabled></label><label>Pack by<input id="date" type="date" disabled></label></div>
+<div id="prog" role="status">Nothing to pack yet</div><div class="bar"><i id="fill"></i></div><div id="save" role="status">Loading your list…</div></div></header>
+<section class="photo"><div class="in"><h2>Start from a picture</h2>
+<p id="phelp">Add a photo or screenshot of the canvases, order or thread recs. Claude reads it and adds what it finds to the list for you to check.</p>
+<div class="row"><label class="btn">Choose picture<input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><button id="read" class="main" disabled>Read picture</button><button id="stop" hidden>Stop</button></div>
+<div id="pics"></div><p id="pmsg" class="msg" role="status"></p><p class="note">Pictures aren't saved with the list.</p></div></section>
+<main class="in"><div class="head"><h2>What to pack</h2><button id="add" class="main" disabled>Add an item</button></div><div id="list"></div></main>
+<section class="pull"><div class="in"><div class="head"><h2>Threads to pull</h2></div><p class="note">Skeins per item × number of that item, added up across the list.</p><div id="pull"></div>
+<div class="row" style="margin-top:20px"><button id="copy">Copy list</button><button id="print" hidden>Print</button><button id="untick">Clear all ticks</button><button id="wipe">Start a new list</button></div></div></section>
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='sookies-packing-v1';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=o=>JSON.parse(JSON.stringify(o)), str=v=>v==null?'':String(v).trim().slice(0,200);
+const qty=v=>{const n=Math.round(Number(v));return n>0&&n<1000?n:1};
+const S={meta:{title:'',date:''},items:{}}; let db=null,ready=false,sample=null,dl=null,canImg=false,canWeb=false,stale=false;
+const order=()=>Object.values(S.items).sort((a,b)=>a.at-b.at);
+const open=new Set(), draft={}, busy={}, info={};
+function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){if(k.startsWith('on'))e.addEventListener(k.slice(2),props[k]);else if(k==='aria')e.setAttribute('aria-label',props[k]);else e[k]=props[k]}e.append(...kids.filter(k=>k!=null&&k!==false));return e}
+let tt;function toast(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{undo();t.hidden=true};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?8000:4000)}
+
+/* saving: one write at a time per document */
+const pend={},timer={};
+const valueOf=p=>p==='meta/main'?S.meta:S.items[p.slice(6)];
+function save(p,now){
+  if(!db){try{localStorage.setItem(KEY,JSON.stringify(S));$('save').textContent='Saved in this browser only'}catch(e){$('save').textContent="This browser can't save the list. Copy it before you leave."}return}
+  pend[p]=pend[p]||{n:0,q:Promise.resolve()};if(!timer[p])pend[p].n++;clearTimeout(timer[p]);$('save').textContent='Saving…';
+  timer[p]=setTimeout(()=>{delete timer[p];const w=pend[p];w.q=w.q.then(()=>{const v=valueOf(p);return v?db.doc(p).set(clone(v)):db.doc(p).delete()}).then(()=>{w.n--;if(!Object.values(pend).some(x=>x.n))$('save').textContent='Saved'},()=>{w.n--;$('save').textContent="That change didn't save. Check your connection, then edit it again."})},now?0:500)}
+const touch=(it,now)=>{save('items/'+it.id,now);totals()};
+
+/* thread recs: "DMC 321 Red x2", "DMC: 321, 666", or a brand line followed by colors */
+function parseRecs(text){const out=[];let brand='';
+  for(let line of text.split(/\n|;/)){line=line.replace(/^[\s•*·–-]+/,'').trim();if(!line)continue;
+    let m=line.match(/^([^:\d]+):\s*(.*)$/);if(m){brand=m[1].trim();line=m[2];if(!line)continue}
+    else if(!/\d/.test(line)&&/silk|dmc|wool|cotton|thread|fibers?|floss|metallic|braid|planet earth|vineyard|kreinik|rainbow|neon rays|splendor|impressions/i.test(line)&&!/,/.test(line)){brand=line;continue}
+    const many=(line.match(/,\s*[A-Za-z]{0,4}-?\d/g)||[]).length;
+    for(let s of many?line.split(','):[line]){s=s.trim();if(!s)continue;let q=1;
+      s=s.replace(/\s*[(\[]?\b(?:x\s*(\d{1,2})|(\d{1,2})\s*(?:x|skeins?|cards?))\b[)\]]?/i,(_,a,b)=>{q=qty(a||b);return ' '}).trim();
+      const c=s.match(/^(.*?)#?\b([A-Za-z]{0,4}-?\d[\w./-]*)\b(.*)$/);
+      const clean=v=>v.replace(/^[\s,:#()–-]+|[\s,:#(–-]+$/g,'').replace(/^([^(]*)\)$/,'$1');
+      out.push(c?{brand:clean(c[1])||brand,code:c[2],color:clean(c[3]),qty:q}:{brand,code:'',color:clean(s),qty:q})}}
+  return out}
+const row=(t,sup)=>({id:uid(),sup:!!sup,brand:str(t.brand),code:str(t.code),color:str(t.color),qty:qty(t.qty),done:false});
+function addItem(d={}){const it={id:uid(),at:Date.now()+Math.random(),name:str(d.name),designer:str(d.designer),qty:qty(d.qty),done:false,check:!!d.check,rows:[...(d.threads||[]).map(t=>row(t)),...(d.supplies||[]).map(t=>row({color:t.name??t,qty:t.qty},1))]};S.items[it.id]=it;touch(it,1);return it}
+
+const FAIL={rate_limited:"Claude is busy or you've reached a usage limit. Try again later.",not_granted:"Claude wasn't allowed to help on this page. You can still type the list in.",sampling_disabled:"Claude isn't available on this account. You can still type the list in.",image_rejected:"That picture couldn't be opened. Try a JPG or PNG.",session_expired:'Sign in to Claude again, then retry.',refused:"Claude couldn't read that one. Try another picture or type it in."};
+const fail=e=>e&&e.code==='cancelled'?'Stopped.':FAIL[e&&e.code]||"That didn't work. Try again, or type it in.";
+async function lookup(it){busy[it.id]=true;info[it.id]={m:'Looking for thread recs. This can take a minute…'};render();
+  try{const r=await sample.json(`Find the recommended thread colors ("thread recs") that needlepoint retailer Penny Linn Designs lists for this canvas: ${JSON.stringify({canvas:it.name,designer:it.designer})}. If Penny Linn does not list them, another retailer's or the designer's list for the same canvas is fine. Only report colors actually shown in the search results for this exact canvas. Never guess or fill in from memory; if none are shown, return an empty list. Reply with only JSON: {"threads":[{"brand":"","code":"","color":"","qty":1}],"sources":["https://..."]}`,{webSearch:true,cache:false});
+    const cur=S.items[it.id];if(!cur)return;const t=Array.isArray(r&&r.threads)?r.threads.slice(0,80):[];
+    const src=(Array.isArray(r&&r.sources)?r.sources:[]).map(String).filter(u=>/^https:\/\//.test(u)).slice(0,4);
+    if(t.length){cur.rows.push(...t.map(x=>row(x||{})));cur.check=true;touch(cur,1);info[it.id]={m:`Added ${t.length} thread${t.length>1?'s':''}. Compare with the source before you pull.`,src}}
+    else info[it.id]={m:"No thread recs found for this canvas. Copy them from the product page and use Paste thread recs.",src}
+  }catch(e){info[it.id]={m:fail(e)}}finally{busy[it.id]=false;render()}}
+
+function field(o,k,aria,cls,it,ph){return h('input',{id:`${it.id}-${o.id}-${k}`,className:cls||'',value:o[k],aria,placeholder:ph||'',oninput(){o=find(it.id,o.id)||o;o[k]=this.value.slice(0,200);touch(S.items[it.id]||it)}})}
+const find=(i,r)=>{const it=S.items[i];return it&&(i===r?it:it.rows.find(x=>x.id===r))};
+function num(o,it,aria,cls){return h('input',{id:`${it.id}-${o.id}-qty`,type:'number',min:1,max:999,inputMode:'numeric',className:cls,value:o.qty,aria,oninput(){const c=find(it.id,o.id);if(c){c.qty=qty(this.value);touch(S.items[it.id])}},onchange(){this.value=qty(this.value)}})}
+function tick(o,it,aria){return h('input',{id:`${it.id}-${o.id}-done`,type:'checkbox',checked:o.done,aria,onchange(){const c=find(it.id,o.id);c.done=this.checked;this.closest('.line,.top').classList.toggle('done',c.done);touch(S.items[it.id],1)}})}
+function line(r,it){const what=r.color||r.code||'this row';
+  const del=h('button',{className:'x',aria:'Remove '+what,textContent:'✕',onclick(){const cur=S.items[it.id],i=cur.rows.findIndex(x=>x.id===r.id),[old]=cur.rows.splice(i,1);touch(cur,1);render();toast('Removed '+what,()=>{const c=S.items[it.id];if(c){c.rows.splice(i,0,old);touch(c,1);render()}})}});
+  return h('div',{className:'line'+(r.sup?' sup':'')+(r.done?' done':'')},tick(r,it,'Packed: '+what),...(r.sup?[field(r,'color','Supply','nm',it,'Needle, threader, scissors…')]:[field(r,'brand','Thread brand','br',it,'Brand'),field(r,'code','Color number','cd',it,'Number'),field(r,'color','Color name','co',it,'Color name')]),num(r,it,'Quantity each','q'),del)}
+function card(it){const id=it.id,f=info[id];
+  const addRow=sup=>{const c=S.items[id],r=row({},sup);c.rows.push(r);touch(c,1);render();$(`${id}-${r.id}-${sup?'color':'brand'}`).focus()};
+  return h('section',{className:'item'},
+    h('div',{className:'top'+(it.done?' done':'')},tick(it,it,'Packed: '+(it.name||'this item')),h('label',{className:'na'},'Canvas or kit',field(it,'name','Canvas or kit','',it)),h('label',{className:'de'},'Designer',field(it,'designer','Designer','',it)),h('label',{className:'qt'},'How many',num(it,it,'How many','')),
+      h('button',{className:'x',textContent:'Remove',aria:'Remove '+(it.name||'item'),onclick(){const old=clone(S.items[id]);delete S.items[id];save('items/'+id,1);render();toast('Removed '+(old.name||'item'),()=>{S.items[id]=old;save('items/'+id,1);render()})}})),
+    it.check&&h('div',{className:'chk'},'Filled in by Claude. Check names and color numbers before packing.',h('button',{textContent:'Looks right',onclick(){S.items[id].check=false;touch(S.items[id],1);render()}})),
+    it.rows.some(r=>!r.sup)&&h('div',{className:'line keys'},...['','Thread brand','Number','Color','Skeins each',''].map(t=>h('span',{textContent:t}))),
+    h('div',{},...it.rows.map(r=>line(r,it))),
+    h('div',{className:'row'},h('button',{textContent:'Add thread',onclick(){addRow(false)}}),h('button',{textContent:'Paste thread recs',ariaExpanded:String(open.has(id)),onclick(){open.has(id)?open.delete(id):open.add(id);render();$('p-'+id)?.focus()}}),
+      canWeb&&h('button',{textContent:busy[id]?'Looking…':'Look up thread recs',disabled:!!busy[id],onclick(){const c=S.items[id];if(!c.name.trim()){toast('Add the canvas name first');return}lookup(c)}}),h('button',{textContent:'Add supply',onclick(){addRow(true)}})),
+    open.has(id)&&h('div',{className:'paste'},h('label',{},'Thread recs, one color per line',h('textarea',{id:'p-'+id,rows:5,value:draft[id]||'',placeholder:'Copy from the product page and paste here',oninput(){draft[id]=this.value}})),h('div',{},h('button',{className:'main',textContent:'Add these threads',onclick(){const t=parseRecs(draft[id]||'');if(!t.length){toast('Paste at least one color first');return}const c=S.items[id];c.rows.push(...t.map(x=>row(x)));delete draft[id];open.delete(id);touch(c,1);render();toast(`Added ${t.length} thread${t.length>1?'s':''}`)}}))),
+    f&&h('div',{className:'src'},f.m,...(f.src||[]).flatMap(u=>[h('br'),h('a',{href:u,target:'_blank',rel:'noopener',textContent:u})])))}
+function render(){stale=false;const a=document.activeElement?.id,l=order();$('list').replaceChildren(...(l.length?l.map(card):[h('p',{className:'empty',textContent:ready?'Your list is empty. Read a picture above, or add your first item.':'Loading…'})]));if(a&&document.activeElement?.id!==a)$(a)?.focus({preventScroll:true});totals()}
+function pulls(){const m=new Map();for(const it of order())for(const r of it.rows)if(!r.sup&&(r.brand||r.code||r.color)){const k=[r.brand,r.code||r.color].join('|').toLowerCase(),v=m.get(k)||{brand:r.brand,code:r.code,color:r.color,n:0};v.color=v.color||r.color;v.n+=r.qty*it.qty;m.set(k,v)}return[...m.values()].sort((a,b)=>a.brand.localeCompare(b.brand)||a.code.localeCompare(b.code,undefined,{numeric:true}))}
+function totals(){const l=order(),all=l.flatMap(i=>[i,...i.rows]),n=all.filter(x=>x.done).length;
+  $('prog').textContent=all.length?`${n} of ${all.length} lines packed`:'Nothing to pack yet';$('fill').style.width=(all.length?n/all.length*100:0)+'%';
+  const p=pulls();$('pull').replaceChildren(p.length?h('table',{},h('thead',{},h('tr',{},...['Brand','Number','Color','Skeins'].map(t=>h('th',{textContent:t})))),h('tbody',{},...p.map(v=>h('tr',{},...[v.brand,v.code,v.color,v.n].map(t=>h('td',{textContent:t})))))):h('p',{textContent:'Threads show up here as you add them.',style:'padding-top:12px'}));
+  for(const b of['copy','print','untick','wipe'])$(b).disabled=!all.length}
+
+/* picture */
+let pics=[],ctl;
+function pick(files){pics=[...files].filter(f=>/^image\//.test(f.type)).slice(0,6);$('pics').querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));$('pics').replaceChildren(...pics.map(f=>h('img',{src:URL.createObjectURL(f),alt:'Picture to read'})));$('pmsg').textContent='';gate()}
+function gate(){$('read').disabled=!(ready&&canImg&&pics.length&&!ctl)}
+$('file').onchange=e=>pick(e.target.files);
+$('read').onclick=async()=>{ctl=new AbortController();gate();$('stop').hidden=false;$('pmsg').textContent='Reading the picture. This can take a minute…';
+  try{const r=await sample.json(`These pictures come from a needlepoint shop making a packing list. They may show canvases, kits, an order, or thread recommendations. List every distinct item to pack with the threads and supplies shown for it. Copy names, designers, brands, color numbers and quantities exactly as visible. Leave a field "" if you can't read it, and never guess a color number or infer threads from a canvas's painted colors. If text is only a thread list, return one item with name "". A canvas with no visible title gets a short plain description as its name. Reply with only JSON: {"items":[{"name":"","designer":"","qty":1,"threads":[{"brand":"","code":"","color":"","qty":1}],"supplies":[{"name":"","qty":1}]}]}`,{images:pics,signal:ctl.signal,cache:false});
+    const got=(Array.isArray(r)?r:Array.isArray(r&&r.items)?r.items:[]).filter(x=>x&&typeof x==='object').slice(0,100);
+    for(const g of got)addItem({...g,threads:Array.isArray(g.threads)?g.threads.filter(Boolean):[],supplies:Array.isArray(g.supplies)?g.supplies.filter(Boolean):[],check:true});
+    $('pmsg').textContent=got.length?`Added ${got.length} item${got.length>1?'s':''} below. Check them against the picture.`:"Nothing to pack was found in that picture. Try a closer photo.";render()
+  }catch(e){$('pmsg').textContent=fail(e)}finally{ctl=null;$('stop').hidden=true;gate()}};
+$('stop').onclick=()=>ctl?.abort();
+
+for(const k of['title','date'])$(k).oninput=e=>{S.meta[k]=e.target.value.slice(0,200);save('meta/main')};
+$('add').onclick=()=>{const it=addItem();render();$(`${it.id}-${it.id}-name`).focus()};
+const name=r=>r.sup?r.color:[r.brand,r.code,r.color].filter(Boolean).join(' ');
+$('copy').onclick=async()=>{const box=d=>d?'[x] ':'[ ] ',t=[S.meta.title||'Packing list',S.meta.date&&'Pack by '+S.meta.date,'',...order().flatMap(i=>[box(i.done)+`${i.qty} × ${i.name||'Item'}${i.designer?' ('+i.designer+')':''}${i.check?' - NOT CHECKED':''}`,...i.rows.map(r=>'    '+box(r.done)+`${r.qty} each: ${name(r)}`),'']),'Threads to pull',...pulls().map(v=>`${v.n} × ${[v.brand,v.code,v.color].filter(Boolean).join(' ')}`)].filter(x=>x!==false&&x!==undefined).join('\n');try{await navigator.clipboard.writeText(t);toast('List copied')}catch(e){toast("Couldn't copy from this browser")}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function sheet(){const b=d=>d?'☑':'☐';return`<!DOCTYPE html><meta charset="utf-8"><title>Packing list</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#000;background:#fff}h1{margin:0}section{break-inside:avoid;margin-top:18px}h2{font-size:17px;border-bottom:2px solid;margin:0 0 4px}td,th{text-align:left;padding:3px 16px 3px 0}</style><h1>${esc(S.meta.title||'Packing list')}</h1>${S.meta.date?`<p>Pack by ${esc(S.meta.date)}</p>`:''}${order().map(i=>`<section><h2>${b(i.done)} ${i.qty} × ${esc(i.name||'Item')}${i.designer?', '+esc(i.designer):''}</h2>${i.check?'<p>Not checked yet: filled in by Claude.</p>':''}<table>${i.rows.map(r=>`<tr><td>${b(r.done)}<td>${esc(name(r))}<td>${r.qty} each<td>${r.qty*i.qty} total`).join('')}</table></section>`).join('')}<section><h2>Threads to pull</h2><table>${pulls().map(v=>`<tr><td>☐<td>${esc(v.brand)}<td>${esc(v.code)}<td>${esc(v.color)}<td>${v.n}`).join('')}</table></section>`}
+$('print').onclick=async()=>{if(!dl){window.print();return}try{await dl.save({filename:'packing-list.html',data:sheet()});toast('Open the downloaded file to print it')}catch(e){toast('Nothing was downloaded')}};
+$('untick').onclick=()=>{const old=clone(S.items);for(const i of order()){i.done=false;i.rows.forEach(r=>r.done=false);touch(i,1)}render();toast('Ticks cleared',()=>restore(old))};
+function restore(old,meta){for(const k in old){S.items[k]=old[k];save('items/'+k,1)}if(meta){S.meta=meta;save('meta/main',1);showMeta()}render()}
+$('wipe').onclick=()=>{const old=clone(S.items),m=clone(S.meta);S.items={};for(const k in old)save('items/'+k,1);S.meta={title:'',date:''};save('meta/main',1);showMeta();render();toast('Started a new list',()=>restore(old,m))};
+function showMeta(){for(const k of['title','date'])if(document.activeElement!==$(k))$(k).value=S.meta[k]||''}
+function go(){ready=true;for(const i of['title','date','add'])$(i).disabled=false;gate();showMeta();render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!$('list').contains(document.activeElement))render()}));
+const fix=(id,d)=>({id,at:Number(d.at)||0,name:str(d.name),designer:str(d.designer),qty:qty(d.qty),done:!!d.done,check:!!d.check,rows:(Array.isArray(d.rows)?d.rows:[]).map(r=>({...row(r,r.sup),id:String(r.id),done:!!r.done}))});
+
+async function start(d){if(d&&d.draft){Object.assign(draft,d.draft);(d.open||[]).forEach(x=>open.add(x))}render();
+  const use=async n=>{try{return window.claude?.use?await window.claude.use(n):null}catch(e){return null}};
+  use('downloads').then(x=>{dl=x;if(x)$('print').textContent='Download to print';$('print').hidden=!x&&window.top!==window});
+  use('sample').then(async x=>{sample=x;const l=x&&await x.limits().catch(()=>null);canImg=!!l?.images;canWeb=!!l?.webSearch;if(!canImg)$('pmsg').textContent="Picture reading isn't available here. Open this page on claude.ai, or type the list in below.";gate();if(canWeb){if($('list').contains(document.activeElement))stale=true;else render()}});
+  const slow=setTimeout(()=>{$('save').textContent='Still connecting to your saved list…'},10000);
+  db=await use('db');
+  if(!db){clearTimeout(slow);try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v){S.meta=v.meta||S.meta;for(const k in v.items||{})S.items[k]=fix(k,v.items[k])}}catch(e){}$('save').textContent='Saved in this browser only';go();return}
+  let a=false,b=false;const lost=()=>{clearTimeout(slow);$('save').textContent='Lost the connection to your saved list. Reload the page.'};
+  const both=()=>{if(a&&b&&!ready){clearTimeout(slow);$('save').textContent='Saved';go()}};
+  const free=p=>!pend[p]?.n;
+  db.doc('meta/main').onSnapshot(s=>{if(free('meta/main')&&s.exists){const v=s.data();S.meta={title:str(v.title),date:str(v.date)};showMeta()}if(!s.metadata?.fromCache||s.exists)a=true;both()},lost);
+  db.collection('items').onSnapshot(s=>{const next={},was=JSON.stringify(order());for(const d of s.docs)next[d.id]=fix(d.id,d.data());
+    for(const k of new Set([...Object.keys(next),...Object.keys(S.items)]))if(free('items/'+k)){if(next[k])S.items[k]=next[k];else delete S.items[k]}
+    if(!s.metadata?.fromCache||s.docs.length)b=true;const had=ready;both();
+    if(had&&JSON.stringify(order())!==was){if($('list').contains(document.activeElement))stale=true;else render()}},lost)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({draft,open:[...open]}));
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
