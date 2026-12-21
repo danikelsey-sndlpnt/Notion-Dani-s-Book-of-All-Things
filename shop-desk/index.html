@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sookie's Shop Desk</title>
-<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Tracks elf kit orders by person: picked up, mailed, delivered or refunded, with tracking numbers, notes and matching emails. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
+<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Tracks elf kit orders by person: picked up, mailed, delivered or refunded, with tracking numbers, notes and matching emails. Packing checklists for big orders print with tick boxes. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
@@ -123,6 +123,15 @@ section[data-view]{display:none}section[data-view].on{display:block}
 .msgs .mail a{color:var(--berry);font-weight:600}
 .msgs form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .tag.mail{background:#dfe9ff;color:#1e3f8a}.tag.pick{background:var(--okbg);color:var(--ok)}
+.pack{border:2px solid var(--berry);margin-bottom:22px}
+.pack .head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pack .prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 4px}.pack .prog i{display:block;height:100%;background:var(--ok)}
+.pack .it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pack .it input[type=checkbox]{width:26px;height:26px;min-height:0;accent-color:var(--ok)}
+.pack .it.done span.t{text-decoration:line-through;color:var(--ink2)}
+.pack .it.extra span.t{font-style:italic}
+.pack .it button{min-height:36px;padding:2px 10px}
+.pack form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
 .addp{display:none;margin-bottom:16px}.addp.on{display:grid}
 .ev .row button{min-height:34px;padding:2px 10px;font-size:13px}
 @media(prefers-reduced-motion:no-preference){nav a,button{transition:background .15s,color .15s}}
@@ -155,6 +164,7 @@ section[data-view]{display:none}section[data-view].on{display:block}
 <section data-view="orders">
  <div id="oErr"></div>
  <p class="status" id="oStatus">Loading your open orders from Square…</p>
+ <div id="packs"></div>
  <div class="bar">
   <input type="search" id="oSearch" placeholder="Search name, item or order #" aria-label="Search orders">
   <label class="chip"><input type="checkbox" id="oUnpaid"> Show unpaid</label>
@@ -363,7 +373,7 @@ function renderOrders(){
    <div class="items">${o.lines.map(l=>esc(l.q+'× '+l.name+(l.v?' ('+l.v+')':''))).join(' · ')}</div>
    <div class="meta"><span>${esc(new Date(o.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</span><span>#${esc(o.ref)}</span><span>${o.type==='SHIPMENT'?'Ship':o.type==='PICKUP'?'Pickup':'In shop'}</span><span>${esc(o.src)}</span></div></div>
   <div style="text-align:right"><div class="num" style="font-weight:700">${money(o.total)}</div>${o.paid?'':'<span class="tag unpaid">Unpaid</span>'}${st==='Done'?'<span class="tag done">Done</span>':''}</div>
-  <div class="stages">${STAGES.map(s=>`<button data-stage="${s}" aria-pressed="${s===st}">${s}</button>`).join('')}<button class="ghost" data-todo>+ To-do</button></div></div>`}).join(''):'<div class="empty">Nothing waiting. Nice.</div>';
+  <div class="stages">${STAGES.map(s=>`<button data-stage="${s}" aria-pressed="${s===st}">${s}</button>`).join('')}<button class="ghost" data-todo>+ To-do</button><button class="ghost" data-pack>Packing list</button></div></div>`}).join(''):'<div class="empty">Nothing waiting. Nice.</div>';
  const q=$('oSearch').value.trim().toLowerCase();const ev={};
  orders.filter(o=>o.type==='EVENT'&&o.paid).forEach(o=>o.lines.forEach(l=>{if(q&&!l.name.toLowerCase().includes(q))return;(ev[l.name]??={seats:0,orders:0,last:o.date}).seats+=l.q;ev[l.name].orders++;if(o.date>ev[l.name].last)ev[l.name].last=o.date}));
  const evs=Object.entries(ev).filter(([n])=>$('oDone').checked||!doneEv[evKey(n)]).sort((a,b)=>b[1].last.localeCompare(a[1].last));const max=Math.max(1,...evs.map(e=>e[1].seats));
@@ -383,6 +393,7 @@ $('oRefresh').addEventListener('click',()=>mcp?loadOrders():null);
 $('oList').addEventListener('click',async e=>{const row=e.target.closest('.order');if(!row)return;const id=row.dataset.id;const o=orders.find(x=>x.id===id);
  const b=e.target.closest('[data-stage]');
  if(b){stages[id]=b.dataset.stage;renderOrders();if(db)try{await db.doc('stages/'+id).set({stage:b.dataset.stage,at:Date.now()})}catch(err){$('oStatus').textContent='Stage not saved: '+(err.message||err)}}
+ if(e.target.closest('[data-pack]')&&o){startPack(o);return}
  if(e.target.closest('[data-todo]')&&o){await addTodo((o.type==='SHIPMENT'?'Ship ':'Get ready: ')+o.lines.map(l=>l.name).join(', ')+(o.who?' for '+o.who:'')+' (#'+o.ref+')','Orders','');e.target.closest('[data-todo]').textContent='Added ✓'}
 });
 function renderFlow(){const pool=orders.filter(o=>o.type!=='EVENT'&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED');
@@ -468,6 +479,32 @@ async function loadExisting(){try{const p=await sqRead('catalog','searchItems',{
  catch(e){$('kExisting').textContent='Couldn\'t check: '+(e.message||e)}}
 
 
+
+/* ---------- packing lists ---------- */
+let packs={};
+function renderPacks(){const list=Object.values(packs).filter(p=>$('oDone').checked||!p.done).sort((a,b)=>(b.created||0)-(a.created||0));
+ $('packs').innerHTML=list.map(p=>{const its=p.items||[];const n=its.filter(i=>i.done).length;
+  return`<div class="card pack" data-pid="${esc(p.id)}">
+  <div class="head"><div><h2>Packing: ${esc(p.name)}</h2><div class="small muted">#${esc(p.ref||'')} · ${its.filter(i=>!i.extra).reduce((a,i)=>a+(i.q||1),0)} canvases & items · ${money(p.total||0)}${p.paid?'':' · <span class="late">not paid yet</span>'}${p.done?' · <span class="ok">packed</span>':''}</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-pprint>Print</button><button class="main" data-pdone>${p.done?'Reopen':'All packed'}</button></div></div>
+  <div class="prog"><i style="width:${its.length?n/its.length*100:0}%"></i></div><div class="small muted">${n} of ${its.length} packed</div>
+  ${its.map((i,k)=>`<div class="it${i.done?' done':''}${i.extra?' extra':''}" data-k="${k}"><input type="checkbox" ${i.done?'checked':''} aria-label="Packed"><span class="t">${esc(i.t)}</span><span class="num muted">${i.q>1?'×'+i.q:''}</span>${i.extra?'<button class="ghost" data-pdel aria-label="Remove">✕</button>':'<span></span>'}</div>`).join('')}
+  <form data-padd><input id="pa_${esc(p.id)}" placeholder="Add something to pack (thread, needles, note card…)" aria-label="Add to packing list"><button type="submit">Add</button></form>
+ </div>`}).join('')}
+async function savePack(p){packs[p.id]=p;renderPacks();if(!db){$('oStatus').textContent='Saving is off in this view.';return}try{await db.doc('packs/'+p.id).set(p)}catch(e){$('oStatus').textContent='Packing list not saved: '+(e.message||e)}}
+function startPack(o){const id=safeId('p_'+o.id);if(packs[id]){packs[id].done=false;savePack(packs[id])}else savePack({id,orderId:o.id,name:o.who||('Order #'+o.ref),ref:o.ref,total:o.total,paid:o.paid,created:Date.now(),done:false,items:o.lines.map(l=>({t:l.name+(l.v?' ('+l.v+')':''),q:l.q,done:false}))});scrollTo({top:$('packs').offsetTop-20,behavior:'smooth'})}
+$('packs').addEventListener('click',e=>{const c=e.target.closest('.pack');if(!c)return;const p=JSON.parse(JSON.stringify(packs[c.dataset.pid]||null));if(!p)return;
+ const row=e.target.closest('[data-k]');
+ if(row&&e.target.matches('input[type=checkbox]')){p.items[+row.dataset.k].done=e.target.checked;savePack(p)}
+ if(row&&e.target.closest('[data-pdel]')){p.items.splice(+row.dataset.k,1);savePack(p)}
+ if(e.target.closest('[data-pdone]')){p.done=!p.done;savePack(p)}
+ if(e.target.closest('[data-pprint]'))makePdf('Packing list: '+p.name,'#'+(p.ref||'')+' · '+money(p.total||0)+(p.paid?'':' · not paid yet')+' · '+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric'}),
+  [{head:'Items ('+p.items.filter(i=>!i.extra).reduce((a,i)=>a+(i.q||1),0)+')',items:p.items.filter(i=>!i.extra).map(i=>(i.q>1?i.q+' x ':'')+i.t+(i.done?'   (packed)':''))},{head:'Also pack',items:p.items.filter(i=>i.extra).map(i=>i.t+(i.done?'   (packed)':''))}].filter(g=>g.items.length),
+  'packing-'+safeId(p.name)+'.pdf',$('oStatus'))});
+$('packs').addEventListener('submit',e=>{const f=e.target.closest('[data-padd]');if(!f)return;e.preventDefault();const c=f.closest('.pack');const t=f.querySelector('input').value.trim();if(!t)return;
+ const p=JSON.parse(JSON.stringify(packs[c.dataset.pid]));p.items.push({t,q:1,done:false,extra:true});savePack(p)});
+$('oDone').addEventListener('change',renderPacks);
+
 /* ---------- elf tracker ---------- */
 const KITS=['Elf','Elf Boy'];const XST=['Waiting','Picked up','Mailed','Delivered','Refunded'];
 let elfAuto=[],elfSaved={},elfKit='Elf',openMsgs={},mailCache={};
@@ -543,7 +580,8 @@ function renderElf(){
 async function saveElf(id,patch){const cur={...(elfSaved[id]||{}),...patch};elfSaved[id]=cur;renderElf();if(!db){$('xStatus').textContent='Saving is off in this view.';return}
  try{await db.doc('elf/'+id).set(cur)}catch(e){$('xStatus').textContent='Not saved: '+(e.message||e)}}
 async function loadMail(email){if(!mcp||!goodEmail(email)||mailCache[email])return;
- try{const r=await mcp.callTool('Gmail','search_threads',{query:'from:'+email+' OR to:'+email,pageSize:8,view:'THREAD_VIEW_SUMMARY'});const p=payloadOf(r)||{};
+ try{const nm=(elfRows().find(x=>x.email===email)?.name||'').replace(/[^A-Za-z' -]/g,'').trim();
+  const r=await mcp.callTool('Gmail','search_threads',{query:'from:'+email+' OR to:'+email+(nm.includes(' ')?' OR (from:messenger@messaging.squareup.com "'+nm+'")':''),pageSize:8,view:'THREAD_VIEW_SUMMARY'});const p=payloadOf(r)||{};
   const th=p.threads||[];mailCache[email]=th.length?'<div class="small" style="font-weight:600">Emails in Gmail</div>'+th.map(t=>{const m=(t.messages||[])[0]||{};const u=/^https:\/\/mail\.google\.com\//.test(t.viewUrl||'')?t.viewUrl:'';
    return`<div class="mail">${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(decode(m.subject)||'(no subject)')}</a>`:esc(decode(m.subject))} <span class="muted">· ${esc(shortDay(Date.parse(m.date)))}${t.messageCount>1?' · '+t.messageCount+' messages':''}</span><div class="muted">${esc(decode(m.snippet).slice(0,160))}</div></div>`}).join(''):'<div class="small muted">No emails with this address in Gmail.</div>';
  }catch(e){mailCache[email]='<div class="small muted">Couldn\'t check Gmail: '+esc(e.message||e)+'</div>'}renderElf()}
@@ -579,6 +617,7 @@ renderTodos();routine.steps=DEFAULT_STEPS.slice();renderRoutine();
  if(!db){$('tStatus').textContent='Saving is off in this view, so changes last only until you close the page.';return}
  const timer=setTimeout(()=>{$('tStatus').textContent='Still loading your saved list…'},10000);
  db.collection('todos').onSnapshot(s=>{clearTimeout(timer);$('tStatus').textContent='';todos=s.docs.map(d=>({...d.data()}));renderTodos()},e=>{clearTimeout(timer);$('tStatus').textContent='Couldn\'t load saved to-dos: '+(e.message||e)});
+ db.collection('packs').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=JSON.parse(JSON.stringify(d.data())));packs=m;renderPacks()},()=>{});
  db.collection('events').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data().at||1);doneEv=m;if(orders.length)renderOrders()},()=>{});
  db.collection('elf').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=JSON.parse(JSON.stringify(d.data())));elfSaved=m;renderElf()},()=>{});
  db.collection('stages').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data().stage);stages=m;if(orders.length)renderOrders();else renderFlow()},()=>{});
