@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sookie's Shop Desk</title>
-<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Tracks elf kit orders by person: picked up, mailed, delivered or refunded, with tracking numbers, notes and matching emails. Packing checklists for big orders print with tick boxes. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
+<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Tracks elf kit orders by person: picked up, mailed, delivered or refunded, with tracking numbers, notes and matching emails. A messages tab lists Square texts, missed calls and contact forms by person, flags who still needs a reply, and lets you mark them answered. Packing checklists for big orders print with tick boxes. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
@@ -132,6 +132,16 @@ section[data-view]{display:none}section[data-view].on{display:block}
 .pack .it.extra span.t{font-style:italic}
 .pack .it button{min-height:36px;padding:2px 10px}
 .pack form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.msg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:16px 0;border-top:1px solid var(--line)}
+.msg:first-child{border-top:0}
+.msg .who{font-weight:700;font-size:17px}
+.msg .txt{font-size:16px;margin:2px 0}
+.msg .when{font-size:14px;color:var(--ink2);text-align:right;white-space:nowrap}
+.msg .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.msg .acts button,.msg .acts a{min-height:38px;padding:4px 12px;font-size:14px}
+.msg .acts a{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;color:var(--berry);font-weight:600;text-decoration:none}
+.msg .older{font-size:14px;color:var(--ink2);border-left:3px solid var(--line);padding-left:10px;margin-top:4px}
+.tag.ask{background:var(--berry);color:#fff}.tag.call{background:var(--warnbg);color:var(--warn)}
 .addp{display:none;margin-bottom:16px}.addp.on{display:grid}
 .ev .row button{min-height:34px;padding:2px 10px;font-size:13px}
 @media(prefers-reduced-motion:no-preference){nav a,button{transition:background .15s,color .15s}}
@@ -152,6 +162,7 @@ section[data-view]{display:none}section[data-view].on{display:block}
   </div>
   <nav id="nav">
    <a href="#orders">Orders</a>
+   <a href="#messages" id="navMsg">Messages</a>
    <a href="#elf">Elf tracker</a>
    <a href="#todo">To-do list</a>
    <a href="#elf-kit">Elf kit item</a>
@@ -184,6 +195,20 @@ section[data-view]{display:none}section[data-view].on{display:block}
    <div id="eList"></div>
   </div>
  </div>
+</section>
+
+<section data-view="messages">
+ <div id="mErr"></div>
+ <p class="status" id="mStatus">Loading Square messages from Gmail…</p>
+ <div class="bar">
+  <div class="lists" id="mFilter"></div>
+  <span style="flex:1"></span>
+  <input type="search" id="mSearch" placeholder="Search name, number or words" aria-label="Search messages" style="flex:0 1 260px">
+  <button id="mRefresh">Refresh</button>
+  <button id="mPrint">Print list</button>
+ </div>
+ <div class="card"><div id="mList"><div class="empty">Loading…</div></div></div>
+ <p class="small muted">From Square texts, missed calls and website contact forms that Square emails you, last 30 days. Your replies don't show here, so mark each person when you've answered; they come back if they write again. Replying to the email in Gmail sends your answer through Square.</p>
 </section>
 
 <section data-view="elf">
@@ -325,7 +350,7 @@ let doneEv={},orders=[],stages={},todos=[],routine={steps:[],ticks:{}},db=null,m
 const DEFAULT_STEPS=['Open Orders tab and pull anything New','Check email and Square messages','Text customers whose orders are Ready','Mark handed-off orders complete in Square','Restock the wall from today\'s sales','Look at tomorrow\'s classes and seat counts','Add anything left over to the to-do list'];
 
 /* ---------- views ---------- */
-const views=['orders','elf','todo','elf-kit','system'];
+const views=['orders','messages','elf','todo','elf-kit','system'];
 function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'orders';
  document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===v));
  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
@@ -505,6 +530,60 @@ $('packs').addEventListener('submit',e=>{const f=e.target.closest('[data-padd]')
  const p=JSON.parse(JSON.stringify(packs[c.dataset.pid]));p.items.push({t,q:1,done:false,extra:true});savePack(p)});
 $('oDone').addEventListener('change',renderPacks);
 
+
+/* ---------- square messages ---------- */
+let msgThreads=[],msgSaved={},mFilter='Needs reply';
+const OKRX=/^(ok(ay)?|thank|thanks|great|appreciate|perfect|sounds good|no worries|see you|got it|awesome|will do|yes thank|ps\b)/i;
+function parseMsg(t){const m=(t.messages||[])[0]||{};const subj=decode(m.subject);const sn=decode(m.snippet);const at=Date.parse(m.date)||0;
+ if(/^Order #|^Receipt|placed at/i.test(subj))return null;
+ let who='',kind='text',text='';let x;
+ if((x=subj.match(/^Missed call from (.+)$/))){who=x[1];kind='call';text='Missed call'}
+ else if((x=subj.match(/^(.+?) sent you a message$/))){who=x[1];text=(sn.match(/sent you a message \S+ (.*?)(?: (?:SMS|Email|Call|Message) to Sookie|$)/)||[])[1]||sn}
+ else if((x=subj.match(/^New Form Entry from (.+?):/))){kind='form';const nm=(sn.match(/Full name (.+?) Email/)||[])[1];who=nm||x[1];text='Website form: '+((sn.match(/Message (.*)$/)||[])[1]||sn)}
+ else return null;
+ const phone=(who.match(/^\(\d{3}\) \d{3}-\d{4}$/)||sn.match(/\(\d{3}\) \d{3}-\d{4}/)||[])[0]||'';
+ const url=/^https:\/\/mail\.google\.com\//.test(m.viewUrl||t.viewUrl||'')?(m.viewUrl||t.viewUrl):'';
+ return{who:who.trim(),kind,text:text.trim(),at,phone,url,unread:(m.labelIds||[]).includes('UNREAD'),count:t.messageCount||1}}
+async function loadMsgs(){$('mErr').innerHTML='';$('mStatus').textContent='Loading Square messages from Gmail…';
+ try{let all=[],tok,page=0;
+  do{const a={query:'from:messenger@messaging.squareup.com newer_than:30d',pageSize:50,view:'THREAD_VIEW_SUMMARY'};if(tok)a.pageToken=tok;
+   const r=await mcp.callTool('Gmail','search_threads',a);const p=payloadOf(r)||{};all=all.concat(p.threads||[]);tok=p.nextPageToken;page++}while(tok&&page<6);
+  msgThreads=all.map(parseMsg).filter(Boolean);
+  $('mStatus').textContent=msgThreads.length+' texts, calls and forms in the last 30 days · updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+ }catch(e){$('mErr').innerHTML='<div class="err">Couldn\'t load messages: '+esc(e.message||e)+'. Check that Gmail is connected, then press Refresh.</div>';$('mStatus').textContent=''}
+ renderMsgs()}
+function msgPeople(){const by={};for(const m of msgThreads){const k=safeId(m.who||'unknown');(by[k]??={id:k,who:m.who,items:[]}).items.push(m)}
+ return Object.values(by).map(p=>{p.items.sort((a,b)=>b.at-a.at);const last=p.items[0];const sv=msgSaved[p.id]||{};
+  const asks=p.items.filter(i=>i.at>(sv.at||0));const needs=asks.some(i=>i.kind==='call'||i.kind==='form'||/\?/.test(i.text))||(asks.length&&!OKRX.test(last.text));
+  const state=sv.at&&sv.at>=last.at?sv.state:(needs?'Needs reply':'Probably fine');
+  return{...p,last,state,phone:p.items.find(i=>i.phone)?.phone||'',unread:p.items.some(i=>i.unread),newer:asks}}).sort((a,b)=>b.last.at-a.last.at)}
+function ago(ms){const h=(Date.now()-ms)/36e5;return h<1?Math.max(1,Math.round(h*60))+' min ago':h<24?Math.round(h)+' hr ago':new Date(ms).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+function renderMsgs(){const ppl=msgPeople();const groups=['Needs reply','Probably fine','Replied','Not needed','All'];
+ const cnt=g=>g==='All'?ppl.length:ppl.filter(p=>p.state===g).length;
+ $('mFilter').innerHTML=groups.map(g=>`<button data-mf="${g}" aria-pressed="${g===mFilter}">${g} · ${cnt(g)}</button>`).join('');
+ const n=cnt('Needs reply');$('navMsg').textContent=n?'Messages ('+n+')':'Messages';
+ const q=$('mSearch').value.trim().toLowerCase();
+ const list=ppl.filter(p=>mFilter==='All'||p.state===mFilter).filter(p=>!q||(p.who+' '+p.phone+' '+p.items.map(i=>i.text).join(' ')).toLowerCase().includes(q));
+ $('mList').innerHTML=list.length?list.map(p=>{const l=p.last;const shown=(p.newer.length?p.newer:[l]).slice(0,4);
+  return`<div class="msg" data-mid="${esc(p.id)}">
+  <div><div class="who">${esc(p.who)} ${p.state==='Needs reply'?(shown.some(i=>i.kind==='call')&&!shown.some(i=>i.kind!=='call')?'<span class="tag call">Missed call</span>':'<span class="tag ask">Needs reply</span>'):p.state==='Replied'?'<span class="tag done">Replied</span>':p.state==='Not needed'?'<span class="tag">Not needed</span>':''}</div>
+   ${p.phone&&p.phone!==p.who?`<div class="small muted">${esc(p.phone)}</div>`:''}
+   <div class="txt">${esc(l.text)}</div>
+   ${shown.slice(1).map(i=>`<div class="older">${esc(ago(i.at))}: ${esc(i.text)}</div>`).join('')}</div>
+  <div class="when">${esc(ago(l.at))}${p.unread?'<br><span class="small">unread</span>':''}</div>
+  <div class="acts"><button data-ms="Replied">Replied</button><button data-ms="Not needed">No reply needed</button><button data-mt>+ To-do</button>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">Open in Gmail</a>`:''}${p.state==='Replied'||p.state==='Not needed'?'<button class="ghost" data-mu>Undo</button>':''}</div>
+ </div>`}).join(''):'<div class="empty">'+(mFilter==='Needs reply'?'Nobody waiting on you. 🎉':'Nothing here.')+'</div>'}
+async function saveMsg(id,data){if(data)msgSaved[id]=data;else delete msgSaved[id];renderMsgs();if(!db)return;try{data?await db.doc('msgs/'+id).set(data):await db.doc('msgs/'+id).delete()}catch(e){$('mStatus').textContent='Not saved: '+(e.message||e)}}
+$('mFilter').addEventListener('click',e=>{const b=e.target.closest('[data-mf]');if(b){mFilter=b.dataset.mf;renderMsgs()}});
+$('mSearch').addEventListener('input',renderMsgs);$('mRefresh').addEventListener('click',()=>mcp&&loadMsgs());
+$('mList').addEventListener('click',async e=>{const row=e.target.closest('[data-mid]');if(!row)return;const p=msgPeople().find(x=>x.id===row.dataset.mid);if(!p)return;
+ const b=e.target.closest('[data-ms]');if(b)saveMsg(p.id,{state:b.dataset.ms,at:p.last.at,who:p.who,on:Date.now()});
+ if(e.target.closest('[data-mu]'))saveMsg(p.id,null);
+ if(e.target.closest('[data-mt]')){await addTodo('Reply to '+p.who+(p.phone&&p.phone!==p.who?' ('+p.phone+')':'')+': '+p.last.text.slice(0,80),'Shop','');e.target.closest('[data-mt]').textContent='Added ✓'}});
+$('mPrint').addEventListener('click',()=>{const ppl=msgPeople().filter(p=>p.state==='Needs reply');
+ makePdf('Messages to answer',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+ppl.length+' people',
+  [{items:ppl.map(p=>p.who+(p.phone&&p.phone!==p.who?' '+p.phone:'')+' - '+ago(p.last.at)+': '+p.last.text.slice(0,140))}],'messages-'+localDay()+'.pdf',$('mStatus'))});
+
 /* ---------- elf tracker ---------- */
 const KITS=['Elf','Elf Boy'];const XST=['Waiting','Picked up','Mailed','Delivered','Refunded'];
 let elfAuto=[],elfSaved={},elfKit='Elf',openMsgs={},mailCache={};
@@ -610,13 +689,14 @@ renderElf();
 renderTodos();routine.steps=DEFAULT_STEPS.slice();renderRoutine();
 (async()=>{
  mcp=await claude.use('mcp');
- if(mcp){loadOrders();loadExisting();loadElf()}else{$('oStatus').textContent='';$('oErr').innerHTML='<div class="err">Square isn\'t connected in this view, so orders can\'t load. Open this page in Claude with your Square connector on.</div>';$('kExisting').textContent='Square isn\'t connected here.';$('xStatus').textContent='';$('xErr').innerHTML='<div class="err">Square and Gmail aren\'t connected in this view, so elf orders can\'t load. You can still add people by hand.</div>';renderElf()}
+ if(mcp){loadOrders();loadExisting();loadElf();loadMsgs()}else{$('oStatus').textContent='';$('oErr').innerHTML='<div class="err">Square isn\'t connected in this view, so orders can\'t load. Open this page in Claude with your Square connector on.</div>';$('kExisting').textContent='Square isn\'t connected here.';$('xStatus').textContent='';$('xErr').innerHTML='<div class="err">Square and Gmail aren\'t connected in this view, so elf orders can\'t load. You can still add people by hand.</div>';renderElf()}
 })();
 (async()=>{
  db=await claude.use('db');
  if(!db){$('tStatus').textContent='Saving is off in this view, so changes last only until you close the page.';return}
  const timer=setTimeout(()=>{$('tStatus').textContent='Still loading your saved list…'},10000);
  db.collection('todos').onSnapshot(s=>{clearTimeout(timer);$('tStatus').textContent='';todos=s.docs.map(d=>({...d.data()}));renderTodos()},e=>{clearTimeout(timer);$('tStatus').textContent='Couldn\'t load saved to-dos: '+(e.message||e)});
+ db.collection('msgs').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]={...d.data()});msgSaved=m;renderMsgs()},()=>{});
  db.collection('packs').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=JSON.parse(JSON.stringify(d.data())));packs=m;renderPacks()},()=>{});
  db.collection('events').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data().at||1);doneEv=m;if(orders.length)renderOrders()},()=>{});
  db.collection('elf').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=JSON.parse(JSON.stringify(d.data())));elfSaved=m;renderElf()},()=>{});
