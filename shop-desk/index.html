@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sookie's Shop Desk</title>
-<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. Tracks elf kit orders by person: picked up, mailed, delivered or refunded, with tracking numbers, notes and matching emails. A messages tab lists Square texts, missed calls and contact forms by person, flags who still needs a reply, and lets you mark them answered. Packing checklists for big orders print with tick boxes. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, and a form that creates a new kit item in the Square catalog. Like an order board plus a task list for a small retail shop.">
+<meta name="claude:search" content="A shop desk for a needlepoint store: live open orders from Square sorted into pickups, shipments and class or event tickets, with a stage tracker for each order. A Son of a Nutcracker movie-night check-off list marks who has their kit, who was refunded, and whether it goes by pickup, mail or courier, and prints with tick boxes. A messages tab lists Square texts, missed calls and contact forms by person, flags who still needs a reply, and lets you mark them answered. Packing checklists for big orders print with tick boxes. Includes a to-do list you can add to, check off and print as a PDF, a daily open-and-close routine, . Like an order board plus a task list for a small retail shop.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap">
@@ -142,6 +142,19 @@ section[data-view]{display:none}section[data-view].on{display:block}
 .msg .acts a{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;color:var(--berry);font-weight:600;text-decoration:none}
 .msg .older{font-size:14px;color:var(--ink2);border-left:3px solid var(--line);padding-left:10px;margin-top:4px}
 .tag.ask{background:var(--berry);color:#fff}.tag.call{background:var(--warnbg);color:var(--warn)}
+.ckhead,.ckrow{display:grid;grid-template-columns:64px 64px minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.ckhead{font-size:13px;font-weight:600;color:var(--ink2);padding-bottom:6px;border-bottom:2px solid var(--line)}
+.ckhead span:nth-child(4){grid-column:4/6}
+.ck{display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--ink2);cursor:pointer;min-height:44px;align-content:center}
+.ck input{width:28px;height:28px;min-height:0;margin:0;accent-color:var(--ok)}
+.ck.rf input{accent-color:var(--warn)}
+.nm b{font-size:17px}.nm .line{font-size:13px}
+.how{display:flex;gap:4px}
+.how button{min-height:40px;padding:4px 10px;font-size:14px;border-color:var(--line);color:var(--ink2)}
+.how button[aria-pressed=true]{background:var(--berry);border-color:var(--berry);color:#fff}
+.person.given .nm b{text-decoration:line-through;color:var(--ink2)}
+.person.refunded{background:var(--warnbg);margin-inline:-18px;padding-inline:18px}
+@media(max-width:700px){.ckhead{display:none}.ckrow{grid-template-columns:56px 56px minmax(0,1fr)}.ckrow .how{grid-column:1/-1}.ckrow [data-more]{grid-column:1/-1;justify-self:start}}
 .addp{display:none;margin-bottom:16px}.addp.on{display:grid}
 .ev .row button{min-height:34px;padding:2px 10px;font-size:13px}
 @media(prefers-reduced-motion:no-preference){nav a,button{transition:background .15s,color .15s}}
@@ -155,7 +168,7 @@ section[data-view]{display:none}section[data-view].on{display:block}
    <p>Every open Square order, what to do next, and your daily routine in one place.</p>
   </div>
   <div class="stats" id="stats">
-   <div class="stat"><b id="sHand">–</b><span>orders to hand off</span></div>
+   <div class="stat"><b id="sHand">–</b><span>to ship or pick up</span></div>
    <div class="stat"><b id="sTix">–</b><span>seats for classes not done yet</span></div>
    <div class="stat"><b id="sTodo">–</b><span>to-dos left</span></div>
    <div class="stat"><b id="sMoney">–</b><span>paid, still open</span></div>
@@ -163,9 +176,8 @@ section[data-view]{display:none}section[data-view].on{display:block}
   <nav id="nav">
    <a href="#orders">Orders</a>
    <a href="#messages" id="navMsg">Messages</a>
-   <a href="#elf">Elf tracker</a>
+   <a href="#elf">Nutcracker list</a>
    <a href="#todo">To-do list</a>
-   <a href="#elf-kit">Elf kit item</a>
    <a href="#system">My system</a>
   </nav>
  </div>
@@ -184,10 +196,12 @@ section[data-view]{display:none}section[data-view].on{display:block}
   <button id="oPrint">Print pull list</button>
  </div>
  <div class="cols">
-  <div class="card">
-   <h2>To hand off</h2>
-   <p class="small muted">Pickups and shipments. Tap a stage as you go; it saves here and doesn't change Square.</p>
-   <div id="oList"></div>
+  <div style="display:grid;gap:22px;align-content:start">
+   <div class="card"><h2>To ship <span class="num muted" id="nShip"></span></h2><div id="oShip" data-olist></div></div>
+   <div class="card"><h2>For pickup <span class="num muted" id="nPick"></span></h2><div id="oPick" data-olist></div></div>
+   <details class="card"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><h3>Other open orders <span class="num muted" id="nOther"></span></h3></summary>
+    <p class="small muted">Paid orders with no pickup or shipping set, mostly payment links. Mark them Done once they're handled.</p><div id="oOther" data-olist></div></details>
+   <p class="small muted" style="margin:0">Stages save here and don't change Square.</p>
   </div>
   <div class="card">
    <h2>Classes &amp; events</h2>
@@ -213,27 +227,28 @@ section[data-view]{display:none}section[data-view].on{display:block}
 
 <section data-view="elf">
  <div id="xErr"></div>
- <p class="status" id="xStatus">Loading elf orders from Square and your Jotform emails…</p>
+ <p class="status" id="xStatus">Loading the Son of a Nutcracker list from Square and your Jotform emails…</p>
  <div class="kits" id="xKits"></div>
  <div class="xstats" id="xStats"></div>
  <div class="bar">
-  <input type="search" id="xSearch" placeholder="Search name, email or phone" aria-label="Search elf orders">
-  <select id="xShow" aria-label="Show" style="width:auto"><option value="owed">Still owed a kit</option><option value="all">Everyone</option><option value="mail">To mail</option><option value="pick">For pickup</option><option value="done">Finished</option><option value="refund">Refunded</option></select>
+  <input type="search" id="xSearch" placeholder="Search name, email or phone" aria-label="Search the list">
+  <select id="xShow" aria-label="Show" style="width:auto"><option value="owed">Still to give</option><option value="all">Everyone</option><option value="given">Given</option><option value="refund">Refunds</option><option value="pick">Pickup</option><option value="mail">Mail</option><option value="courier">Courier</option><option value="none">How not set</option></select>
   <button id="xAddBtn">+ Add person</button>
   <button id="xRefresh">Refresh</button>
-  <button id="xPrint">Print list</button>
+  <button class="main" id="xPrint">Print check-off list</button>
  </div>
  <form class="card form addp" id="xAdd">
   <label>Name<input id="aName" required></label>
   <label>Email<input id="aEmail" type="email"></label>
   <label>Phone<input id="aPhone" type="tel"></label>
-  <label>Kit<select id="aKit"><option>Elf</option><option>Elf Boy</option></select></label>
-  <label>How<select id="aHow"><option value="pick">Store pickup</option><option value="mail">Mail</option></select></label>
-  <label>Address (if mailing)<input id="aAddr"></label>
-  <div class="full"><button class="main" type="submit">Add to tracker</button> <button type="button" id="xAddCancel">Cancel</button></div>
+  <label>Seats / kits<input id="aQty" type="number" min="1" value="1"></label>
+  <label>List<select id="aKit"><option value="Elf">Son of a Nutcracker</option><option value="Elf Boy">Elf Boy</option></select></label>
+  <label>How<select id="aHow"><option value="pick">Pickup</option><option value="mail">Mail</option><option value="courier">Courier</option></select></label>
+  <label class="full">Address (if mailing or courier)<input id="aAddr"></label>
+  <div class="full"><button class="main" type="submit">Add to list</button> <button type="button" id="xAddCancel">Cancel</button></div>
  </form>
- <div class="card"><div id="xList"><div class="empty">Loading…</div></div></div>
- <p class="small muted">Names and contact details come from Square payments and the "Kitted Elf Canvas" Jotform emails in Gmail, matched by email address. Status, tracking numbers, refunds and notes save here. Refunds you make in Square show up on their own.</p>
+ <div class="card"><div class="ckhead" aria-hidden="true"><span>Given</span><span>Refund</span><span>Name</span><span>How they get it</span></div><div id="xList"><div class="empty">Loading…</div></div></div>
+ <p class="small muted">People come from Square orders (names from their payments) and the "Kitted Elf Canvas" Jotform emails, matched by email or name. Ticks save here and don't change Square. Refunds made in Square tick themselves.</p>
 </section>
 
 <section data-view="todo">
@@ -252,44 +267,6 @@ section[data-view]{display:none}section[data-view].on{display:block}
  </div>
  <p class="status" id="tStatus"></p>
  <div class="card"><div id="tItems"></div></div>
-</section>
-
-<section data-view="elf-kit">
- <div class="cols">
-  <div>
-   <h2>New elf kit for Square</h2>
-   <p class="muted">Filled in from your Christmas Elf - Boy canvas (18 mesh, 4×4 design) and the way your other kits are listed. Change anything, then create it.</p>
-   <form class="form" id="kForm">
-    <label class="full">Item name<input id="kName" value="Christmas Elf Kit - Boy" required></label>
-    <label>Price ($)<input id="kPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 85.00" required></label>
-    <label>SKU<input id="kSku"></label>
-    <label class="full">Description<textarea id="kDesc">18 Mesh
-Design Size: 4 x 4
-Canvas Size (For Your Stretcher Bars): 8 x 8 in
-Kit Includes: Canvas, Needle, Threader and Thread</textarea></label>
-    <fieldset class="full" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 14px">
-     <legend class="small" style="font-weight:600">Categories</legend>
-     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatCanvas" checked> Canvases</label>
-     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatXmas" checked> Christmas &amp; Winter</label>
-     <label class="chip" style="display:inline-flex"><input type="checkbox" id="kCatGift" checked> Gift Sets</label>
-    </fieldset>
-    <label class="chip full" style="display:inline-flex;width:max-content"><input type="checkbox" id="kTax" checked> Charge sales tax (8.25%)</label>
-    <div class="full"><button class="main" type="submit">Review before creating</button></div>
-   </form>
-  </div>
-  <div class="card">
-   <h3>After it's created</h3>
-   <p class="small">Square makes the item at both locations with inventory tracking on. Then, in Square:</p>
-   <ol class="small">
-    <li>Add the photo (the page can't upload pictures to Square).</li>
-    <li>Set how many kits you have on hand.</li>
-    <li>Check it shows on Square Online.</li>
-   </ol>
-   <p class="small" id="kResult"></p>
-   <h3 style="margin-top:18px">Elf things already in Square</h3>
-   <div id="kExisting" class="small muted">Looking…</div>
-  </div>
- </div>
 </section>
 
 <section data-view="system">
@@ -322,17 +299,6 @@ Kit Includes: Canvas, Needle, Threader and Thread</textarea></label>
 
 </div></main>
 
-<div class="dialog" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
- <div>
-  <h3 id="dlgT">Create this item in Square?</h3>
-  <div class="preview" id="dlgBody"></div>
-  <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-   <button id="dlgNo">Not yet</button>
-   <button class="main" id="dlgYes">Create in Square</button>
-  </div>
- </div>
-</div>
-
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -350,7 +316,7 @@ let doneEv={},orders=[],stages={},todos=[],routine={steps:[],ticks:{}},db=null,m
 const DEFAULT_STEPS=['Open Orders tab and pull anything New','Check email and Square messages','Text customers whose orders are Ready','Mark handed-off orders complete in Square','Restock the wall from today\'s sales','Look at tomorrow\'s classes and seat counts','Add anything left over to the to-do list'];
 
 /* ---------- views ---------- */
-const views=['orders','messages','elf','todo','elf-kit','system'];
+const views=['orders','messages','elf','todo','system'];
 function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'orders';
  document.querySelectorAll('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===v));
  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
@@ -392,18 +358,19 @@ function handOffs(){const q=$('oSearch').value.trim().toLowerCase();
   .filter(o=>$('oDone').checked||stageOf(o.id)!=='Done')
   .filter(o=>!q||(o.who+' '+o.ref+' '+o.lines.map(l=>l.name).join(' ')).toLowerCase().includes(q))}
 function renderOrders(){
- const list=handOffs();
- $('oList').innerHTML=list.length?list.map(o=>{const st=stageOf(o.id);return`<div class="order" data-id="${esc(o.id)}">
+ const list=handOffs();const row=o=>{const st=stageOf(o.id);return`<div class="order" data-id="${esc(o.id)}">
   <div><div class="who">${esc(o.who||'No name on order')}</div>
    <div class="items">${o.lines.map(l=>esc(l.q+'× '+l.name+(l.v?' ('+l.v+')':''))).join(' · ')}</div>
    <div class="meta"><span>${esc(new Date(o.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</span><span>#${esc(o.ref)}</span><span>${o.type==='SHIPMENT'?'Ship':o.type==='PICKUP'?'Pickup':'In shop'}</span><span>${esc(o.src)}</span></div></div>
   <div style="text-align:right"><div class="num" style="font-weight:700">${money(o.total)}</div>${o.paid?'':'<span class="tag unpaid">Unpaid</span>'}${st==='Done'?'<span class="tag done">Done</span>':''}</div>
-  <div class="stages">${STAGES.map(s=>`<button data-stage="${s}" aria-pressed="${s===st}">${s}</button>`).join('')}<button class="ghost" data-todo>+ To-do</button><button class="ghost" data-pack>Packing list</button></div></div>`}).join(''):'<div class="empty">Nothing waiting. Nice.</div>';
+  <div class="stages">${STAGES.map(s=>`<button data-stage="${s}" aria-pressed="${s===st}">${s}</button>`).join('')}<button class="ghost" data-todo>+ To-do</button><button class="ghost" data-pack>Packing list</button></div></div>`};
+ const grp=[['oShip','nShip',o=>o.type==='SHIPMENT','Nothing to ship.'],['oPick','nPick',o=>o.type==='PICKUP','No pickups waiting.'],['oOther','nOther',o=>o.type!=='SHIPMENT'&&o.type!=='PICKUP','Nothing else open.']];
+ for(const[el,n,f,none]of grp){const g=list.filter(f);$(el).innerHTML=g.length?g.map(row).join(''):'<div class="empty">'+none+'</div>';$(n).textContent=g.length?'· '+g.length:''}
  const q=$('oSearch').value.trim().toLowerCase();const ev={};
  orders.filter(o=>o.type==='EVENT'&&o.paid).forEach(o=>o.lines.forEach(l=>{if(q&&!l.name.toLowerCase().includes(q))return;(ev[l.name]??={seats:0,orders:0,last:o.date}).seats+=l.q;ev[l.name].orders++;if(o.date>ev[l.name].last)ev[l.name].last=o.date}));
  const evs=Object.entries(ev).filter(([n])=>$('oDone').checked||!doneEv[evKey(n)]).sort((a,b)=>b[1].last.localeCompare(a[1].last));const max=Math.max(1,...evs.map(e=>e[1].seats));
  $('eList').innerHTML=evs.length?evs.map(([n,e])=>{const d=!!doneEv[evKey(n)];return`<div class="ev" data-ev="${esc(n)}"><div class="row"><b>${esc(n)}${d?' <span class="tag done">Done</span>':''}</b><span style="display:flex;gap:8px;align-items:center;flex:none"><span class="num">${e.seats} seat${e.seats===1?'':'s'}</span><button data-evdone aria-pressed="${d}">${d?'Undo':'Done'}</button></span></div><div class="small muted">${e.orders} order${e.orders===1?'':'s'} · latest ${esc(new Date(e.last).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</div><div class="track"><i style="width:${e.seats/max*100}%"></i></div></div>`}).join(''):'<div class="empty">No classes or events left to finish.</div>';
- const waiting=orders.filter(o=>o.type!=='EVENT'&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED'&&stageOf(o.id)!=='Done');
+ const waiting=orders.filter(o=>(o.type==='SHIPMENT'||o.type==='PICKUP')&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED'&&stageOf(o.id)!=='Done');
  $('sHand').textContent=waiting.length;
  $('sTix').textContent=orders.filter(o=>o.type==='EVENT'&&o.paid).reduce((s,o)=>s+o.lines.filter(l=>!doneEv[evKey(l.name)]).reduce((a,l)=>a+l.q,0),0);
  $('sMoney').textContent=money(orders.filter(o=>o.paid).reduce((s,o)=>s+o.total,0)).replace(/\.\d\d$/,'');
@@ -415,12 +382,12 @@ $('eList').addEventListener('click',async e=>{const b=e.target.closest('[data-ev
  if(db)try{doneEv[k]?await db.doc('events/'+k).set({name:n,at:doneEv[k]}):await db.doc('events/'+k).delete()}catch(err){$('oStatus').textContent='Not saved: '+(err.message||err)}});
 $('oSearch').addEventListener('input',renderOrders);$('oUnpaid').addEventListener('change',renderOrders);$('oDone').addEventListener('change',renderOrders);
 $('oRefresh').addEventListener('click',()=>mcp?loadOrders():null);
-$('oList').addEventListener('click',async e=>{const row=e.target.closest('.order');if(!row)return;const id=row.dataset.id;const o=orders.find(x=>x.id===id);
+document.querySelectorAll('[data-olist]').forEach(el=>el.addEventListener('click',async e=>{const row=e.target.closest('.order');if(!row)return;const id=row.dataset.id;const o=orders.find(x=>x.id===id);
  const b=e.target.closest('[data-stage]');
  if(b){stages[id]=b.dataset.stage;renderOrders();if(db)try{await db.doc('stages/'+id).set({stage:b.dataset.stage,at:Date.now()})}catch(err){$('oStatus').textContent='Stage not saved: '+(err.message||err)}}
  if(e.target.closest('[data-pack]')&&o){startPack(o);return}
  if(e.target.closest('[data-todo]')&&o){await addTodo((o.type==='SHIPMENT'?'Ship ':'Get ready: ')+o.lines.map(l=>l.name).join(', ')+(o.who?' for '+o.who:'')+' (#'+o.ref+')','Orders','');e.target.closest('[data-todo]').textContent='Added ✓'}
-});
+}));
 function renderFlow(){const pool=orders.filter(o=>o.type!=='EVENT'&&o.paid&&o.fstate!=='COMPLETED'&&o.fstate!=='CANCELED');
  const help={New:'Paid in Square. Nothing done yet.',Pulled:'Canvas, threads and extras pulled and bagged.',Ready:'Customer told it\'s ready, or label made.',Done:'Picked up or shipped. Close it in Square.'};
  $('flow').innerHTML=STAGES.map(s=>`<div><span class="n num">${orders.length?pool.filter(o=>stageOf(o.id)===s).length:'–'}</span><b>${s}</b><span class="small muted">${help[s]}</span></div>`).join('')}
@@ -476,34 +443,6 @@ $('rItems').addEventListener('click',e=>{const row=e.target.closest('[data-i]');
  if(e.target.matches('input')){(routine.ticks[day]??={})[i]=e.target.checked;renderRoutine();saveRoutine()}
  if(e.target.closest('[data-del]')){routine.steps.splice(i,1);routine.ticks={};renderRoutine();saveRoutine()}});
 $('rForm').addEventListener('submit',e=>{e.preventDefault();const t=$('rText').value.trim();if(!t)return;routine.steps.push(t);$('rText').value='';renderRoutine();saveRoutine()});
-
-/* ---------- elf kit ---------- */
-$('kSku').value='E'+String(Math.floor(Math.random()*900000)+100000);
-let draft=null;
-$('kForm').addEventListener('submit',e=>{e.preventDefault();const price=Math.round(parseFloat($('kPrice').value)*100);if(!(price>0)){$('kPrice').focus();return}
- const cats=Object.keys(CATS).filter(k=>$(k).checked).map(k=>CATS[k]);
- const catNames={kCatCanvas:'Canvases',kCatXmas:'Christmas & Winter',kCatGift:'Gift Sets'};
- draft={name:$('kName').value.trim(),price,sku:$('kSku').value.trim(),desc:$('kDesc').value.trim(),cats,tax:$('kTax').checked};
- $('dlgBody').textContent='Name: '+draft.name+'\nPrice: '+money(price)+'\nSKU: '+(draft.sku||'none')+'\nCategories: '+(Object.keys(CATS).filter(k=>$(k).checked).map(k=>catNames[k]).join(', ')||'none')+'\nSales tax: '+(draft.tax?'yes, 8.25%':'no')+'\nInventory tracking: on\nWhere: all locations, visible online\n\n'+draft.desc;
- $('dlg').classList.add('on');$('dlgYes').disabled=!mcp;$('dlgYes').textContent=mcp?'Create in Square':'Square not connected';$('dlgYes').focus()});
-$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
-$('dlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').classList.remove('on')});
-$('dlgYes').addEventListener('click',async()=>{if(!draft||!mcp)return;$('dlgYes').disabled=true;$('dlgYes').textContent='Creating…';
- const obj={type:'ITEM',id:'#elfkit',present_at_all_locations:true,item_data:{name:draft.name,description:draft.desc,is_taxable:draft.tax,tax_ids:draft.tax?[TAX]:[],
-  categories:draft.cats.map(id=>({id})),reporting_category:draft.cats[0]?{id:draft.cats[0]}:undefined,product_type:'REGULAR',ecom_visibility:'VISIBLE',
-  variations:[{type:'ITEM_VARIATION',id:'#elfkitreg',present_at_all_locations:true,item_variation_data:{item_id:'#elfkit',name:'Regular',sku:draft.sku||undefined,pricing_type:'FIXED_PRICING',price_money:{amount:draft.price,currency:'USD'},track_inventory:true,sellable:true,stockable:true}}]}};
- try{const r=await mcp.callTool('Square','make_api_request',{service:'catalog',method:'batchInsertObjects',request:{idempotency_key:'elfkit-'+draft.sku+'-'+draft.price,batches:[{objects:[obj]}]},characterization:'catalog item create'});
-  const p=payloadOf(r);if(p?.errors||p?.error)throw new Error(typeof p.error==='string'?p.error:JSON.stringify(p.errors||p.error));
-  const made=(p?.objects||[]).find(o=>o.type==='ITEM');
-  $('kResult').innerHTML=made?'<span class="ok">Created in Square: '+esc(made.item_data?.name)+'.</span> Add its photo and stock count in Square next.':'Square answered, but didn\'t send the new item back. Check your item library before trying again.';
-  $('dlg').classList.remove('on');loadExisting();
- }catch(e){$('kResult').innerHTML='<span class="err" style="display:block">Not created: '+esc(e.message||e)+'</span>';$('dlg').classList.remove('on')}
- $('dlgYes').disabled=false;$('dlgYes').textContent='Create in Square'});
-async function loadExisting(){try{const p=await sqRead('catalog','searchItems',{text_filter:'elf'});const items=p.items||[];
- $('kExisting').innerHTML=items.length?items.map(i=>{const v=i.item_data?.variations?.[0]?.item_variation_data;return'<div>'+esc(i.item_data?.name)+(v?.price_money?' · '+money(v.price_money.amount):'')+(v?.sku?' · SKU '+esc(v.sku):'')+'</div>'}).join(''):'None yet.'}
- catch(e){$('kExisting').textContent='Couldn\'t check: '+(e.message||e)}}
-
-
 
 /* ---------- packing lists ---------- */
 let packs={};
@@ -585,16 +524,16 @@ $('mPrint').addEventListener('click',()=>{const ppl=msgPeople().filter(p=>p.stat
   [{items:ppl.map(p=>p.who+(p.phone&&p.phone!==p.who?' '+p.phone:'')+' - '+ago(p.last.at)+': '+p.last.text.slice(0,140))}],'messages-'+localDay()+'.pdf',$('mStatus'))});
 
 /* ---------- elf tracker ---------- */
-const KITS=['Elf','Elf Boy'];const XST=['Waiting','Picked up','Mailed','Delivered','Refunded'];
-let elfAuto=[],elfSaved={},elfKit='Elf',openMsgs={},mailCache={};
+const KITS=['Elf','Elf Boy'];
+let elfAuto=[],elfSaved={},elfKit='Elf',mailCache={};
 const kitOf=name=>/boy/i.test(name)?'Elf Boy':'Elf';
 const safeId=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,90);
 const decode=t=>new DOMParser().parseFromString('<p>'+String(t??'').replace(/</g,'&lt;')+'</p>','text/html').body.textContent;
 const goodEmail=e=>/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(e||'');
 async function pool(items,n,fn){const out=[];let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await fn(items[k])}catch{out[k]=null}}}));return out}
 async function loadElf(){
- $('xErr').innerHTML='';$('xStatus').textContent='Loading elf orders from Square…';const people={};const errs=[];
- const add=(key,p)=>{const cur=people[key];if(!cur){people[key]={...p,sources:[...p.sources]};return}
+ $('xErr').innerHTML='';$('xStatus').textContent='Loading the Nutcracker list from Square…';const people={};const errs=[];
+ const add=(key,p)=>{const cur=people[key];if(!cur){people[key]={...p,qty:p.qtyAdd||0,sources:[...p.sources]};return}
   for(const f of['name','email','phone','addr','how'])if(!cur[f]&&p[f])cur[f]=p[f];if(p.how==='mail')cur.how='mail';cur.qty+=p.qtyAdd||0;cur.sources.push(...p.sources);cur.refunded+=p.refunded||0;if(p.kit==='Elf Boy')cur.kit='Elf Boy'};
  try{
   let all=[],cursor,page=0;
@@ -618,42 +557,50 @@ async function loadElf(){
    add(key,{key,kit,name:g(/Customer name (.+?) Email address/),email,phone:g(/Phone number (\(\d{3}\) [\d-]+)/),addr:g(/Delivery address (.+?)(?: You can edit|$)/),how,qty:0,qtyAdd:0,refunded:0,
     sources:[{kind:'form',date:m.date,title:subj.replace(/^Re:\s*/,''),url:/^https:\/\/mail\.google\.com\//.test(t.viewUrl||'')?t.viewUrl:''}]})}
  }catch(e){errs.push('Gmail: '+(e.message||e))}
+ const byName={};for(const p of Object.values(people)){const nk=p.kit+'|'+(p.name||'').toLowerCase().replace(/[^a-z]/g,'');const o=nk.length>6&&byName[nk];
+  if(o){for(const f of['email','phone','addr','how'])if(!o[f]&&p[f])o[f]=p[f];if(p.how==='mail')o.how='mail';o.qty+=p.qty;o.sources.push(...p.sources);o.refunded+=p.refunded;o.altKeys=[...(o.altKeys||[]),p.key];delete people[p.key]}else byName[nk]=p}
  elfAuto=Object.values(people).map(p=>({...p,qty:Math.max(1,p.qty),id:safeId(p.key)}));
  $('xErr').innerHTML=errs.length?'<div class="err">Some elf orders may be missing. '+esc(errs.join(' · '))+'</div>':'';
  $('xStatus').textContent=elfAuto.length+' people found · updated '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
  renderElf()}
-function elfRows(){const rows=elfAuto.map(a=>{const s=elfSaved[a.id]||{};return{...a,...s,name:s.name||a.name,auto:a}});
+const KITNAME={Elf:'Son of a Nutcracker','Elf Boy':'Elf Boy'};const HOWS=[['pick','Pickup'],['mail','Mail'],['courier','Courier']];
+function elfRows(){const rows=elfAuto.map(a=>{const s=elfSaved[a.id]||{};return{...a,...s,name:s.name||a.name}});
  for(const[id,s]of Object.entries(elfSaved))if(s.manual&&!rows.some(r=>r.id===id))rows.push({...s,id,qty:s.qty||1,sources:[],refunded:0});
- return rows.map(r=>({...r,kit:r.kitOverride||r.kit||'Elf',how:r.howOverride||r.how||'',status:r.status||((r.refunded||0)>0?'Refunded':'Waiting')}))}
+ return rows.map(r=>({...r,kit:r.kitOverride||r.kit||'Elf',how:r.howOverride||r.how||'',
+  given:r.given??['Picked up','Mailed','Delivered'].includes(r.status),refund:r.refund??(r.status==='Refunded'||(r.refunded||0)>0)}))}
 const shortDay=ms=>ms?new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+let openMore={};
 function renderElf(){
- const rows=elfRows();const inKit=rows.filter(r=>r.kit===elfKit);
- $('xKits').innerHTML=KITS.map(k=>{const n=rows.filter(r=>r.kit===k);return`<button data-kit="${k}" aria-pressed="${k===elfKit}">${k} · ${n.reduce((a,r)=>a+(r.qty||1),0)} kits</button>`}).join('');
- const cnt=st=>inKit.filter(r=>r.status===st).length;
- $('xStats').innerHTML=[['Still owed',inKit.filter(r=>r.status==='Waiting'||r.status==='Mailed').length],['Picked up',cnt('Picked up')],['Mailed',cnt('Mailed')],['Delivered',cnt('Delivered')],['Refunded',cnt('Refunded')]].map(([l,n])=>`<div><b class="num">${n}</b><span>${l}</span></div>`).join('');
+ const rows=elfRows();const inKit=rows.filter(r=>r.kit===elfKit);const seats=a=>a.reduce((n,r)=>n+(r.qty||1),0);
+ $('xKits').innerHTML=KITS.map(k=>{const n=rows.filter(r=>r.kit===k);return`<button data-kit="${k}" aria-pressed="${k===elfKit}">${KITNAME[k]} · ${seats(n)}</button>`}).join('');
+ const owed=inKit.filter(r=>!r.given&&!r.refund);
+ $('xStats').innerHTML=[['People',inKit.length],['Seats / kits',seats(inKit)],['Given',inKit.filter(r=>r.given).length],['Still to give',owed.length],['Refunded',inKit.filter(r=>r.refund).length]].map(([l,n])=>`<div><b class="num">${n}</b><span>${l}</span></div>`).join('');
  const q=$('xSearch').value.trim().toLowerCase(),show=$('xShow').value;
- const list=inKit.filter(r=>!q||[r.name,r.email,r.phone].join(' ').toLowerCase().includes(q)).filter(r=>show==='all'||(show==='owed'&&(r.status==='Waiting'||r.status==='Mailed'))||(show==='mail'&&r.how==='mail'&&r.status==='Waiting')||(show==='pick'&&r.how!=='mail'&&r.status==='Waiting')||(show==='done'&&(r.status==='Picked up'||r.status==='Delivered'))||(show==='refund'&&r.status==='Refunded'))
+ const list=inKit.filter(r=>!q||[r.name,r.email,r.phone].join(' ').toLowerCase().includes(q)).filter(r=>show==='all'||(show==='owed'&&!r.given&&!r.refund)||(show==='given'&&r.given)||(show==='refund'&&r.refund)||(show==='none'&&!r.how)||(['pick','mail','courier'].includes(show)&&r.how===show))
   .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const focused=document.activeElement?.closest?.('#xList')?document.activeElement.id:null;
- $('xList').innerHTML=list.length?list.map(r=>{const dates=r.dates||{};const notes=r.notes||[];const open=openMsgs[r.id];
-  return`<div class="person" data-id="${esc(r.id)}">
-  <div class="top"><b>${esc(r.name||'No name')}</b>${r.qty>1?`<span class="tag">${r.qty} kits</span>`:''}<span class="tag ${r.how==='mail'?'mail':'pick'}">${r.how==='mail'?'Mail':r.how==='pick'?'Store pickup':'Pickup or theater'}</span>${r.status==='Refunded'?'<span class="tag unpaid">Refunded</span>':''}${r.manual?'<span class="tag">Added by hand</span>':''}</div>
-  <div class="line">${r.email?`<span>${esc(r.email)}</span>`:''}${r.phone?`<span>${esc(r.phone)}</span>`:''}${r.addr?`<span>${esc(r.addr)}${r.addr.length>30&&!r.manual?'…':''}</span>`:''}</div>
-  <div class="line">${(r.sources||[]).map(s=>s.kind==='square'?`<span>Square #${esc(s.ref)} · ${esc(s.item)} · ${money(s.total)} · ${esc(shortDay(Date.parse(s.date)))}</span>`:`<span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">Form: ${esc(s.title)}</a>`:'Form: '+esc(s.title)} · ${esc(shortDay(Date.parse(s.date)))}</span>`).join('')}${r.refunded?`<span class="late">Refunded in Square: ${money(r.refunded)}</span>`:''}</div>
-  <div class="stages">${XST.map(st=>`<button data-st="${st}" aria-pressed="${st===r.status}">${st}${dates[st]?`<small>${esc(shortDay(dates[st]))}</small>`:''}</button>`).join('')}</div>
-  <div class="more">
-   ${r.status==='Mailed'||r.status==='Delivered'||r.tracking?`<label>Tracking number<input id="tr_${esc(r.id)}" data-f="tracking" value="${esc(r.tracking||'')}" placeholder="USPS / UPS number"></label>`:''}
-   ${r.status==='Refunded'||r.refundAmt?`<label>Refund amount ($)<input id="ra_${esc(r.id)}" data-f="refundAmt" type="number" step="0.01" inputmode="decimal" value="${esc(r.refundAmt||(r.refunded?(r.refunded/100).toFixed(2):''))}"></label><label>How refunded<select id="rh_${esc(r.id)}" data-f="refundHow">${['Square','Cash','Venmo','Store credit','Other'].map(o=>`<option ${o===(r.refundHow||'Square')?'selected':''}>${o}</option>`).join('')}</select></label>`:''}
-   <label>Kit<select id="kt_${esc(r.id)}" data-f="kitOverride">${KITS.map(k=>`<option ${k===r.kit?'selected':''}>${k}</option>`).join('')}</select></label>
-   <label>Getting it by<select id="hw_${esc(r.id)}" data-f="howOverride">${[['pick','Store pickup'],['mail','Mail'],['','Pickup or theater']].map(([v,l])=>`<option value="${v}" ${v===r.how?'selected':''}>${l}</option>`).join('')}</select></label>
+ $('xList').innerHTML=list.length?list.map(r=>{const notes=r.notes||[];const more=openMore[r.id];const id=esc(r.id);
+  return`<div class="person${r.given?' given':''}${r.refund?' refunded':''}" data-id="${id}">
+  <div class="ckrow">
+   <label class="ck"><input type="checkbox" data-c="given" ${r.given?'checked':''} aria-label="Given to ${esc(r.name)}">${r.givenAt?esc(shortDay(r.givenAt)):'Given'}</label>
+   <label class="ck rf"><input type="checkbox" data-c="refund" ${r.refund?'checked':''} aria-label="Refund for ${esc(r.name)}">${r.refundAt?esc(shortDay(r.refundAt)):'Refund'}</label>
+   <div class="nm"><b>${esc(r.name||'No name')}</b> ${r.qty>1?`<span class="tag">${r.qty} seats</span>`:''}${r.refund?' <span class="tag unpaid">Refund'+(r.refundAmt?' $'+esc(r.refundAmt):r.refunded?' '+money(r.refunded):'')+'</span>':''}
+    <div class="line">${r.phone?`<span>${esc(r.phone)}</span>`:''}${r.email?`<span>${esc(r.email)}</span>`:''}</div></div>
+   <div class="how" role="group" aria-label="How they get it">${HOWS.map(([v,l])=>`<button data-how="${v}" aria-pressed="${r.how===v}">${l}</button>`).join('')}</div>
+   <button class="ghost" data-more aria-expanded="${!!more}">${more?'Less ▲':'More ▼'}</button>
   </div>
-  <div><button class="ghost" data-msgs aria-expanded="${!!open}">Messages${notes.length?' ('+notes.length+')':''} ${open?'▲':'▼'}</button></div>
-  ${open?`<div class="msgs">
-   ${notes.length?notes.slice().reverse().map(n=>`<div class="note"><i>${esc(new Date(n.at).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</i>${esc(n.text)}</div>`).join(''):'<div class="small muted">No notes yet. Log texts, calls and DMs here.</div>'}
-   <form data-note><input id="nt_${esc(r.id)}" placeholder="e.g. Texted her it's ready" aria-label="Add a note"><button type="submit">Log it</button></form>
-   <div data-mail>${goodEmail(r.email)?(mailCache[r.email]||'<div class="small muted">Looking in Gmail…</div>'):'<div class="small muted">No email on file, so no Gmail messages to show.</div>'}</div>
+  ${more?`<div class="more" style="margin-top:8px">
+   ${r.how==='mail'||r.how==='courier'?`<label class="full">Address<input id="ad_${id}" data-f="addr" value="${esc(r.addr||'')}"></label><label>Tracking or courier<input id="tr_${id}" data-f="tracking" value="${esc(r.tracking||'')}" placeholder="USPS number, courier name…"></label>`:''}
+   ${r.refund?`<label>Refund amount ($)<input id="ra_${id}" data-f="refundAmt" type="number" step="0.01" inputmode="decimal" value="${esc(r.refundAmt||(r.refunded?(r.refunded/100).toFixed(2):''))}"></label><label>How refunded<select id="rh_${id}" data-f="refundHow">${['Square','Cash','Venmo','Store credit','Other'].map(o=>`<option ${o===(r.refundHow||'Square')?'selected':''}>${o}</option>`).join('')}</select></label>`:''}
+   <label>List<select id="kt_${id}" data-f="kitOverride">${KITS.map(k=>`<option value="${k}" ${k===r.kit?'selected':''}>${KITNAME[k]}</option>`).join('')}</select></label>
+  </div>
+  <div class="line" style="margin-top:6px">${(r.sources||[]).map(s=>s.kind==='square'?`<span>Square #${esc(s.ref)} · ${esc(s.item)} · ${money(s.total)} · ${esc(shortDay(Date.parse(s.date)))}</span>`:`<span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">Form: ${esc(s.title)}</a>`:'Form: '+esc(s.title)} · ${esc(shortDay(Date.parse(s.date)))}</span>`).join('')}${r.refunded?`<span class="late">Refunded in Square: ${money(r.refunded)}</span>`:''}</div>
+  <div class="msgs" style="margin-top:8px">
+   ${notes.length?notes.slice().reverse().map(n=>`<div class="note"><i>${esc(shortDay(n.at))}</i>${esc(n.text)}</div>`).join(''):'<div class="small muted">No notes yet. Log texts, calls and DMs here.</div>'}
+   <form data-note><input id="nt_${id}" placeholder="e.g. Texted her it's ready" aria-label="Add a note"><button type="submit">Log it</button></form>
+   <div data-mail>${goodEmail(r.email)?(mailCache[r.email]||'<div class="small muted">Looking in Gmail…</div>'):'<div class="small muted">No email on file.</div>'}</div>
   </div>`:''}
- </div>`}).join(''):'<div class="empty">'+(rows.length?'Nobody here with this filter.':'No elf orders found yet.')+'</div>';
+ </div>`}).join(''):'<div class="empty">'+(rows.length?'Nobody here with this filter.':'Nobody on the list yet.')+'</div>';
  if(focused&&$(focused))$(focused).focus();
 }
 async function saveElf(id,patch){const cur={...(elfSaved[id]||{}),...patch};elfSaved[id]=cur;renderElf();if(!db){$('xStatus').textContent='Saving is off in this view.';return}
@@ -670,26 +617,36 @@ $('xRefresh').addEventListener('click',()=>mcp&&loadElf());
 $('xAddBtn').addEventListener('click',()=>{$('xAdd').classList.add('on');$('aKit').value=elfKit;$('aName').focus()});
 $('xAddCancel').addEventListener('click',()=>$('xAdd').classList.remove('on'));
 $('xAdd').addEventListener('submit',e=>{e.preventDefault();const name=$('aName').value.trim();if(!name)return;const id='m_'+Date.now().toString(36);
- saveElf(id,{manual:true,name,email:$('aEmail').value.trim().toLowerCase(),phone:$('aPhone').value.trim(),kit:$('aKit').value,how:$('aHow').value,addr:$('aAddr').value.trim(),qty:1,status:'Waiting',dates:{Waiting:Date.now()}});
+ saveElf(id,{manual:true,name,email:$('aEmail').value.trim().toLowerCase(),phone:$('aPhone').value.trim(),kit:$('aKit').value,how:$('aHow').value,addr:$('aAddr').value.trim(),qty:Math.max(1,parseInt($('aQty').value)||1),given:false,refund:false});
  $('xAdd').reset();$('xAdd').classList.remove('on')});
 $('xList').addEventListener('click',e=>{const row=e.target.closest('.person');if(!row)return;const id=row.dataset.id;const r=elfRows().find(x=>x.id===id);if(!r)return;
- const b=e.target.closest('[data-st]');if(b){const st=b.dataset.st;const dates={...(r.dates||{})};dates[st]=dates[st]||Date.now();saveElf(id,{status:st,dates})}
- if(e.target.closest('[data-msgs]')){openMsgs[id]=!openMsgs[id];renderElf();if(openMsgs[id])loadMail(r.email)}});
+ const c=e.target.closest('input[data-c]');if(c){const on=c.checked;saveElf(id,c.dataset.c==='given'?{given:on,givenAt:on?Date.now():null}:{refund:on,refundAt:on?Date.now():null});return}
+ const h=e.target.closest('[data-how]');if(h){saveElf(id,{howOverride:r.how===h.dataset.how?'':h.dataset.how});return}
+ if(e.target.closest('[data-more]')){openMore[id]=!openMore[id];renderElf();if(openMore[id])loadMail(r.email)}});
 $('xList').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('.person').dataset.id;saveElf(id,{[f]:e.target.value})});
-$('xList').addEventListener('submit',e=>{const fm=e.target.closest('[data-note]');if(!fm)return;e.preventDefault();const inp=fm.querySelector('input');const t=inp.value.trim();if(!t)return;
- const id=fm.closest('.person').dataset.id;const notes=[...((elfSaved[id]||{}).notes||[]),{at:Date.now(),text:t}];saveElf(id,{notes})});
-$('xPrint').addEventListener('click',()=>{const rows=elfRows().filter(r=>r.kit===elfKit&&(r.status==='Waiting'||r.status==='Mailed'));
- const line=r=>(r.name||'No name')+(r.qty>1?' ('+r.qty+' kits)':'')+(r.phone?' - '+r.phone:'')+(r.addr?' - '+r.addr:'')+(r.status==='Mailed'?' - mailed '+shortDay((r.dates||{}).Mailed)+(r.tracking?', tracking '+r.tracking:''):'');
- makePdf(elfKit+' kits still owed',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+rows.length+' people',
-  [{head:'To mail',items:rows.filter(r=>r.how==='mail'&&r.status==='Waiting').map(line)},{head:'For pickup',items:rows.filter(r=>r.how!=='mail'&&r.status==='Waiting').map(line)},{head:'Mailed, not delivered yet',items:rows.filter(r=>r.status==='Mailed').map(line)}].filter(g=>g.items.length),
-  'elf-'+safeId(elfKit)+'-'+localDay()+'.pdf',$('xStatus'))});
+$('xList').addEventListener('submit',e=>{const fm=e.target.closest('[data-note]');if(!fm)return;e.preventDefault();const t=fm.querySelector('input').value.trim();if(!t)return;
+ const id=fm.closest('.person').dataset.id;saveElf(id,{notes:[...((elfSaved[id]||{}).notes||[]),{at:Date.now(),text:t}]})});
+$('xPrint').addEventListener('click',async()=>{const st=$('xStatus');
+ try{st.textContent='Making your check-off list…';const J=await loadPdf();const d=new J({unit:'pt',format:'letter'});
+  const rows=elfRows().filter(r=>r.kit===elfKit).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const L=40;let y=50;const hdr=()=>{d.setFont('helvetica','bold');d.setFontSize(10);[['Given',L],['Refund',L+44],['Name',L+92],['Seats',L+262],['Pickup / Mail / Courier',L+300],['Phone',L+450]].forEach(([t,x])=>d.text(t,x,y));y+=8;d.setLineWidth(1);d.line(L,y,572,y);y+=18};
+  d.setFont('helvetica','bold');d.setFontSize(18);d.text(pdfSafe(KITNAME[elfKit]+' check-off list'),L,y);y+=18;d.setFont('helvetica','normal');d.setFontSize(10);
+  d.text(pdfSafe(new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' - '+rows.length+' people, '+rows.reduce((n,r)=>n+(r.qty||1),0)+' seats'),L,y);y+=24;hdr();
+  const box=(x,on)=>{d.rect(x,y-11,13,13);if(on){d.line(x+2,y-9,x+11,y);d.line(x+11,y-9,x+2,y)}};
+  for(const r of rows){if(y>750){d.addPage();y=50;hdr()}box(L+8,r.given);box(L+52,r.refund);d.setFont('helvetica','normal');d.setFontSize(11);
+   d.text(d.splitTextToSize(pdfSafe(r.name||'No name'),165)[0],L+92,y);d.text(String(r.qty||1),L+270,y);
+   HOWS.forEach(([v,l],k)=>{const x=L+300+k*50;d.circle(x+4,y-4,4);if(r.how===v)d.circle(x+4,y-4,2,'F');d.setFontSize(9);d.text(l,x+11,y-1)});
+   d.setFontSize(10);d.text(pdfSafe(r.phone||''),L+450,y);y+=8;d.setDrawColor(210);d.line(L,y,572,y);d.setDrawColor(0);y+=16}
+  const dl=await claude.use('downloads');if(!dl){st.textContent='Printing isn\'t available in this view.';return}
+  await dl.save({filename:'nutcracker-list-'+localDay()+'.pdf',data:d.output('blob')});st.textContent='Saved the check-off list. Open it and print.'}
+ catch(e){st.textContent=/cancel|declin/i.test(e?.message||'')?'Print cancelled.':'Couldn\'t make the PDF: '+(e.message||e)}});
 renderElf();
 
 /* ---------- boot ---------- */
 renderTodos();routine.steps=DEFAULT_STEPS.slice();renderRoutine();
 (async()=>{
  mcp=await claude.use('mcp');
- if(mcp){loadOrders();loadExisting();loadElf();loadMsgs()}else{$('oStatus').textContent='';$('oErr').innerHTML='<div class="err">Square isn\'t connected in this view, so orders can\'t load. Open this page in Claude with your Square connector on.</div>';$('kExisting').textContent='Square isn\'t connected here.';$('xStatus').textContent='';$('xErr').innerHTML='<div class="err">Square and Gmail aren\'t connected in this view, so elf orders can\'t load. You can still add people by hand.</div>';renderElf()}
+ if(mcp){loadOrders();loadElf();loadMsgs()}else{$('oStatus').textContent='';$('oErr').innerHTML='<div class="err">Square isn\'t connected in this view, so orders can\'t load. Open this page in Claude with your Square connector on.</div>';$('xStatus').textContent='';$('xErr').innerHTML='<div class="err">Square and Gmail aren\'t connected in this view, so elf orders can\'t load. You can still add people by hand.</div>';renderElf()}
 })();
 (async()=>{
  db=await claude.use('db');
