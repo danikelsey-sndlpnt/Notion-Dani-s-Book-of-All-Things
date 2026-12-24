@@ -1583,7 +1583,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-x";
+const APP_VERSION = "2026.12.10-y";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2959,7 +2959,7 @@ function stitchlySection(c, codes) {
 // A chart page that states its size ("Pattern Size: 19 x 24"): find that many evenly spaced grid lines across and down
 // (gray or black, any thickness), then read each square from its corners. White squares with a mark in them are white
 // stitches; plain white squares are bare. Colors are grouped and each group named by its closest DMC thread.
-function chartFromStatedSize(c, W, H) {
+function chartFromStatedSize(c, W, H, keyCols) {
   const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const line = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.max(r, g, b) - Math.min(r, g, b) < 26 && (r + g + b) / 3 < 222; };
   // Grid lines run the whole height (or width) of the grid; labels and text don't. Longest unbroken run per column/row.
@@ -3029,6 +3029,14 @@ function chartFromStatedSize(c, W, H) {
     }
     let best = null; for (const v of votes.values()) if (!best || v.n > best.n) best = v;
     let col;
+    // The key gives each color's exact code: each sample votes for the key color it's closest to, so symbol letters
+    // and dots on a square don't make new colors.
+    if (keyCols && keyCols.length > 1) { const kv = new Array(keyCols.length).fill(0); let kn = 0;
+      for (let yy = -0.38; yy <= 0.381; yy += 0.095) for (let xx = -0.38; xx <= 0.381; xx += 0.095) {
+        const p = px(cx + xx * gx.step, cy + yy * gy.step); let bi = -1, bd = 1e9;
+        keyCols.forEach((k, j) => { const dd = (k[0] - p[0]) ** 2 + (k[1] - p[1]) ** 2 + (k[2] - p[2]) ** 2; if (dd < bd) { bd = dd; bi = j; } });
+        if (bd < 40 * 40) { kv[bi]++; kn++; } }
+      if (kn) { const j = kv.indexOf(Math.max(...kv)); raw.push(keyCols[j].slice()); continue; } }
     if (best && best.n >= tot * 0.25) col = best.s.map(t => t / best.n);
     else if (dark >= tot * 0.5) col = [20, 20, 20];                 // black stitch
     else if (white >= tot * 0.5) col = dark + (tot - white - dark) > tot * 0.04 ? [252, 251, 248] : null; // white stitch (marked) or bare
@@ -3049,7 +3057,7 @@ function chartFromStatedSize(c, W, H) {
   const groups = [], px2 = new Int16Array(W * H).fill(-1);
   raw.forEach((c2, i) => {
     // Flat color charts have exact colors, so close ones (ivory beside blush) stay apart.
-    if (!c2) return; let g = groups.find(g => Math.abs(g.c[0] - c2[0]) + Math.abs(g.c[1] - c2[1]) + Math.abs(g.c[2] - c2[2]) < (solid ? 18 : 45));
+    if (!c2) return; let g = groups.find(g => Math.abs(g.c[0] - c2[0]) + Math.abs(g.c[1] - c2[1]) + Math.abs(g.c[2] - c2[2]) < (solid || keyCols ? 18 : 45));
     if (!g) { g = { c: c2.slice(), sum: [0, 0, 0], n: 0 }; groups.push(g); } g.sum[0] += c2[0]; g.sum[1] += c2[1]; g.sum[2] += c2[2]; g.n++; px2[i] = groups.indexOf(g);
   });
   const pal = groups.map(g => { const avg = g.sum.map(v => v / g.n); return unhex("#" + nearestDmc(avg)[2]); });
@@ -3207,6 +3215,18 @@ function symbolKeyFrom(list) {
       if (!key.some(k => k.sym && k.sym === m[1])) key.push({ sym: m[1] || null, dm, count: cnt ? +cnt[1].replace(/,/g, "") : null });
     });
   }
+  // Keys that give a color code instead of a DMC number: the symbol (and name) on the line above "#52206e / 916".
+  // (When a key has those, numbers like "/ 413" are its stitch counts, not DMC threads.)
+  const hexes = list.filter(t => /^#[0-9a-f]{6}$/i.test(t.s));
+  if (hexes.length >= 2) { const hk = []; for (const hx of hexes) {
+    const sym = list.filter(t => t.s.length === 1 && !/\d/.test(t.s) && t.cy > hx.cy && t.cy - hx.cy < Math.max(30, hx.h * 4) && Math.abs(t.cx - hx.cx) < 30)
+      .sort((p, q) => (p.cy - hx.cy) + Math.abs(p.cx - hx.cx) - (q.cy - hx.cy) - Math.abs(q.cx - hx.cx))[0];
+    if (!sym || hk.some(k => k.sym === sym.s)) continue;
+    const name = list.filter(t => Math.abs(t.cy - sym.cy) < 4 && t.x > sym.x + sym.w && t.x - (sym.x + sym.w) < 40 && /[a-z]/i.test(t.s)).sort((p, q) => p.x - q.x)[0];
+    const cnt = list.filter(t => Math.abs(t.cy - hx.cy) < 3 && t.x > hx.x + hx.w && t.x - (hx.x + hx.w) < 40 && /^\d[\d,]*$/.test(t.s)).sort((p, q) => p.x - q.x)[0];
+    const h6 = hx.s.slice(1).toLowerCase();
+    hk.push({ sym: sym.s, dm: ["#" + h6, name ? name.s : "#" + h6, h6], count: cnt ? +cnt.s.replace(/,/g, "") : null, hexKey: true });
+  } if (hk.length >= 2) return hk; }
   return key;
 }
 // Puts a page's text symbols on the grid by their row and column numbers ("A A A" in one piece of text is spread evenly).
@@ -3299,7 +3319,7 @@ async function readSymbolTextCharts(doc) {
     const withCount = key.filter(k => k.count != null), keyMatch = withCount.length > 0 && !unknown.size && withCount.every(k => (counts.get(k.dm[0]) || 0) === k.count);
     const title = (items.slice().sort((a, b) => (b.height || 0) - (a.height || 0))[0].str || "").trim().slice(0, 40) || `Chart ${charts.length + 1}`;
     const ss = chartStatedSize(text);
-    charts.push({ w: W, h: H, pal, px, title, page: n, mesh: ss && ss.count || (text.match(/\b(\d{2})\s*mesh\b/i) || [])[1] * 1 || null, symbolText: true, keyMatch, unknown: [...unknown], codes: key.map(k => k.dm[0]) });
+    charts.push({ w: W, h: H, pal, px, title, page: n, hexKey: key.some(k => k.hexKey), mesh: ss && ss.count || (text.match(/\b(\d{2})\s*mesh\b/i) || [])[1] * 1 || null, symbolText: true, keyMatch, unknown: [...unknown], codes: key.map(k => k.dm[0]) });
   }
   // A chart printed in parts over several pages ("columns 52 to 102, rows 1 to 55"), with its key on another page:
   // each part's row and column numbers say where it goes.
@@ -3417,15 +3437,19 @@ async function readChartPdf(buf) {
     if (r) { r.page = n; const score = (r.symbols ? 0 : 1e6) + r.w * r.h; if (!best || score > best.score) { best = r; best.score = score; } }
   }
   // A one-page chart that states its size ("36 × 55 stitches") but whose grid lines aren't gray: read it at that size.
+  // Also when what was found doesn't match the size the chart states (a key or a corner read as the chart).
+  { const st0 = chartStatedSize(all); if (best && st0 && !((Math.abs(best.w - st0.w) <= 2 && Math.abs(best.h - st0.h) <= 2) || (Math.abs(best.w - st0.h) <= 2 && Math.abs(best.h - st0.w) <= 2))) { var keepBest = best; best = null; } }
   if (!best) { const st = chartStatedSize(all);
     if (st) for (let n = 1; n <= Math.min(doc.numPages, 12) && !best; n++) {
       const page = await doc.getPage(n), vp = page.getViewport({ scale: 200 / 72 });
       const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: x, viewport: vp }).promise;
-      let r = null; try { r = chartFromStatedSize(c, st.w, st.h); } catch (e) { r = null; } c.width = 1;
+      const keyCols = [...new Set([...all.matchAll(/#([0-9a-f]{6})\b/gi)].map(m => "#" + m[1].toLowerCase()))].map(unhex);
+      let r = null; try { r = chartFromStatedSize(c, st.w, st.h, keyCols.length > 1 ? keyCols : null); } catch (e) { r = null; } c.width = 1;
       if (r && r.px.some(v => v >= 0)) { best = r; best.page = n; }
     } }
+  if (!best && typeof keepBest !== "undefined") best = keepBest;
   if (best) { best.pages = doc.numPages; best.codes = codes; best.stated = chartStatedSize(all);
     const mm = all.match(/\b(\d{1,2})\s*(?:-\s*)?(?:mesh|count|ct)\b/i); if (!best.mesh && mm && +mm[1] >= 5 && +mm[1] <= 40) best.mesh = +mm[1]; }
   return best;
@@ -9604,7 +9628,7 @@ function loadChart(ch, fname) {
   pushUndo(); S.importFile = null; S.original = null; S.designName = (ch.title ? ch.title + " · " : "") + fname; S.layers = []; S.exampleDesign = false;
   if (ch.mesh && MESHES.includes(ch.mesh)) setMesh(ch.mesh);
   setDesign(ch.pal.map(c => c.slice()), Int16Array.from(ch.px), ch.w, ch.h); setTab(1); fitView(); renderAll();
-  toast(`Opened ${ch.title || "the chart"}: ${ch.w} × ${ch.h} stitches, ${ch.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ""), 6000);
+  toast(`Opened ${ch.title || "the chart"}: ${ch.w} × ${ch.h} stitches, ${ch.pal.length} ${ch.hexKey ? "" : "DMC "}colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ""), 6000);
 }
 function openChartPick(list, fname) {
   const box = $("chartPickList"); box.textContent = "";
@@ -9643,7 +9667,7 @@ $("openStitch").onchange = async e => {
     if (extra && extra.mesh && MESHES.includes(extra.mesh)) setMesh(extra.mesh);
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
     if (extra && extra.chart && extra.chart.bundle && extra.chart.bundle.length > 1) { const all = extra.chart.bundle; setTimeout(() => openChartPick(all, f.name), 50); }
-    if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast((ch.bundle.length > 1 ? `Read ${ch.bundle.length} charts from this PDF. Opened ${ch.title || "the first"}` : `Read ${ch.title || "the chart"}`) + `: ${d.w} × ${d.h} stitches, ${d.pal.length} DMC colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ch.unknown && ch.unknown.length ? ` Symbols not in the key (${ch.unknown.join(" ")}) are gray. Pick their DMC color.` : ""), 8000); return; }
+    if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast((ch.bundle.length > 1 ? `Read ${ch.bundle.length} charts from this PDF. Opened ${ch.title || "the first"}` : `Read ${ch.title || "the chart"}`) + `: ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.hexKey ? "" : "DMC "}colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ch.unknown && ch.unknown.length ? ` Symbols not in the key (${ch.unknown.join(" ")}) are gray. Pick their DMC color.` : ""), 8000); return; }
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
       if (ch.labeled) { toast(`Read the whole chart from its numbered pages (${ch.pagesUsed} sections put together): ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.dmcNamed ? "DMC colors from its key" : "colors"}` + (ch.mesh ? `, ${ch.mesh} count` : "") + ".", 8000); return; }
