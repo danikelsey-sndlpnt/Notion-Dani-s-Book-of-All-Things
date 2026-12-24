@@ -1635,7 +1635,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-z";
+const APP_VERSION = "2026.12.10-za";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -8962,6 +8962,9 @@ view.addEventListener("pointerdown", e => {
   view.setPointerCapture(e.pointerId);
   const r = view.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
   ptrs.set(e.pointerId, [sx, sy]);
+  if (e.pointerType === "pen") S.penAt = performance.now();
+  // A second finger right after the first one started painting means a pinch (or a resting hand): take that stroke back.
+  if (ptrs.size === 2 && drag && (drag.type === "paint" || drag.type === "fill") && performance.now() - drag.t0 < 500) { restore(S.undo, S.redo); S.redo.pop(); }
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { type: "pinch", d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; }
   if (splitOn() && sx < r.width / 2) { drag = { type: "pan", last: [sx, sy], s0: [sx, sy], splitTap: true }; return; }
   const [wx, wy] = toWorld(sx, sy);
@@ -8978,7 +8981,10 @@ view.addEventListener("pointerdown", e => {
   // Right-click erases in the design, whatever tool is picked (with Fill it erases the whole connected area).
   const rightErase = e.button === 2 && S.view === "design" && !!S.design && !spaceDown;
   const panReq = e.button === 1 || spaceDown || (e.button === 2 && !rightErase);
-  const tool = rightErase ? (S.tool === "fill" ? "fill" : "erase") : S.tool;
+  let tool = rightErase ? (S.tool === "fill" ? "fill" : "erase") : S.tool;
+  // Drawing with a pen: a touch is a resting hand or a finger, so it moves the view and never paints.
+  if (S.penAt && performance.now() - S.penAt < 60000 && e.pointerType === "touch" && S.view === "design" && S.design) { drag = { type: "pan", last: [sx, sy] }; return; }
+  if (ptrs.size > 2) return;
   if (S.view === "design" && S.design && !panReq && tool !== "pan") {
     const cell = [Math.floor(wx), Math.floor(wy)];
     if (tool === "measure") { const pt0 = measurePt(wx, wy); drag = { type: "measure" }; S.measure = { a: pt0, b: pt0 }; renderView(); return; }
@@ -9002,8 +9008,8 @@ view.addEventListener("pointerdown", e => {
     startEditing();
     pushUndo();
     if ((tool === "fill" && !rightErase || tool === "paint") && !S.design.pal.length) { S.undo.pop(); toast("Add a color first: Add this color or Add a DMC color, under Edit stitches."); return; }
-    if (tool === "fill") { floodFill(i, rightErase ? -1 : S.sel); designDirty(); renderView(); return; }
-    drag = { type: "paint", v: tool === "erase" ? -1 : S.sel, last: cell };
+    if (tool === "fill") { floodFill(i, rightErase ? -1 : S.sel); designDirty(); renderView(); drag = { type: "fill", pid: e.pointerId, t0: performance.now() }; return; }
+    drag = { type: "paint", v: tool === "erase" ? -1 : S.sel, last: cell, pid: e.pointerId, t0: performance.now() };
     paintLine(cell, cell, drag.v); return;
   }
   if (S.view === "pic" && S.pic && S.picTool && !panReq) {
@@ -9053,7 +9059,12 @@ view.addEventListener("pointermove", e => {
   else if (drag.type === "measure") { const c = measurePt(wx, wy), m = S.measure; if (m && (c[0] !== m.b[0] || c[1] !== m.b[1])) { m.b = c; renderView(); } }
   else if (drag.type === "crop") { const c = [Math.floor(wx), Math.floor(wy)]; if (c[0] !== drag.b[0] || c[1] !== drag.b[1]) { drag.b = c; renderView(); } }
   else if (drag.type === "move") { const nd = [Math.round(wx - drag.start[0]), Math.round(wy - drag.start[1])]; if (nd[0] !== drag.delta[0] || nd[1] !== drag.delta[1]) { drag.delta = nd; renderView(); } }
-  else if (drag.type === "paint") { const c = [Math.floor(wx), Math.floor(wy)]; paintLine(drag.last, c, drag.v); drag.last = c; }
+  else if (drag.type === "paint") {
+    // Only the finger, pen or mouse that started the stroke keeps painting (another finger or a hover never draws a line
+    // from the last stitch to where it is), and a mouse whose button came up outside ends the stroke.
+    if (e.pointerId !== drag.pid) return;
+    if (e.pointerType === "mouse" && !(e.buttons & 3)) { designDirty(); drag = null; return; }
+    const c = [Math.floor(wx), Math.floor(wy)]; paintLine(drag.last, c, drag.v); drag.last = c; }
   else if (drag.type === "node") { if (!drag.moved && Math.hypot(sx - drag.s0[0], sy - drag.s0[1]) < 6) return; const G = S.grid; G.X[drag.k] = wx + drag.off[0]; G.Y[drag.k] = wy + drag.off[1]; G.ST[drag.k] = 4; drag.moved = true; renderView(); }
   else if (drag.type === "mark") { S.marks[drag.k] = [wx, wy]; updateH(); renderView(); }
   else if (drag.type === "pic") {

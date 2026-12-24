@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-za
+- Painting and erasing follow only the finger, pen or mouse that started the stroke: another finger or a resting hand can't draw a line from the last stitch to where it is. A second finger landing right after the first (a pinch) takes back that first stroke. After you use a pen (Apple Pencil), touches move the view instead of painting for a minute (palm rejection). A mouse button released outside the window ends the stroke.
+
 ### 2026.12.10-z
 - New **Checkerboard** pattern: in Edit stitches, "Stripes and checkerboard" (now its own box, no Outline needed). Pick 2 colors and a square size; it fills the design's background (the main color) and keeps the design itself. With the Outline on, it fills inside the shape instead. Stripes work the same way now, on the whole background too.
 
