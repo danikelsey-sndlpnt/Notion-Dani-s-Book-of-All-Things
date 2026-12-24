@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-z
+- New **Checkerboard** pattern: in Edit stitches, "Stripes and checkerboard" (now its own box, no Outline needed). Pick 2 colors and a square size; it fills the design's background (the main color) and keeps the design itself. With the Outline on, it fills inside the shape instead. Stripes work the same way now, on the whole background too.
+
 ### 2026.12.10-y
 - Open a chart PDF reads symbol charts whose key gives each color as a code ("P Plum #52206e / 916") instead of a DMC number, like King of the Bayou: every square's symbol is read from the text, so the colors are the key's exact colors and each stitch count matches the key. The mesh comes from "14 COUNT".
 - A chart whose stated size ("70 x 70 stitches") doesn't match what the picture reader found is read again at the stated size; charts with a color-code key snap every square to the nearest key color.

@@ -817,25 +817,26 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
                 <button class="btn small" id="guideStitch">Stitch it in</button>
               </div>
               <p class="hint" id="guideInfo"></p>
-              <div class="stripebox">
-                <h4>Stripes inside the outline</h4>
+            </div>
+          </div>
+          <details class="stripebox" id="stripeBox">
+                <summary>Stripes and checkerboard (background or inside the outline)</summary>
+                <p class="hint" style="margin:4px 0 6px">Fills your background, or inside the Outline shape when Outline is on.</p>
                 <div class="row">
-                  <label class="f">Direction<select id="stripeDir"><option value="across">Horizontal (across)</option><option value="down">Vertical (up and down)</option><option value="slant">Slanted</option><option value="zigzag">Zigzag</option><option value="wavy">Wavy</option></select></label>
-                  <label class="f">Stripe width (stitches)<input type="number" id="stripeW" min="1" max="40" step="1" value="3" inputmode="numeric"></label>
+                  <label class="f">Direction<select id="stripeDir"><option value="across">Horizontal (across)</option><option value="down">Vertical (up and down)</option><option value="slant">Slanted</option><option value="zigzag">Zigzag</option><option value="wavy">Wavy</option><option value="checker">Checkerboard</option></select></label>
+                  <label class="f">Stripe or square size (stitches)<input type="number" id="stripeW" min="1" max="40" step="1" value="3" inputmode="numeric"></label>
                 </div>
-                <p class="hint" style="margin:6px 0 4px">Stripe colors, in order (tap to add, tap again to take out):</p>
+                <p class="hint" style="margin:6px 0 4px">Colors, in order (tap to add, tap again to take out). For a checkerboard pick 2:</p>
                 <div class="stripeCols" id="stripeCols"></div>
-                <label class="tog"><input type="checkbox" id="stripeOutline" checked> <span>Stitch the outline too, in the selected color</span></label>
-                <label class="f">Stripe over<select id="stripeOver">
-                  <option value="main" selected>Only the main color inside (keeps eyes and details)</option>
+                <label class="tog"><input type="checkbox" id="stripeOutline" checked> <span>Stitch the outline too, in the selected color (when Outline is on)</span></label>
+                <label class="f">Pattern over<select id="stripeOver">
+                  <option value="main" selected>Only the main color: the background (keeps the design and details)</option>
                   <option value="sel">Only the color I have selected</option>
                   <option value="blank">Only blank canvas</option>
                   <option value="all">Everything inside (covers all of it)</option>
                 </select></label>
-                <div class="row"><button class="btn small" id="stripeGo">Fill with stripes</button></div>
-              </div>
-            </div>
-          </div>
+                <div class="row"><button class="btn small" id="stripeGo">Fill with this pattern</button></div>
+              </details>
           <details class="borderbox" id="borderBox">
             <summary>Borders (lines, vines, scallops…)</summary>
             <div class="row">
@@ -1634,7 +1635,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-y";
+const APP_VERSION = "2026.12.10-z";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -5998,7 +5999,7 @@ const TOC_EXTRA = {
     ["Shapes (heart, egg, star…)", () => { renderShapeGrid(); $("shapeBox").hidden = false; return $("shapeBox"); }],
     ["My logo", () => $("pane1").querySelector("[data-logo]").click()],
     ["Outline (circle, oval, egg, box)", () => openOutline()],
-    ["Stripes inside the outline", () => { openOutline(); return $("stripeDir").closest(".stripebox"); }],
+    ["Stripes and checkerboard background", () => { $("stripeBox").open = true; renderStripeCols(); return $("stripeBox"); }],
     ["Initials", () => openInitials()],
     ["Remove background", "#removeBg"],
     ["Stitch guide", () => $("pane1").querySelector("[data-sguide]").click()]],
@@ -7216,12 +7217,15 @@ function stripeIndex(dir, x, y, w) {
   if (dir === "slant") return Math.floor((x + y) / w);
   if (dir === "zigzag") { const t = Math.abs((x % (2 * w)) - w); return Math.floor((y + t) / w); }
   if (dir === "wavy") return Math.floor((y + w * 0.9 * Math.sin(x * Math.PI / (2 * w))) / w + 100);
+  if (dir === "checker") return Math.floor(x / w) + Math.floor(y / w);
   return Math.floor(y / w);
 }
 function guideStripes() {
-  const g = guideCells(), d = S.design; if (!g) return;
-  const cols = S.stripe.cols; if (cols.length < 2) { toast("Tap at least 2 colors for the stripes (Bare counts as one)."); return; }
-  const w = Math.max(1, Math.round(+$("stripeW").value || 3)), dir = $("stripeDir").value, over = $("stripeOver").value, ring = $("stripeOutline").checked;
+  const d = S.design; if (!d) { toast("Make or open a design first."); return; }
+  // With the Outline on, inside its shape; otherwise the whole design (its background, with "Only the main color").
+  const whole = !S.guide.on, g = whole ? { x0: 0, y0: 0, N: d.w, M: d.h, inside: () => true, cells: [] } : guideCells(); if (!g) return;
+  const cols = S.stripe.cols; if (cols.length < 2) { toast("Tap at least 2 colors for the pattern (Bare counts as one)."); return; }
+  const w = Math.max(1, Math.round(+$("stripeW").value || 3)), dir = $("stripeDir").value, over = $("stripeOver").value, ring = !whole && $("stripeOutline").checked;
   const edge0 = new Set(g.cells.map(([x, y]) => x + "," + y));
   // Which stitches get stripes: the most common color inside (bare canvas counts), the selected color, bare canvas only, or all.
   let only = null;
@@ -7246,8 +7250,10 @@ function guideStripes() {
   }
   let o = 0;
   if (ring) { const col = d.pal[S.sel] || unhex("#" + dmcByCode("310")[2]), v = slot(hex(col)); for (const [x, y] of g.cells) { const X = g.x0 + x, Y = g.y0 + y; if (X < 0 || Y < 0 || X >= d.w || Y >= d.h) continue; d.px[Y * d.w + X] = v; o++; } }
-  designDirty(); S.guide.cache = null; guideInfo(); renderView();
-  toast(`Filled the ${S.guide.shape} with ${cols.length}-color stripes (${n} stitches` + (onlyName ? `, over ${onlyName} only` : "") + ")" + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 7000);
+  designDirty(); S.guide.cache = null; if (!whole) guideInfo(); renderStripeCols(); renderView();
+  const what = dir === "checker" ? "a checkerboard" : `${cols.length}-color stripes`;
+  if (whole) { toast(`Filled ${onlyName && over === "main" ? "the background" : "the design"} with ${what} (${n} stitches` + (onlyName ? `, over ${onlyName} only` : "") + "). Undo takes it back.", 7000); return; }
+  toast(`Filled the ${S.guide.shape} with ${dir === "checker" ? "a checkerboard" : cols.length + "-color stripes"} (${n} stitches` + (onlyName ? `, over ${onlyName} only` : "") + ")" + (o ? ` and stitched the outline (${o}).` : ".") + " Undo takes it back.", 7000);
 }
 /* ---- Borders: lines, dots, scallops, vines… around the edge, an outline, or any stitched shape ---- */
 // A band of cells W wide is found with a distance map (chamfer 3-4). Each band cell gets s (1 = the side nearest the edge
@@ -10017,6 +10023,7 @@ $("guideCenter").onclick = () => { S.guide.dx = 0; S.guide.dy = 0; guideChanged(
 document.querySelectorAll("[data-gmove]").forEach(b => b.onclick = () => { const [a, c] = b.dataset.gmove.split(",").map(Number); S.guide.dx += a; S.guide.dy += c; guideChanged(); });
 $("guideStitch").onclick = guideStitch;
 $("stripeGo").onclick = guideStripes;
+$("stripeBox").addEventListener("toggle", () => { if ($("stripeBox").open) renderStripeCols(); });
 $("bdGo").onclick = addBorder;
 $("bdWhere").addEventListener("change", e => { $("bdBookRow").hidden = e.target.value !== "aroundBook"; });
 $("bdWhere").onchange = e => { if (e.target.value.startsWith("outline") && !S.guide.on) { $("guideOn").checked = true; $("guideOn").onchange({ target: $("guideOn") }); toast("The Outline is on (blue on the design). Set its shape and size in Outline above.", 5000); } };
