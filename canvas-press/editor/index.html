@@ -3018,10 +3018,10 @@ function stitchlySection(c, codes) {
 // a few steps to each side); the grid is the evenly spaced comb of W + 1 such columns that scores best.
 function combGrid(d, w, h, W, H) {
   const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
-  const P = new Float32Array(w), Q = new Float32Array(h), o = 3;
+  const P = new Float32Array(w), Q = new Float32Array(h), Pb = new Float32Array(w), Qb = new Float32Array(h), o = 3;
   for (let y = o; y < h - o; y++) for (let x = o; x < w - o; x++) { const i = y * w + x, v = g[i];
-    if (v < Math.min(g[i - o], g[i + o]) - 12) P[x]++;
-    if (v < Math.min(g[i - o * w], g[i + o * w]) - 12) Q[y]++; }
+    if (v < Math.min(g[i - o], g[i + o]) - 12) { P[x]++; if (v < 150) Pb[x]++; }
+    if (v < Math.min(g[i - o * w], g[i + o * w]) - 12) { Q[y]++; if (v < 150) Qb[y]++; } }
   const comb = (R, n, N) => { const S = new Float32Array(n); for (let i = 0; i < n; i++) S[i] = Math.max(R[i], R[i - 1] || 0, R[i + 1] || 0);
     let best = null;
     for (let st = 4; st * N < n; st += 0.05) for (let a = 0; a + st * N < n - 1; a++) { let sc = 0; for (let k = 0; k <= N; k++) sc += S[Math.round(a + k * st)]; if (!best || sc > best.sc) best = { sc, a, st }; }
@@ -3029,6 +3029,10 @@ function combGrid(d, w, h, W, H) {
     // Each line must stand out: the comb's columns against the columns halfway between them.
     let mid = 0; for (let k = 0; k < N; k++) mid += S[Math.round(best.a + (k + 0.5) * best.st)];
     return best.sc / (N + 1) > 2.5 * (mid / N + 1) ? { a: best.a, b: best.a + best.st * N, st: best.st } : null; };
+  // Most charts bold every 10th line, and those are the true stitch grid even when the thin lines don't agree with it
+  // (AI pictures sometimes draw extra thin lines). Find the bold comb first, then the thin one.
+  if (W % 10 === 0 && H % 10 === 0) { const bx = comb(Pb, w, W / 10), by = comb(Qb, h, H / 10);
+    if (bx && by && Math.abs(bx.st - by.st) / bx.st < 0.06 && bx.st / 10 >= 4) return { x: { a: bx.a, b: bx.b }, y: { a: by.a, b: by.b }, W, H }; }
   const cx = comb(P, w, W), cy = comb(Q, h, H);
   if (!cx || !cy || Math.abs(cx.st - cy.st) / cx.st > 0.12) return null;
   return { x: { a: cx.a, b: cx.b }, y: { a: cy.a, b: cy.b }, W, H };
@@ -3099,12 +3103,13 @@ function chartFromStatedSize(c, W, H, keyCols) {
   for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) {
     const cx = gx.st + (q + 0.5) * gx.step, cy = gy.st + (r + 0.5) * gy.step;
     // Majority color of a 7 × 7 sample inside the square, ignoring the symbol's black and white strokes.
-    const votes = new Map(); let white = 0, dark = 0, tot = 0;
+    const votes = new Map(); let white = 0, dark = 0, tot = 0, gray = 0;
     for (let yy = -0.36; yy <= 0.361; yy += 0.12) for (let xx = -0.36; xx <= 0.361; xx += 0.12) {
       const p = px(cx + xx * gx.step, cy + yy * gy.step), L = (p[0] + p[1] + p[2]) / 3, sat = Math.max(...p) - Math.min(...p); tot++;
       // On a solid color chart a near-white square is a stitch (ivory, white), not bare canvas.
       if (L > 236 && sat < 20 && !(solid && L < 254)) { white++; continue; }
       if (L < 60 && sat < 30) { dark++; continue; }
+      if (sat < 30 && L >= 60) gray++; // a gray grid line, not a symbol
       const k = (p[0] >> 4) + "," + (p[1] >> 4) + "," + (p[2] >> 4), v = votes.get(k) || { n: 0, s: [0, 0, 0] }; v.n++; v.s[0] += p[0]; v.s[1] += p[1]; v.s[2] += p[2]; votes.set(k, v);
     }
     let best = null; for (const v of votes.values()) if (!best || v.n > best.n) best = v;
@@ -3122,10 +3127,20 @@ function chartFromStatedSize(c, W, H, keyCols) {
       if (kn) { const j = kv.indexOf(Math.max(...kv)); raw.push(keyCols[j].slice()); continue; } }
     if (best && best.n >= tot * 0.25) col = best.s.map(t => t / best.n);
     else if (dark >= tot * 0.5) col = [20, 20, 20];                 // black stitch
-    else if (white >= tot * 0.5) col = dark + (tot - white - dark) > tot * 0.04 ? [252, 251, 248] : null; // white stitch (marked) or bare
+    else if (white >= tot * 0.5) col = tot - white - gray > tot * 0.04 ? [252, 251, 248] : null; // white stitch (marked with a symbol) or bare (only grid lines)
     else col = best ? best.s.map(t => t / best.n) : null;
+    // In a picture of a chart, white and pale gray squares are the paper and its grid lines, not thread.
+    if (viaComb && col && Math.max(...col) - Math.min(...col) < 22 && (col[0] + col[1] + col[2]) / 3 > 185) col = null;
     raw.push(col);
   }
+  // A picture of a chart blurs the edges between squares into in-between shades: a shade used on only a few squares
+  // joins the closest color that's used a lot.
+  if (viaComb) { const grp = new Map(), key = c2 => c2.map(v => v >> 4).join(",");
+    raw.forEach(c2 => { if (!c2) return; const k = key(c2), g2 = grp.get(k) || { n: 0, c: c2 }; g2.n++; grp.set(k, g2); });
+    const tot2 = raw.filter(Boolean).length, big = [...grp.values()].filter(g2 => g2.n >= Math.max(4, tot2 * 0.012));
+    if (big.length) for (let i = 0; i < raw.length; i++) { const c2 = raw[i]; if (!c2 || big.includes(grp.get(key(c2)))) continue;
+      let b2 = null, bd = 1e9; for (const g2 of big) { const dd = (g2.c[0] - c2[0]) ** 2 + (g2.c[1] - c2[1]) ** 2 + (g2.c[2] - c2[2]) ** 2; if (dd < bd) { bd = dd; b2 = g2; } }
+      raw[i] = b2.c.slice(); } }
   // The "center of chart" mark (a gray X on one square) isn't a thread: a lone gray square takes its neighbors' color.
   const grayish = c2 => c2 && Math.max(...c2) - Math.min(...c2) < 25 && (c2[0] + c2[1] + c2[2]) / 3 < 200 && (c2[0] + c2[1] + c2[2]) / 3 > 60;
   const same = (a, b) => a && b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 45;
