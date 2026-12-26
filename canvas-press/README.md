@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zb
+- **Open a chart PDF** reads charts that are pictures (made by AI image tools like Gemini): it finds the faint, evenly spaced grid lines even where colored squares break them, uses the grid size the page states ("80 × 80 grid"), and snaps each square to the nearest thread in the DMC key. White paper stays bare canvas. Drawn charts read exactly as before.
+
 ### 2026.12.10-za
 - Painting and erasing follow only the finger, pen or mouse that started the stroke: another finger or a resting hand can't draw a line from the last stitch to where it is. A second finger landing right after the first (a pinch) takes back that first stroke. After you use a pen (Apple Pencil), touches move the view instead of painting for a minute (palm rejection). A mouse button released outside the window ends the stroke.
 

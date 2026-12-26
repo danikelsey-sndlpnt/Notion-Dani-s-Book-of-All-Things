@@ -1635,7 +1635,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-za";
+const APP_VERSION = "2026.12.10-zb";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2963,6 +2963,8 @@ function chartStatedSize(t) {
   const r = {};
   let m = t.match(/\(?\s*(\d{1,3})\s*[wW]?\s*[x×]\s*(\d{1,3})\s*[hH]?\s*stitch/i) || t.match(/stitch(?:es| count)?\s*:?\s*(\d{1,3})\s*[wW]?\s*[x×]\s*(\d{1,3})/i);
   if (m) { r.w = +m[1]; r.h = +m[2]; }
+  // "~70 × 70 stitches (80 × 80 grid)": the chart drawn is the whole grid, so read that many squares.
+  m = t.match(/(\d{1,3})\s*[x×]\s*(\d{1,3})\s*grid\b/i); if (m) { r.w = +m[1]; r.h = +m[2]; r.grid = true; }
   m = t.match(/(\d{1,2}(?:\.\d+)?)\s*(?:"|in(?:ches)?\b)\s*[wW]?\s*[x×]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|in(?:ches)?\b)/i);
   if (m) { r.wIn = +m[1]; r.hIn = +m[2]; }
   m = t.match(/(\d{2})\s*(?:-|\s)?(?:ct|count)\b/i) || t.match(/(?:fabric|aida|canvas|mesh)\s*(?:count)?\s*:?\s*(\d{2})\b/i); if (m && +m[1] >= 10 && +m[1] <= 40) r.count = +m[1];
@@ -3011,6 +3013,26 @@ function stitchlySection(c, codes) {
 // A chart page that states its size ("Pattern Size: 19 x 24"): find that many evenly spaced grid lines across and down
 // (gray or black, any thickness), then read each square from its corners. White squares with a mark in them are white
 // stitches; plain white squares are bare. Colors are grouped and each group named by its closest DMC thread.
+// Pictures of charts (made by AI image tools like Gemini, or photos and screenshots): thin faint lines, broken
+// everywhere by colored squares. Each column scores how many of its pixels are a thin dark line (darker than the pixels
+// a few steps to each side); the grid is the evenly spaced comb of W + 1 such columns that scores best.
+function combGrid(d, w, h, W, H) {
+  const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  const P = new Float32Array(w), Q = new Float32Array(h), o = 3;
+  for (let y = o; y < h - o; y++) for (let x = o; x < w - o; x++) { const i = y * w + x, v = g[i];
+    if (v < Math.min(g[i - o], g[i + o]) - 12) P[x]++;
+    if (v < Math.min(g[i - o * w], g[i + o * w]) - 12) Q[y]++; }
+  const comb = (R, n, N) => { const S = new Float32Array(n); for (let i = 0; i < n; i++) S[i] = Math.max(R[i], R[i - 1] || 0, R[i + 1] || 0);
+    let best = null;
+    for (let st = 4; st * N < n; st += 0.05) for (let a = 0; a + st * N < n - 1; a++) { let sc = 0; for (let k = 0; k <= N; k++) sc += S[Math.round(a + k * st)]; if (!best || sc > best.sc) best = { sc, a, st }; }
+    if (!best) return null;
+    // Each line must stand out: the comb's columns against the columns halfway between them.
+    let mid = 0; for (let k = 0; k < N; k++) mid += S[Math.round(best.a + (k + 0.5) * best.st)];
+    return best.sc / (N + 1) > 2.5 * (mid / N + 1) ? { a: best.a, b: best.a + best.st * N, st: best.st } : null; };
+  const cx = comb(P, w, W), cy = comb(Q, h, H);
+  if (!cx || !cy || Math.abs(cx.st - cy.st) / cx.st > 0.12) return null;
+  return { x: { a: cx.a, b: cx.b }, y: { a: cy.a, b: cy.b }, W, H };
+}
 function chartFromStatedSize(c, W, H, keyCols) {
   const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const line = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.max(r, g, b) - Math.min(r, g, b) < 26 && (r + g + b) / 3 < 222; };
@@ -3049,7 +3071,7 @@ function chartFromStatedSize(c, W, H, keyCols) {
     const sx0 = (bx.b - bx.a) / W, sy0 = (by.b - by.a) / H;
     if (sx0 < 3 || sy0 < 3 || Math.abs(sx0 - sy0) / sx0 > 0.15) bx = by = null; // those lines weren't the stitch grid
   }
-  if (!bx || !by) { solid = true;
+  if (!bx || !by) solidBlock: { solid = true;
     // Colored grid lines (pink, maroon…) or none at all: the chart is the big solid block on the page. Its columns
     // and rows are mostly ink; titles, row numbers and the color key are thin. Split that block into the stated size.
     const ink = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return !(r > 240 && g > 240 && b > 240); };
@@ -3058,12 +3080,18 @@ function chartFromStatedSize(c, W, H, keyCols) {
     const span = (C, n) => { const mx = Math.max(...C); let best = null, a = -1;
       for (let i = 0; i <= n; i++) { const on = i < n && C[i] >= mx * 0.5; if (on && a < 0) a = i; if (!on && a >= 0) { if (!best || i - a > best.b - best.a) best = { a, b: i }; a = -1; } }
       return best; };
-    const sx = span(cntV, w), sy = span(cntH, h); if (!sx || !sy) return null;
-    const aw = sx.b - sx.a, ah = sy.b - sy.a; if (aw < W * 3 || ah < H * 3) return null;
+    const sx = span(cntV, w), sy = span(cntH, h); if (!sx || !sy) break solidBlock;
+    const aw = sx.b - sx.a, ah = sy.b - sy.a; if (aw < W * 3 || ah < H * 3) break solidBlock;
     if (Math.abs(aw / ah - H / W) < Math.abs(aw / ah - W / H) && W !== H) { const t = W; W = H; H = t; }
-    if (Math.abs((aw / W) / (ah / H) - 1) > 0.12) return null; // the block isn't that many square stitches
-    bx = { a: sx.a, b: sx.b }; by = { a: sy.a, b: sy.b };
+    if (Math.abs((aw / W) / (ah / H) - 1) > 0.12) break solidBlock; // the block isn't that many square stitches
+    bx = { a: sx.a, b: sx.b }; by = { a: sy.a, b: sy.b }; solid = "ok";
   }
+  if (solid === true) { solid = false; bx = by = null; // no solid block either: maybe a picture of a chart
+    const cb = combGrid(d, w, h, W, H) || (W !== H ? combGrid(d, w, h, H, W) : null); if (!cb) return null;
+    bx = cb.x; by = cb.y; W = cb.W; H = cb.H; var viaComb = true; }
+  if (solid === "ok") solid = true;
+  // Colors guessed from the DMC legend are only for pictures of charts; drawn charts keep their own exact colors.
+  if (keyCols && keyCols.loose && !viaComb) keyCols = null;
   const gx = { st: bx.a, step: (bx.b - bx.a) / W }, gy = { st: by.a, step: (by.b - by.a) / H };
   if (gx.step < 3 || gy.step < 3 || Math.abs(gx.step - gy.step) / gx.step > 0.15) return null;
   const px = (x, y) => { const i = (Math.round(Math.min(h - 1, Math.max(0, y))) * w + Math.round(Math.min(w - 1, Math.max(0, x)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
@@ -3083,11 +3111,14 @@ function chartFromStatedSize(c, W, H, keyCols) {
     let col;
     // The key gives each color's exact code: each sample votes for the key color it's closest to, so symbol letters
     // and dots on a square don't make new colors.
-    if (keyCols && keyCols.length > 1) { const kv = new Array(keyCols.length).fill(0); let kn = 0;
+    if (keyCols && keyCols.length > 1) { const kv = new Array(keyCols.length).fill(0); let kn = 0, kw = 0;
       for (let yy = -0.38; yy <= 0.381; yy += 0.095) for (let xx = -0.38; xx <= 0.381; xx += 0.095) {
         const p = px(cx + xx * gx.step, cy + yy * gy.step); let bi = -1, bd = 1e9;
+        if (p[0] > 238 && p[1] > 238 && p[2] > 238) { kw++; continue; } // white paper: bare canvas
+        if (keyCols.loose && Math.max(...p) - Math.min(...p) < 22 && p[0] > 165) { kw++; continue; } // a faint grid line
         keyCols.forEach((k, j) => { const dd = (k[0] - p[0]) ** 2 + (k[1] - p[1]) ** 2 + (k[2] - p[2]) ** 2; if (dd < bd) { bd = dd; bi = j; } });
-        if (bd < 40 * 40) { kv[bi]++; kn++; } }
+        if (bd < (keyCols.loose ? 110 * 110 : 40 * 40)) { kv[bi]++; kn++; } }
+      if (kw > kn) { raw.push(null); continue; }
       if (kn) { const j = kv.indexOf(Math.max(...kv)); raw.push(keyCols[j].slice()); continue; } }
     if (best && best.n >= tot * 0.25) col = best.s.map(t => t / best.n);
     else if (dark >= tot * 0.5) col = [20, 20, 20];                 // black stitch
@@ -3497,7 +3528,9 @@ async function readChartPdf(buf) {
       const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: x, viewport: vp }).promise;
-      const keyCols = [...new Set([...all.matchAll(/#([0-9a-f]{6})\b/gi)].map(m => "#" + m[1].toLowerCase()))].map(unhex);
+      let keyCols = [...new Set([...all.matchAll(/#([0-9a-f]{6})\b/gi)].map(m => "#" + m[1].toLowerCase()))].map(unhex);
+      // No color codes, but a DMC legend: snap each square to those threads (pictures of charts shade their squares).
+      if (keyCols.length < 2 && codes.length >= 2) { keyCols = codes.map(k => dmcByCode(k)).filter(Boolean).map(dm => unhex("#" + dm[2])); keyCols.loose = true; }
       let r = null; try { r = chartFromStatedSize(c, st.w, st.h, keyCols.length > 1 ? keyCols : null); } catch (e) { r = null; } c.width = 1;
       if (r && r.px.some(v => v >= 0)) { best = r; best.page = n; }
     } }
