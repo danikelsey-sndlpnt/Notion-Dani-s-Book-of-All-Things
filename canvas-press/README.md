@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zc
+- Picture charts (AI-made, e.g. Gemini) line up with the chart's bold every-10 lines, which match its numbers, even when the thin lines don't. White paper and gray grid lines stay bare canvas (no more white stripes or gray specks). In-between shades on a few squares join the closest main color. Drawn charts read as before.
+
 ### 2026.12.10-zb
 - **Open a chart PDF** reads charts that are pictures (made by AI image tools like Gemini): it finds the faint, evenly spaced grid lines even where colored squares break them, uses the grid size the page states ("80 × 80 grid"), and snaps each square to the nearest thread in the DMC key. White paper stays bare canvas. Drawn charts read exactly as before.
 
