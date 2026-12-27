@@ -1585,7 +1585,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zf";
+const APP_VERSION = "2026.12.10-zg";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9806,10 +9806,20 @@ $("openStitch").onchange = async e => {
 };
 // A listing picture: the design painted on mono canvas, with 2 inches of bare canvas on every side (at the design's mesh),
 // lying on a soft background with a shadow.
+function mockupLines(borderIn = 2) {
+  const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), f = v => (Math.round(v * 100) / 100).toString();
+  const name = ($("libName").value || "").trim(), out = [];
+  if (name) out.push({ t: name, title: true });
+  out.push({ t: `Design size: ${f(d.w / mesh)}" × ${f(d.h / mesh)}" (${d.w} × ${d.h} stitches) on ${mesh} mesh` });
+  out.push({ t: `Canvas size: ${f((d.w + B * 2) / mesh)}" × ${f((d.h + B * 2) / mesh)}", with a ${borderIn}" border of bare canvas on every side` });
+  out.push({ t: "Printed canvas, not stitched. Colors may vary." });
+  return out;
+}
 function mockupCanvas(borderIn = 2) {
   const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), N = d.w + B * 2, M = d.h + B * 2;
   const k = Math.max(6, Math.min(22, Math.floor(2600 / Math.max(N, M)))), pad = Math.round(Math.max(N, M) * k * 0.07);
-  const c = document.createElement("canvas"); c.width = N * k + pad * 2; c.height = M * k + pad * 2;
+  const lines = mockupLines(borderIn), fs = Math.round(Math.max(N, M) * k * 0.032), band = lines ? Math.round(fs * (lines.length * 1.6 + 1.2)) : 0;
+  const c = document.createElement("canvas"); c.width = N * k + pad * 2; c.height = M * k + pad * 2 + band;
   const x = c.getContext("2d");
   const bg = x.createLinearGradient(0, 0, c.width, c.height); bg.addColorStop(0, "#f6f2ec"); bg.addColorStop(1, "#e9e3da"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
   // The canvas piece and its shadow; the holes show the white board under it.
@@ -9826,13 +9836,21 @@ function mockupCanvas(borderIn = 2) {
   // A soft light from the top left so it reads as a real piece of canvas.
   const lg = x.createLinearGradient(pad, pad, pad + N * k, pad + M * k); lg.addColorStop(0, "rgba(255,255,255,.10)"); lg.addColorStop(1, "rgba(0,0,0,.06)");
   x.fillStyle = lg; x.fillRect(pad, pad, N * k, M * k);
-  return { canvas: c, N, M, B };
+  // The write-up under the canvas: name, sizes and mesh, and the printed-canvas note.
+  if (lines) { x.textAlign = "center"; x.textBaseline = "middle"; let y = pad + M * k + pad * 0.55 + fs * 0.6;
+    lines.forEach((ln, i) => { x.fillStyle = i === lines.length - 1 ? "#7a6f66" : "#3b322c";
+      x.font = `${i === 0 && ln.title ? 700 : i === lines.length - 1 ? "italic 400" : 500} ${Math.round(fs * (i === 0 && ln.title ? 1.25 : 1))}px Figtree, "Segoe UI", system-ui, sans-serif`;
+      const room = c.width * 0.92, wd = x.measureText(ln.t).width; if (wd > room) x.font = x.font.replace(/(\d+)px/, (m0, n) => Math.floor(n * room / wd) + "px");
+      x.fillText(ln.t, c.width / 2, y); y += fs * 1.6; }); }
+  return { canvas: c, N, M, B, text: lines ? lines.map(l => l.t).join("\n") : "" };
 }
 $("saveMockup").onclick = async () => {
   const d = S.design; if (!d) { toast("Make or open a design first."); return; }
   const m = mockupCanvas(2), wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), cw = (m.N / S.mesh).toFixed(2), ch = (m.M / S.mesh).toFixed(2);
   await saveFile(`canvas-mockup-${wi}x${hi}in-${S.mesh}mesh.png`, await canvasBlob(m.canvas));
-  toast(`Saved the canvas mockup: your ${wi} × ${hi} in design with 2 in of bare canvas on every side (${cw} × ${ch} in canvas, ${m.B} stitches of border on ${S.mesh} mesh).`, 7000);
+  // The same write-up, ready to paste into a listing.
+  let copied = false; try { await navigator.clipboard.writeText(m.text); copied = true; } catch (e) {}
+  toast(`Saved the canvas mockup: your ${wi} × ${hi} in design with 2 in of bare canvas on every side (${cw} × ${ch} in canvas, ${S.mesh} mesh), with the size and "Printed canvas, not stitched. Colors may vary." written under it.` + (copied ? " The write-up is copied too: paste it into your listing." : ""), 8000);
 };
 $("saveStitchPng").onclick = async () => { if (!S.design) return; await saveFile("design-" + S.design.w + "x" + S.design.h + ".png", await canvasBlob(designCanvas)); };
 $("saveChart").onclick = async () => {

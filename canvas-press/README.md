@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zg
+- The canvas mockup has a write-up under the canvas: the design's name (from My designs), design size in inches and stitches with the mesh, the full canvas size with its 2" bare border, and "Printed canvas, not stitched. Colors may vary." The same text is copied for pasting into a listing (where the browser allows). Long lines shrink to fit.
+
 ### 2026.12.10-zf
 - New **Canvas mockup (PNG)** in Save the design: a listing picture of the design painted on mono canvas with exactly 2 inches of bare canvas on every side (2 × mesh stitches), on a soft background with a shadow. The file name and message give the design and full canvas sizes.
 
