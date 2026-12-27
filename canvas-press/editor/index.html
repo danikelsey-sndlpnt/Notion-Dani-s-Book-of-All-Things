@@ -1635,7 +1635,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zc";
+const APP_VERSION = "2026.12.10-zd";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -7547,6 +7547,9 @@ const starPath = (pts, r1, r2, cx = 50, cy = 52) => { let p = ""; for (let i = 0
 const circ = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 const MOTIFS = {
   heart: { name: "Heart", inches: 1, aspect: 1.08, parts: [{ d: "M50 92 C22 72 3 54 3 32 C3 15 16 4 31 4 C41 4 47 10 50 18 C53 10 59 4 69 4 C84 4 97 15 97 32 C97 54 78 72 50 92 Z", color: "main" }] },
+  // A stitch-for-stitch chart (your Beginner Bow, 13 mesh): each letter is one stitch in that DMC color, "." is bare.
+  beginnerBow: { name: "Beginner bow", inches: 40 / 13, aspect: 38 / 40, key: { a: "601", b: "604", c: "605" },
+    grid: ["..aaaa..........................aaaa..", ".aaabbaa......................aabbaaa.", ".acabbbaa....................aabbbaca.", "accabbbbba..................abbbbbacca", "acccabbbbba................abbbbbaccca", "accccaabbbba..............abbbbaacccca", "acccccaaabbba............abbbbacccccca", "acccccccaaabba..........abbaaaccccccca", "accccccccccaaba........abaacccccccccca", "accccccccccccaaa.aaaa.abacccccccccccca", "acccccccccccccaaacacaaaaccccccccccccca", ".accccccaacccccacaccacacccccaacccccca.", ".acccccccaaaaaaaccccacaaaaaacccccccca.", ".accccccccccccaaccccacaccccccccccccca.", ".acccccccccccaaaccccccaacccccccccccca.", "accccccccccaaccaccccccacaaacccccccccca", "acccccccccccccccaaaaaaccccccccccccccca", "accccccccccccccaacaacaacccccccccccccca", "acccccccccccccaaccaaccaaccccccccccccca", "accccccccccccacaca..acacacccccccccccca", ".accccccccaaacacca..acaacaaacccccccca.", ".acccccaaacaccacca..acccccacaaaccccca.", "..aaaaa.accacccca....accccacca.aaaaa..", ".......acaaccacca....accaccacca.......", "......accaccccca......acccccacca......", ".....aaccaccacca......accaccaccca.....", ".....accacccaca........accaccacca.....", "....accccccacca........aacaccaccca....", "...aacccccccca..........accccccccca...", "...accccccacca..........accacccccca...", "..accccccaccca..........acccacccccca..", "..accccccaccca...........accacccccca..", "..accccccccca............accccccccca..", "..accccccccca............accccccccca..", "..acccccccca..............acccccccca..", "...accccccca..............acccccccaa..", "....acccccca..............accccccaa...", ".....aacccca..............accccca.....", "......aaacca..............accaaa......", ".........aaa..............aaa........."] },
   egg: { name: "Egg", inches: 1.25, aspect: 0.75, parts: [{ d: eggPath(), color: "main" }] },
   star: { name: "Star", inches: 1, aspect: 1.05, parts: [{ d: starPath(5, 48, 20), color: "main" }] },
   bow: { name: "Bow", inches: 1, aspect: 1.45, parts: [
@@ -7575,6 +7578,14 @@ const MOTIFS = {
   ornament: { name: "Ornament", inches: 1, aspect: 0.85, parts: [{ d: circ(50, 58, 40), color: "main" }, { d: "M40 8 L60 8 L60 20 L40 20 Z", color: "415" }] },
   candycane: { name: "Candy cane", inches: 1.5, aspect: 0.6, parts: [{ stroke: true, w: 18, d: "M62 97 L62 32 C62 6 24 6 24 32", color: "main" }, { stroke: true, w: 18, cap: "butt", d: "M62 84 L62 78 M62 64 L62 58 M62 44 L62 38 M30 14 L36 9", color: "BLANC", minW: 9 }] },
 };
+// Chart shapes come out exactly as charted at their own size; bigger or smaller scales them stitch by stitch.
+function rasterGridMotif(M, H, wide = 1) {
+  const G = M.grid, h0 = G.length, w0 = G[0].length, mask = new Uint8Array(w0 * h0), colors = new Array(w0 * h0).fill(null);
+  for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) { const ch = G[y][x]; if (ch === "." || !M.key[ch]) continue; mask[y * w0 + x] = 1; colors[y * w0 + x] = motifColor(M.key[ch], [0, 0, 0]); }
+  const W = Math.max(2, Math.round(H * (w0 / h0) * wide));
+  const R = resizeColored({ w: w0, h: h0, cells: mask }, colors, W, H);
+  return { w: R.cells.w, h: R.cells.h, mask: R.cells.cells, colors: R.colors };
+}
 function motifColor(spec, main) {
   if (spec === "main") return main.slice();
   if (spec === "dark") return main.map(v => Math.round(v * 0.68));
@@ -7582,6 +7593,7 @@ function motifColor(spec, main) {
 }
 function rasterMotif(id, H, main, wide = 1) {
   if (id === "logo") return rasterLogo(H, main);
+  if (MOTIFS[id].grid) return rasterGridMotif(MOTIFS[id], H, wide);
   const M = MOTIFS[id], W = Math.max(2, Math.round(H * M.aspect * wide)), k = 12, cvs = document.createElement("canvas"); cvs.width = W * k; cvs.height = H * k;
   const x = cvs.getContext("2d"), sx = cvs.width / 100, sy = cvs.height / 100;
   const cov = M.parts.map(part => {
@@ -7659,7 +7671,7 @@ function startMotif(id) {
   if (!S.design) return;
   const d = S.design, main = (d.pal[S.sel] || (dmcByCode("321") ? unhex("#" + dmcByCode("321")[2]) : [200, 30, 40])).slice();
   S.selection = null; setTool("text");
-  S.stamp = { clip: true, motif: { id, h: Math.max(4, Math.round(MOTIFS[id].inches * S.mesh)), main, ops: [] }, color: [0, 0, 0], cells: { w: 1, h: 1, cells: new Uint8Array(1) }, colors: [null] };
+  S.stamp = { clip: true, motif: { id, h: MOTIFS[id].grid ? MOTIFS[id].grid.length : Math.max(4, Math.round(MOTIFS[id].inches * S.mesh)), main, ops: [] }, color: [0, 0, 0], cells: { w: 1, h: 1, cells: new Uint8Array(1) }, colors: [null] };
   buildMotifStamp();
   // Start in the middle of what you're looking at.
   const r = view.getBoundingClientRect(), [wx, wy] = toWorld(splitOn() ? r.width * 0.75 : r.width / 2, r.height / 2);
@@ -7669,6 +7681,7 @@ function startMotif(id) {
 }
 function recolorMotif(i) {
   const st = S.stamp; if (!st || !st.motif || !S.design.pal[i]) return false;
+  if (MOTIFS[st.motif.id] && MOTIFS[st.motif.id].grid) return false; // a chart shape keeps its own thread colors
   S.sel = i; st.motif.main = S.design.pal[i].slice(); if (st.motif.id === "logo") st.motif.mono = true; buildMotifStamp(); renderPalette(); return true;
 }
 function renderShapeGrid() {
@@ -7689,6 +7702,9 @@ function renderShapeGrid() {
     const b = document.createElement("button"); b.type = "button"; b.title = MOTIFS[id].name;
     const c = document.createElement("canvas"); c.width = 88; c.height = 88; const x = c.getContext("2d");
     const asp = MOTIFS[id].aspect, w = asp >= 1 ? 80 : 80 * asp, h = asp >= 1 ? 80 / asp : 80; x.translate((88 - w) / 2, (88 - h) / 2); x.scale(w / 100, h / 100);
+    if (MOTIFS[id].grid) { const G = MOTIFS[id].grid, k = 100 / G.length, kx = 100 / G[0].length;
+      G.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch === "." || !MOTIFS[id].key[ch]) return; x.fillStyle = hex(motifColor(MOTIFS[id].key[ch], [0, 0, 0])); x.fillRect(xx * kx, yy * k, kx + 0.3, k + 0.3); }));
+      const t = document.createElement("span"); t.textContent = MOTIFS[id].name; b.append(c, t); b.onclick = () => startMotif(id); g.appendChild(b); continue; }
     for (const part of MOTIFS[id].parts) { const col = motifColor(part.color, [199, 43, 59]), p = new Path2D(part.d); x.fillStyle = x.strokeStyle = hex(col); if (part.stroke) { x.lineWidth = part.w; x.lineCap = "round"; x.stroke(p); } else x.fill(p); }
     const t = document.createElement("span"); t.textContent = MOTIFS[id].name;
     b.append(c, t); b.onclick = () => startMotif(id); g.appendChild(b);

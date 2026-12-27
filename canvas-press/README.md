@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zd
+- New shape: **Beginner bow**, stitch for stitch from Dani's chart (38 × 40 stitches, DMC 601, 604, 605; 319 + 52 + 646 = 1,017 stitches). Shapes can now be exact charts ("grid" motifs): they open at their charted size in their own DMC colors, and Bigger/Smaller scale them stitch by stitch.
+
 ### 2026.12.10-zc
 - Picture charts (AI-made, e.g. Gemini) line up with the chart's bold every-10 lines, which match its numbers, even when the thin lines don't. White paper and gray grid lines stay bare canvas (no more white stripes or gray specks). In-between shades on a few squares join the closest main color. Drawn charts read as before.
 
