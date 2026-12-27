@@ -1584,7 +1584,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zd";
+const APP_VERSION = "2026.12.10-ze";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -2937,10 +2937,19 @@ function stitchlyGrid(c) {
     pk.sort((a, b) => a - b); const th = (pk.length ? pk[pk.length >> 1] : mx) * 0.6, out = [];
     for (let i = 0; i < n; i++) if (P[i] >= th) { const g = out[out.length - 1]; if (g && i - g.b <= 2) { g.b = i; g.s += P[i] * i; g.m += P[i]; } else out.push({ a: i, b: i, s: P[i] * i, m: P[i] }); }
     let cs = out.map(g => g.s / g.m); if (cs.length < 3) return null;
+    // A black (bold) line's gray edges show up as two lines a few pixels apart: count them as one.
+    { const d0 = cs.slice(1).map((v, i) => v - cs[i]).sort((a, b) => a - b), m0 = d0[d0.length >> 1], mg = [cs[0]];
+      for (let i = 1; i < cs.length; i++) { if (cs[i] - mg[mg.length - 1] < m0 * 0.35) mg[mg.length - 1] = (mg[mg.length - 1] + cs[i]) / 2; else mg.push(cs[i]); }
+      cs = mg; }
     // Keep the longest evenly spaced run.
     const df = cs.slice(1).map((v, i) => v - cs[i]).sort((a, b) => a - b), md = df[df.length >> 1];
     let best = [], cur = [cs[0]];
-    for (let i = 1; i < cs.length; i++) { const step = cs[i] - cs[i - 1]; if (Math.abs(step - md) < md * 0.25) cur.push(cs[i]); else { if (cur.length > best.length) best = cur; cur = [cs[i]]; } }
+    for (let i = 1; i < cs.length; i++) { const step = cs[i] - cs[i - 1];
+      if (Math.abs(step - md) < md * 0.25) cur.push(cs[i]);
+      // A black (bold) line every 5 or 10 squares isn't gray, so it leaves a double gap: put the missing line back.
+      // Lines hidden under a run of colored squares can leave a wider gap (a few squares): fill those too.
+      else if (Math.round(step / md) >= 2 && Math.round(step / md) <= 6 && Math.abs(step - Math.round(step / md) * md) < md * 0.25) { const k = Math.round(step / md); for (let j = 1; j < k; j++) cur.push(cs[i - 1] + step * j / k); cur.push(cs[i]); }
+      else { if (cur.length > best.length) best = cur; cur = [cs[i]]; } }
     if (cur.length > best.length) best = cur;
     return best.length >= 2 ? best : null;
   };
@@ -3431,6 +3440,13 @@ async function readStitchlyPdf(doc, texts) {
     if (r) secs.push({ n: +sm[1], ...r });
   }
   const r = stitchlyAssemble(W, H, secs, thread); if (!r) return null;
+  // The color list gives each thread's stitch count ("D601 … Stitches: 319"): a marked square goes to the thread
+  // that's short by one.
+  if (r.marked.length) { const want = new Map(); const all = texts.join(" ");
+    for (const mm of all.matchAll(/\bD(B5200|BLANC|ECRU|\d{2,4})\b[^]*?Stitches:\s*([\d,]+)/gi)) { const dm = dmcByCode(mm[1]); if (dm && !want.has(hex(unhex("#" + dm[2])))) want.set(hex(unhex("#" + dm[2])), +mm[2].replace(/,/g, "")); }
+    const have = r.pal.map(() => 0); r.px.forEach(v => { if (v >= 0) have[v]++; });
+    for (const i of r.marked) { const cur = r.px[i]; const short = r.pal.findIndex((c, j) => want.get(hex(c)) - have[j] === 1);
+      if (short >= 0 && cur >= 0 && want.get(hex(r.pal[cur])) - have[cur] === -1) { have[cur]--; have[short]++; r.px[i] = short; } } }
   const fc = texts[0].match(/Fabric count:\s*(\d+)/i); if (fc) r.mesh = +fc[1];
   r.pages = doc.numPages; r.dmcNamed = codes.length > 0; return r;
 }
@@ -3438,18 +3454,42 @@ function stitchlyAssemble(W, H, secs, thread) {
   if (!secs.length) return null;
   const SW = Math.max(...secs.map(s => s.cols)), SH = Math.max(...secs.map(s => s.rows)), across = Math.ceil(W / SW);
   const pal = [], idx = new Map(), px = new Int16Array(W * H).fill(-1);
+  // Charts print their colors a shade off from the thread's (DMC 605 printed nearer DMC 604). When the chart shows as
+  // many main colors as the key lists, pair them one to one (the closest pairing overall), not each to its nearest.
+  let pairOf = null, pairCl = [];
+  const rawAt = (X, Y) => { for (const sc of secs) { const c0 = ((sc.n - 1) % across) * SW, r0 = Math.floor((sc.n - 1) / across) * SH, q = X - c0, r = Y - r0; if (q >= 0 && r >= 0 && q < sc.cols && r < sc.rows) return sc.cells[r * sc.cols + q]; } return null; };
+  if (thread.length >= 2 && thread.length <= 7) {
+    const grp = new Map(); for (const s of secs) for (const col of s.cells) { if (col[0] > 238 && col[1] > 238 && col[2] > 238) continue; const k = col.map(v => v >> 4).join(","), g = grp.get(k) || { n: 0, s: [0, 0, 0] }; g.n++; g.s[0] += col[0]; g.s[1] += col[1]; g.s[2] += col[2]; grp.set(k, g); }
+    const tot = [...grp.values()].reduce((a, g) => a + g.n, 0), big = [...grp.values()].filter(g => g.n >= Math.max(3, tot * 0.01)).sort((a, b) => b.n - a.n).map(g => rgb2lab(...g.s.map(v => v / g.n)));
+    // Merge shades of one color (antialiasing) so each printed color counts once.
+    const cl = []; for (const L of big) if (!cl.some(c => (c[0] - L[0]) ** 2 + (c[1] - L[1]) ** 2 + (c[2] - L[2]) ** 2 < 8 * 8)) cl.push(L);
+    if (cl.length === thread.length) {
+      const n = cl.length, dist = cl.map(c => thread.map(t => (t.lab[0] - c[0]) ** 2 + (t.lab[1] - c[1]) ** 2 + (t.lab[2] - c[2]) ** 2));
+      let best = null, bs = 1e18; const perm = (arr, used, sc) => { if (sc >= bs) return; if (arr.length === n) { bs = sc; best = arr.slice(); return; } const i = arr.length; for (let j = 0; j < n; j++) if (!used[j]) { used[j] = 1; arr.push(j); perm(arr, used, sc + dist[i][j]); arr.pop(); used[j] = 0; } };
+      perm([], new Array(n).fill(0), 0);
+      pairCl = cl; if (best) pairOf = col => { const L = rgb2lab(...col); let bi = 0, bd = 1e9; cl.forEach((c, i) => { const dd = (c[0] - L[0]) ** 2 + (c[1] - L[1]) ** 2 + (c[2] - L[2]) ** 2; if (dd < bd) { bd = dd; bi = i; } }); return thread[best[bi]].rgb; };
+    } }
   for (const s of secs) {
     const c0 = ((s.n - 1) % across) * SW, r0 = Math.floor((s.n - 1) / across) * SH;
     for (let r = 0; r < s.rows; r++) for (let q = 0; q < s.cols; q++) {
       const X = c0 + q, Y = r0 + r; if (X >= W || Y >= H) continue;
       const col = s.cells[r * s.cols + q]; if (col[0] > 238 && col[1] > 238 && col[2] > 238) continue; // empty square
       let rgb = col;
-      if (thread.length) { const L = rgb2lab(...col); let best = null, bd = 1e9; for (const t of thread) { const dd = (t.lab[0] - L[0]) ** 2 + (t.lab[1] - L[1]) ** 2 + (t.lab[2] - L[2]) ** 2; if (dd < bd) { bd = dd; best = t; } } rgb = best.rgb; }
+      if (pairOf) rgb = pairOf(col);
+      else if (thread.length) { const L = rgb2lab(...col); let best = null, bd = 1e9; for (const t of thread) { const dd = (t.lab[0] - L[0]) ** 2 + (t.lab[1] - L[1]) ** 2 + (t.lab[2] - L[2]) ** 2; if (dd < bd) { bd = dd; best = t; } } rgb = best.rgb; }
       const key = hex(rgb); if (!idx.has(key)) { idx.set(key, pal.length); pal.push(rgb.slice()); }
       px[Y * W + X] = idx.get(key);
     }
   }
-  return { w: W, h: H, pal, px, stitchly: true, sections: secs.length };
+  // The center mark drawn on the middle square isn't a thread: when that square's printed color matches none of the
+  // chart's colors, it takes the color most of its neighbors have (and the key's stitch counts can correct that).
+  const marked = [];
+  if (pairOf) for (const [X, Y] of [[Math.floor((W - 1) / 2), Math.floor((H - 1) / 2)], [Math.ceil((W - 1) / 2), Math.ceil((H - 1) / 2)]]) {
+    const raw = rawAt(X, Y); if (!raw) continue; const L = rgb2lab(...raw);
+    if (Math.min(...pairCl.map(c => (c[0] - L[0]) ** 2 + (c[1] - L[1]) ** 2 + (c[2] - L[2]) ** 2)) < 20 * 20) continue;
+    const t = new Map(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = X + a, y = Y + b; if (x < 0 || y < 0 || x >= W || y >= H) return; const v = px[y * W + x]; t.set(v, (t.get(v) || 0) + 1); });
+    const [v] = [...t.entries()].sort((p, q) => q[1] - p[1])[0] || [-1]; px[Y * W + X] = v; marked.push(Y * W + X); }
+  return { w: W, h: H, pal, px, stitchly: true, sections: secs.length, marked };
 }
 async function readChartPdf(buf) {
   const lib = await loadPdfjs();
@@ -3487,7 +3527,9 @@ async function readChartPdf(buf) {
   // Also when what was found doesn't match the size the chart states (a key or a corner read as the chart).
   { const st0 = chartStatedSize(all); if (best && st0 && !((Math.abs(best.w - st0.w) <= 2 && Math.abs(best.h - st0.h) <= 2) || (Math.abs(best.w - st0.h) <= 2 && Math.abs(best.h - st0.w) <= 2))) { var keepBest = best; best = null; } }
   if (!best) { const st = chartStatedSize(all);
-    if (st) for (let n = 1; n <= Math.min(doc.numPages, 12) && !best; n++) {
+    // Every page is tried: a cover page's small picture of the design can pass for a chart, so the page with the most
+    // stitches wins (the real chart).
+    if (st) for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
       const page = await doc.getPage(n), vp = page.getViewport({ scale: 200 / 72 });
       const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
@@ -3496,7 +3538,7 @@ async function readChartPdf(buf) {
       // No color codes, but a DMC legend: snap each square to those threads (pictures of charts shade their squares).
       if (keyCols.length < 2 && codes.length >= 2) { keyCols = codes.map(k => dmcByCode(k)).filter(Boolean).map(dm => unhex("#" + dm[2])); keyCols.loose = true; }
       let r = null; try { r = chartFromStatedSize(c, st.w, st.h, keyCols.length > 1 ? keyCols : null); } catch (e) { r = null; } c.width = 1;
-      if (r && r.px.some(v => v >= 0)) { best = r; best.page = n; }
+      if (r) { r.stitched = r.px.reduce((a, v) => a + (v >= 0 ? 1 : 0), 0); if (r.stitched && (!best || r.stitched > best.stitched)) { best = r; best.page = n; } }
     } }
   if (!best && typeof keepBest !== "undefined") best = keepBest;
   if (best) { best.pages = doc.numPages; best.codes = codes; best.stated = chartStatedSize(all);

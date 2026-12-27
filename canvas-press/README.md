@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-ze
+- **Open a chart PDF** reads one-page Stitchly charts like Beginner Bow exactly (52 × 52, 319 + 52 + 646 stitches): black every-5 lines and their gray edges no longer break the grid, lines hidden under colored squares are filled in, printed colors pair one to one with the key's threads (DMC 605 printed close to 604 no longer swaps), and the center-marked square takes the color the key's stitch counts call for. Stated-size charts try every page and keep the one with the most stitches (a cover picture can't win). Other charts read as before.
+
 ### 2026.12.10-zd
 - New shape: **Beginner bow**, stitch for stitch from Dani's chart (38 × 40 stitches, DMC 601, 604, 605; 319 + 52 + 646 = 1,017 stitches). Shapes can now be exact charts ("grid" motifs): they open at their charted size in their own DMC colors, and Bigger/Smaller scale them stitch by stitch.
 
