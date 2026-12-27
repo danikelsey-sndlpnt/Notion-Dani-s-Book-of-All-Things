@@ -943,6 +943,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button class="btn small thread" id="saveStitchly" title="For StitchAlign, Stitchly and other stitch apps">Stitchly file (.stitchly)</button>
             <button class="btn small thread" id="saveOxs" title="Open Cross Stitch format, for StitchAlign, Pattern Keeper, KG-Chart and other stitch apps">OXS file (.oxs)</button>
             <button class="btn small" id="saveStitchPng">Stitch image (PNG)</button>
+            <button class="btn small" id="saveMockup" title="A picture of the painted canvas with 2 inches of bare canvas around the design, for listings">Canvas mockup (PNG)</button>
             <button class="btn small" id="saveChart">Chart (PNG)</button>
             <button class="btn small" id="saveKey">Color key (PDF)</button>
             <button class="btn small thread" id="savePattern" title="A stitchable chart: cover with sizes and color key, then chart pages with colors, symbols and numbered lines">Pattern with symbols (PDF)</button>
@@ -1635,7 +1636,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-ze";
+const APP_VERSION = "2026.12.10-zf";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9932,6 +9933,36 @@ $("openStitch").onchange = async e => {
     }
     toast(`Opened ${d.w} × ${d.h} stitches, ${d.pal.length} colors${extra ? " in their DMC colors" : ""}.` + (d.trimmed ? ` The plain white margin around it was cut off (the picture was ${d.trimmed[0]} × ${d.trimmed[1]}).` : "") + (extra && extra.board ? ` The empty board around the pattern was left out (the whole board was ${extra.board[0]} × ${extra.board[1]}).` : "") + (extra && extra.unknown.length ? ` These thread codes aren't DMC and show as gray: ${extra.unknown.join(", ")}.` : ""), 6000);
   } catch (err) { toast(err.message, 5000); }
+};
+// A listing picture: the design painted on mono canvas, with 2 inches of bare canvas on every side (at the design's mesh),
+// lying on a soft background with a shadow.
+function mockupCanvas(borderIn = 2) {
+  const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), N = d.w + B * 2, M = d.h + B * 2;
+  const k = Math.max(6, Math.min(22, Math.floor(2600 / Math.max(N, M)))), pad = Math.round(Math.max(N, M) * k * 0.07);
+  const c = document.createElement("canvas"); c.width = N * k + pad * 2; c.height = M * k + pad * 2;
+  const x = c.getContext("2d");
+  const bg = x.createLinearGradient(0, 0, c.width, c.height); bg.addColorStop(0, "#f6f2ec"); bg.addColorStop(1, "#e9e3da"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  // The canvas piece and its shadow; the holes show the white board under it.
+  x.save(); x.shadowColor = "rgba(60,45,30,.28)"; x.shadowBlur = k * 3; x.shadowOffsetX = k * 0.6; x.shadowOffsetY = k * 1.2;
+  x.fillStyle = "#d9d4cc"; x.fillRect(pad, pad, N * k, M * k); x.restore();
+  const t = k * 0.66, o = (k - t) / 2, BARE_C = [242, 239, 231];
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+    const X = pad + i * k, Y = pad + j * k, dx = i - B, dy = j - B;
+    const v = dx >= 0 && dy >= 0 && dx < d.w && dy < d.h ? d.px[dy * d.w + dx] : -1, col = v >= 0 ? d.pal[v] : BARE_C, over = (i + j) % 2 === 0;
+    const h = () => { x.fillStyle = shade(col, over ? 1 : 0.93); x.fillRect(X, Y + o, k, t); x.fillStyle = shade(col, 0.84); x.fillRect(X, Y + o + t - k * 0.08, k, k * 0.08); };
+    const vb = () => { x.fillStyle = shade(col, over ? 0.93 : 1); x.fillRect(X + o, Y, t, k); x.fillStyle = shade(col, 0.84); x.fillRect(X + o + t - k * 0.08, Y, k * 0.08, k); };
+    if (over) { vb(); h(); } else { h(); vb(); }
+  }
+  // A soft light from the top left so it reads as a real piece of canvas.
+  const lg = x.createLinearGradient(pad, pad, pad + N * k, pad + M * k); lg.addColorStop(0, "rgba(255,255,255,.10)"); lg.addColorStop(1, "rgba(0,0,0,.06)");
+  x.fillStyle = lg; x.fillRect(pad, pad, N * k, M * k);
+  return { canvas: c, N, M, B };
+}
+$("saveMockup").onclick = async () => {
+  const d = S.design; if (!d) { toast("Make or open a design first."); return; }
+  const m = mockupCanvas(2), wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), cw = (m.N / S.mesh).toFixed(2), ch = (m.M / S.mesh).toFixed(2);
+  await saveFile(`canvas-mockup-${wi}x${hi}in-${S.mesh}mesh.png`, await canvasBlob(m.canvas));
+  toast(`Saved the canvas mockup: your ${wi} × ${hi} in design with 2 in of bare canvas on every side (${cw} × ${ch} in canvas, ${m.B} stitches of border on ${S.mesh} mesh).`, 7000);
 };
 $("saveStitchPng").onclick = async () => { if (!S.design) return; await saveFile("design-" + S.design.w + "x" + S.design.h + ".png", await canvasBlob(designCanvas)); };
 $("saveChart").onclick = async () => {
