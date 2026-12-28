@@ -892,7 +892,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button class="btn small thread" id="saveStitchly" title="For StitchAlign, Stitchly and other stitch apps">Stitchly file (.stitchly)</button>
             <button class="btn small thread" id="saveOxs" title="Open Cross Stitch format, for StitchAlign, Pattern Keeper, KG-Chart and other stitch apps">OXS file (.oxs)</button>
             <button class="btn small" id="saveStitchPng">Stitch image (PNG)</button>
-            <button class="btn small" id="saveMockup" title="A picture of the painted canvas with 2 inches of bare canvas around the design, for listings">Canvas mockup (PNG)</button>
+            <button class="btn small" id="saveMockup" title="A picture of the printed canvas with 2 inches of bare canvas around the design, plus a text file with its sizes for your listing">Canvas mockup (picture + listing text)</button>
             <button class="btn small" id="saveChart">Chart (PNG)</button>
             <button class="btn small" id="saveKey">Color key (PDF)</button>
             <button class="btn small thread" id="savePattern" title="A stitchable chart: cover with sizes and color key, then chart pages with colors, symbols and numbered lines">Pattern with symbols (PDF)</button>
@@ -1585,7 +1585,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zg";
+const APP_VERSION = "2026.12.10-zh";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9806,51 +9806,51 @@ $("openStitch").onchange = async e => {
 };
 // A listing picture: the design painted on mono canvas, with 2 inches of bare canvas on every side (at the design's mesh),
 // lying on a soft background with a shadow.
-function mockupLines(borderIn = 2) {
+function mockupCanvas(borderIn = 2) {
+  // A printed canvas before stitching: thin threads with open square holes between them, the colors printed on the
+  // threads, bare canvas threads where nothing is printed, lying on a light board with a soft shadow.
+  const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), N = d.w + B * 2, M = d.h + B * 2;
+  const k = Math.max(8, Math.min(24, Math.floor(2600 / Math.max(N, M)))), pad = Math.round(Math.max(N, M) * k * 0.07);
+  const c = document.createElement("canvas"); c.width = N * k + pad * 2; c.height = M * k + pad * 2;
+  const x = c.getContext("2d");
+  const bg = x.createLinearGradient(0, 0, c.width, c.height); bg.addColorStop(0, "#f7f4ef"); bg.addColorStop(1, "#ebe6de"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.save(); x.shadowColor = "rgba(60,45,30,.22)"; x.shadowBlur = k * 2.5; x.shadowOffsetX = k * 0.4; x.shadowOffsetY = k * 0.9;
+  x.fillStyle = "#f1eee8"; x.fillRect(pad, pad, N * k, M * k); x.restore();
+  const CANVAS = [246, 243, 235], col = (i, j) => { const dx = i - B, dy = j - B, v = dx >= 0 && dy >= 0 && dx < d.w && dy < d.h ? d.px[dy * d.w + dx] : -1; return v >= 0 ? d.pal[v] : CANVAS; };
+  // Threads: each stitch spot is a thread crossing, so every square is filled with its printed color …
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { x.fillStyle = hex(col(i, j)); x.fillRect(pad + i * k, pad + j * k, k, k); }
+  // … a soft round shading along each thread, so they read as threads …
+  const tw = k * 0.5;
+  for (let j = 0; j < M; j++) { const y = pad + (j + 0.5) * k, g = x.createLinearGradient(0, y - tw / 2, 0, y + tw / 2); g.addColorStop(0, "rgba(0,0,0,.10)"); g.addColorStop(0.35, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(0,0,0,.12)"); x.fillStyle = g; x.fillRect(pad, y - tw / 2, N * k, tw); }
+  for (let i = 0; i < N; i++) { const X = pad + (i + 0.5) * k, g = x.createLinearGradient(X - tw / 2, 0, X + tw / 2, 0); g.addColorStop(0, "rgba(0,0,0,.08)"); g.addColorStop(0.35, "rgba(255,255,255,.10)"); g.addColorStop(1, "rgba(0,0,0,.10)"); x.fillStyle = g; x.fillRect(X - tw / 2, pad, tw, M * k); }
+  // … and the holes between them, at every corner where four squares meet: the board shows through, a little shaded.
+  const hs = k * 0.46;
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const X = pad + i * k - hs / 2, Y = pad + j * k - hs / 2, x0 = Math.max(pad, X), y0 = Math.max(pad, Y), x1 = Math.min(pad + N * k, X + hs), y1 = Math.min(pad + M * k, Y + hs); if (x1 <= x0 || y1 <= y0) continue;
+    x.fillStyle = "#e3dfd8"; x.fillRect(x0, y0, x1 - x0, y1 - y0);
+    x.fillStyle = "rgba(90,75,60,.18)"; x.fillRect(x0, y0, x1 - x0, Math.min(k * 0.09, y1 - y0)); x.fillRect(x0, y0, Math.min(k * 0.09, x1 - x0), y1 - y0);
+  }
+  return { canvas: c, N, M, B };
+}
+function mockupText(borderIn = 2) {
   const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), f = v => (Math.round(v * 100) / 100).toString();
   const name = ($("libName").value || "").trim(), out = [];
-  if (name) out.push({ t: name, title: true });
-  out.push({ t: `Design size: ${f(d.w / mesh)}" × ${f(d.h / mesh)}" (${d.w} × ${d.h} stitches) on ${mesh} mesh` });
-  out.push({ t: `Canvas size: ${f((d.w + B * 2) / mesh)}" × ${f((d.h + B * 2) / mesh)}", with a ${borderIn}" border of bare canvas on every side` });
-  out.push({ t: "Printed canvas, not stitched. Colors may vary." });
-  return out;
-}
-function mockupCanvas(borderIn = 2) {
-  const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), N = d.w + B * 2, M = d.h + B * 2;
-  const k = Math.max(6, Math.min(22, Math.floor(2600 / Math.max(N, M)))), pad = Math.round(Math.max(N, M) * k * 0.07);
-  const lines = mockupLines(borderIn), fs = Math.round(Math.max(N, M) * k * 0.032), band = lines ? Math.round(fs * (lines.length * 1.6 + 1.2)) : 0;
-  const c = document.createElement("canvas"); c.width = N * k + pad * 2; c.height = M * k + pad * 2 + band;
-  const x = c.getContext("2d");
-  const bg = x.createLinearGradient(0, 0, c.width, c.height); bg.addColorStop(0, "#f6f2ec"); bg.addColorStop(1, "#e9e3da"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
-  // The canvas piece and its shadow; the holes show the white board under it.
-  x.save(); x.shadowColor = "rgba(60,45,30,.28)"; x.shadowBlur = k * 3; x.shadowOffsetX = k * 0.6; x.shadowOffsetY = k * 1.2;
-  x.fillStyle = "#d9d4cc"; x.fillRect(pad, pad, N * k, M * k); x.restore();
-  const t = k * 0.66, o = (k - t) / 2, BARE_C = [242, 239, 231];
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
-    const X = pad + i * k, Y = pad + j * k, dx = i - B, dy = j - B;
-    const v = dx >= 0 && dy >= 0 && dx < d.w && dy < d.h ? d.px[dy * d.w + dx] : -1, col = v >= 0 ? d.pal[v] : BARE_C, over = (i + j) % 2 === 0;
-    const h = () => { x.fillStyle = shade(col, over ? 1 : 0.93); x.fillRect(X, Y + o, k, t); x.fillStyle = shade(col, 0.84); x.fillRect(X, Y + o + t - k * 0.08, k, k * 0.08); };
-    const vb = () => { x.fillStyle = shade(col, over ? 0.93 : 1); x.fillRect(X + o, Y, t, k); x.fillStyle = shade(col, 0.84); x.fillRect(X + o + t - k * 0.08, Y, k * 0.08, k); };
-    if (over) { vb(); h(); } else { h(); vb(); }
-  }
-  // A soft light from the top left so it reads as a real piece of canvas.
-  const lg = x.createLinearGradient(pad, pad, pad + N * k, pad + M * k); lg.addColorStop(0, "rgba(255,255,255,.10)"); lg.addColorStop(1, "rgba(0,0,0,.06)");
-  x.fillStyle = lg; x.fillRect(pad, pad, N * k, M * k);
-  // The write-up under the canvas: name, sizes and mesh, and the printed-canvas note.
-  if (lines) { x.textAlign = "center"; x.textBaseline = "middle"; let y = pad + M * k + pad * 0.55 + fs * 0.6;
-    lines.forEach((ln, i) => { x.fillStyle = i === lines.length - 1 ? "#7a6f66" : "#3b322c";
-      x.font = `${i === 0 && ln.title ? 700 : i === lines.length - 1 ? "italic 400" : 500} ${Math.round(fs * (i === 0 && ln.title ? 1.25 : 1))}px Figtree, "Segoe UI", system-ui, sans-serif`;
-      const room = c.width * 0.92, wd = x.measureText(ln.t).width; if (wd > room) x.font = x.font.replace(/(\d+)px/, (m0, n) => Math.floor(n * room / wd) + "px");
-      x.fillText(ln.t, c.width / 2, y); y += fs * 1.6; }); }
-  return { canvas: c, N, M, B, text: lines ? lines.map(l => l.t).join("\n") : "" };
+  if (name) out.push(name, "");
+  out.push(`Design size: ${f(d.w / mesh)}" x ${f(d.h / mesh)}" (${d.w} x ${d.h} stitches)`);
+  out.push(`Mesh: ${mesh} mesh`);
+  out.push(`Canvas size: ${f((d.w + B * 2) / mesh)}" x ${f((d.h + B * 2) / mesh)}", with a ${borderIn}" border of bare canvas on every side`);
+  out.push("", "Printed canvas, not stitched. Colors may vary.");
+  return out.join("\n") + "\n";
 }
 $("saveMockup").onclick = async () => {
   const d = S.design; if (!d) { toast("Make or open a design first."); return; }
-  const m = mockupCanvas(2), wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), cw = (m.N / S.mesh).toFixed(2), ch = (m.M / S.mesh).toFixed(2);
-  await saveFile(`canvas-mockup-${wi}x${hi}in-${S.mesh}mesh.png`, await canvasBlob(m.canvas));
-  // The same write-up, ready to paste into a listing.
-  let copied = false; try { await navigator.clipboard.writeText(m.text); copied = true; } catch (e) {}
-  toast(`Saved the canvas mockup: your ${wi} × ${hi} in design with 2 in of bare canvas on every side (${cw} × ${ch} in canvas, ${S.mesh} mesh), with the size and "Printed canvas, not stitched. Colors may vary." written under it.` + (copied ? " The write-up is copied too: paste it into your listing." : ""), 8000);
+  const m = mockupCanvas(2), wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), base = (($("libName").value || "").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "canvas") + `-${wi}x${hi}in-${S.mesh}mesh`;
+  // The picture first, then the listing text as its own file to paste into the listing.
+  await saveFile(base + "-mockup.png", await canvasBlob(m.canvas));
+  const text = mockupText(2);
+  await saveFile(base + "-listing.txt", new Blob([text], { type: "text/plain" }));
+  try { await navigator.clipboard.writeText(text); } catch (e) {}
+  toast(`Saved the canvas mockup picture and its listing text (${base}-listing.txt): sizes, mesh, the 2" border, and "Printed canvas, not stitched. Colors may vary."`, 8000);
 };
 $("saveStitchPng").onclick = async () => { if (!S.design) return; await saveFile("design-" + S.design.w + "x" + S.design.h + ".png", await canvasBlob(designCanvas)); };
 $("saveChart").onclick = async () => {

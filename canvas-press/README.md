@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zh
+- **Canvas mockup** now saves two files: the picture (no text on it) and a listing text file (name, design size and stitches, mesh, canvas size with the 2" bare border, "Printed canvas, not stitched. Colors may vary."), ready to paste. The picture now looks like printed mono canvas before stitching: thin threads with open holes, colors printed on the threads, bare white canvas around.
+
 ### 2026.12.10-zg
 - The canvas mockup has a write-up under the canvas: the design's name (from My designs), design size in inches and stitches with the mesh, the full canvas size with its 2" bare border, and "Printed canvas, not stitched. Colors may vary." The same text is copied for pasting into a listing (where the browser allows). Long lines shrink to fit.
 
