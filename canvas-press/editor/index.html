@@ -1636,7 +1636,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zh";
+const APP_VERSION = "2026.12.10-zi";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3032,22 +3032,29 @@ function combGrid(d, w, h, W, H) {
   for (let y = o; y < h - o; y++) for (let x = o; x < w - o; x++) { const i = y * w + x, v = g[i];
     if (v < Math.min(g[i - o], g[i + o]) - 12) { P[x]++; if (v < 150) Pb[x]++; }
     if (v < Math.min(g[i - o * w], g[i + o * w]) - 12) { Q[y]++; if (v < 150) Qb[y]++; } }
-  const comb = (R, n, N) => { const S = new Float32Array(n); for (let i = 0; i < n; i++) S[i] = Math.max(R[i], R[i - 1] || 0, R[i + 1] || 0);
+  const comb = (R, n, N, lo = 4, hi = 1e9) => { const S = new Float32Array(n); for (let i = 0; i < n; i++) S[i] = Math.max(R[i], R[i - 1] || 0, R[i + 1] || 0);
     let best = null;
-    for (let st = 4; st * N < n; st += 0.05) for (let a = 0; a + st * N < n - 1; a++) { let sc = 0; for (let k = 0; k <= N; k++) sc += S[Math.round(a + k * st)]; if (!best || sc > best.sc) best = { sc, a, st }; }
+    for (let st = lo; st * N < n && st <= hi; st += 0.05) for (let a = 0; a + st * N < n - 1; a++) { let sc = 0; for (let k = 0; k <= N; k++) sc += S[Math.round(a + k * st)]; if (!best || sc > best.sc) best = { sc, a, st }; }
     if (!best) return null;
     // Each line must stand out: the comb's columns against the columns halfway between them.
     let mid = 0; for (let k = 0; k < N; k++) mid += S[Math.round(best.a + (k + 0.5) * best.st)];
-    return best.sc / (N + 1) > 2.5 * (mid / N + 1) ? { a: best.a, b: best.a + best.st * N, st: best.st } : null; };
+    return best.sc / (N + 1) > 2.5 * (mid / N + 1) ? { a: best.a, b: best.a + best.st * N, st: best.st, sc: best.sc } : null; };
   // Most charts bold every 10th line, and those are the true stitch grid even when the thin lines don't agree with it
   // (AI pictures sometimes draw extra thin lines). Find the bold comb first, then the thin one.
-  if (W % 10 === 0 && H % 10 === 0) { const bx = comb(Pb, w, W / 10), by = comb(Qb, h, H / 10);
-    if (bx && by && Math.abs(bx.st - by.st) / bx.st < 0.06 && bx.st / 10 >= 4) return { x: { a: bx.a, b: bx.b }, y: { a: by.a, b: by.b }, W, H }; }
+  if (W % 10 === 0 && H % 10 === 0) {
+    // Stitches are square, so the rows' bold lines are spaced like the columns' (search each axis with the other's spacing).
+    const tries = [];
+    for (const first of ["x", "y"]) { const a = first === "x" ? comb(Pb, w, W / 10) : comb(Qb, h, H / 10); if (!a) continue;
+      const b = first === "x" ? comb(Qb, h, H / 10, a.st * 0.985, a.st * 1.015) : comb(Pb, w, W / 10, a.st * 0.985, a.st * 1.015); if (!b) continue;
+      const [bx, by] = first === "x" ? [a, b] : [b, a]; tries.push({ bx, by, sc: bx.sc + by.sc }); }
+    const t = tries.sort((p, q) => q.sc - p.sc)[0];
+    if (t && t.bx.st / 10 >= 4) return { x: { a: t.bx.a, b: t.bx.b }, y: { a: t.by.a, b: t.by.b }, W, H, sc: t.sc }; }
   const cx = comb(P, w, W), cy = comb(Q, h, H);
   if (!cx || !cy || Math.abs(cx.st - cy.st) / cx.st > 0.12) return null;
   return { x: { a: cx.a, b: cx.b }, y: { a: cy.a, b: cy.b }, W, H };
 }
 function chartFromStatedSize(c, W, H, keyCols) {
+  const W0 = W, H0 = H;
   const w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const line = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.max(r, g, b) - Math.min(r, g, b) < 26 && (r + g + b) / 3 < 222; };
   // Grid lines run the whole height (or width) of the grid; labels and text don't. Longest unbroken run per column/row.
@@ -3100,7 +3107,8 @@ function chartFromStatedSize(c, W, H, keyCols) {
     if (Math.abs((aw / W) / (ah / H) - 1) > 0.12) break solidBlock; // the block isn't that many square stitches
     bx = { a: sx.a, b: sx.b }; by = { a: sy.a, b: sy.b }; solid = "ok";
   }
-  if (solid === true) { solid = false; bx = by = null; // no solid block either: maybe a picture of a chart
+  if (solid === true) { solid = false; bx = by = null; W = W0; H = H0; // no solid block either: maybe a picture of a chart (back to the stated size)
+    // The stated size first; the other way round (some pages list height × width) only when the stated way finds nothing.
     const cb = combGrid(d, w, h, W, H) || (W !== H ? combGrid(d, w, h, H, W) : null); if (!cb) return null;
     bx = cb.x; by = cb.y; W = cb.W; H = cb.H; var viaComb = true; }
   if (solid === "ok") solid = true;
@@ -3133,14 +3141,22 @@ function chartFromStatedSize(c, W, H, keyCols) {
         if (keyCols.loose && Math.max(...p) - Math.min(...p) < 22 && p[0] > 165) { kw++; continue; } // a faint grid line
         keyCols.forEach((k, j) => { const dd = (k[0] - p[0]) ** 2 + (k[1] - p[1]) ** 2 + (k[2] - p[2]) ** 2; if (dd < bd) { bd = dd; bi = j; } });
         if (bd < (keyCols.loose ? 110 * 110 : 40 * 40)) { kv[bi]++; kn++; } }
-      if (kw > kn) { raw.push(null); continue; }
+      if (kw > kn) {
+        // A white thread in the key: a white square with a dark symbol in its middle is a white stitch, not paper.
+        const wk = keyCols.find(k => k[0] > 235 && k[1] > 235 && k[2] > 235);
+        if (wk) { let dk = 0, n2 = 0; for (let yy = -0.2; yy <= 0.201; yy += 0.1) for (let xx = -0.2; xx <= 0.201; xx += 0.1) { const p = px(cx + xx * gx.step, cy + yy * gy.step); n2++; if ((p[0] + p[1] + p[2]) / 3 < 110 && Math.max(...p) - Math.min(...p) < 40) dk++; }
+          if (dk >= 3 && dk <= n2 * 0.8) { raw.push(wk.slice()); continue; } }
+        raw.push(null); continue; }
       if (kn) { const j = kv.indexOf(Math.max(...kv)); raw.push(keyCols[j].slice()); continue; } }
     if (best && best.n >= tot * 0.25) col = best.s.map(t => t / best.n);
     else if (dark >= tot * 0.5) col = [20, 20, 20];                 // black stitch
     else if (white >= tot * 0.5) col = tot - white - gray > tot * 0.04 ? [252, 251, 248] : null; // white stitch (marked with a symbol) or bare (only grid lines)
     else col = best ? best.s.map(t => t / best.n) : null;
     // In a picture of a chart, white and pale gray squares are the paper and its grid lines, not thread.
-    if (viaComb && col && Math.max(...col) - Math.min(...col) < 22 && (col[0] + col[1] + col[2]) / 3 > 185) col = null;
+    // … unless a dark symbol sits in the square's middle: that's a white stitch (the paper only has lines at the edges).
+    if (viaComb && col && Math.max(...col) - Math.min(...col) < 22 && (col[0] + col[1] + col[2]) / 3 > 185) {
+      let dk = 0, n2 = 0; for (let yy = -0.2; yy <= 0.201; yy += 0.1) for (let xx = -0.2; xx <= 0.201; xx += 0.1) { const p = px(cx + xx * gx.step, cy + yy * gy.step); n2++; if ((p[0] + p[1] + p[2]) / 3 < 110 && Math.max(...p) - Math.min(...p) < 40) dk++; }
+      col = dk >= 3 && dk <= n2 * 0.8 ? [252, 251, 248] : null; }
     raw.push(col);
   }
   // A picture of a chart blurs the edges between squares into in-between shades: a shade used on only a few squares
@@ -3590,7 +3606,9 @@ async function readChartPdf(buf) {
       // No color codes, but a DMC legend: snap each square to those threads (pictures of charts shade their squares).
       if (keyCols.length < 2 && codes.length >= 2) { keyCols = codes.map(k => dmcByCode(k)).filter(Boolean).map(dm => unhex("#" + dm[2])); keyCols.loose = true; }
       let r = null; try { r = chartFromStatedSize(c, st.w, st.h, keyCols.length > 1 ? keyCols : null); } catch (e) { r = null; } c.width = 1;
-      if (r) { r.stitched = r.px.reduce((a, v) => a + (v >= 0 ? 1 : 0), 0); if (r.stitched && (!best || r.stitched > best.stitched)) { best = r; best.page = n; } }
+      // A read in the stated orientation (width × height as printed) beats a flipped one; then the most stitches wins.
+      if (r) { r.stitched = r.px.reduce((a, v) => a + (v >= 0 ? 1 : 0), 0); r.upright = r.w === st.w && r.h === st.h ? 1 : 0;
+        if (r.stitched && (!best || r.upright > (best.upright || 0) || (r.upright === (best.upright || 0) && r.stitched > best.stitched))) { best = r; best.page = n; } }
     } }
   if (!best && typeof keepBest !== "undefined") best = keepBest;
   if (best) { best.pages = doc.numPages; best.codes = codes; best.stated = chartStatedSize(all);

@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zi
+- Chart pictures (Boxer in Pink Heart Glasses): the stated 70w × 80h size is kept for the picture-chart grid (an earlier step had flipped it), a read in the printed orientation beats a flipped one, and the bold every-10 grid is searched with square stitches on both axes (also fixes the second disco ball chart opening shifted). White squares with a symbol in the middle are white stitches (chest patch, eye sparkles), not bare paper.
+
 ### 2026.12.10-zh
 - **Canvas mockup** now saves two files: the picture (no text on it) and a listing text file (name, design size and stitches, mesh, canvas size with the 2" bare border, "Printed canvas, not stitched. Colors may vary."), ready to paste. The picture now looks like printed mono canvas before stitching: thin threads with open holes, colors printed on the threads, bare white canvas around.
 
