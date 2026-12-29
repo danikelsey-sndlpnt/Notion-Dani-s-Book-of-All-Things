@@ -562,6 +562,12 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <label class="btn file-btn" title="Cross stitch or needlepoint chart PDFs (Stitchly, pattern bundles, single charts)">Open a chart PDF<input type="file" id="openChartPdf" accept="application/pdf,.pdf"></label>
             <button class="btn" id="blankOpen">Blank canvas</button>
           </div>
+          <div class="row" id="chartSizeRow" hidden style="align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="muted" style="font-size:13px">Chart size wrong? Type the stitches across × down from the chart:</span>
+            <input type="number" id="chartFixW" min="5" max="500" inputmode="numeric" style="width:64px" aria-label="Stitches across"> ×
+            <input type="number" id="chartFixH" min="5" max="500" inputmode="numeric" style="width:64px" aria-label="Stitches down">
+            <button class="btn small" id="chartFixGo">Read again at this size</button>
+          </div>
           <div class="row">
             <label class="btn file-btn" title="Put a picture, saved design, stitch file or chart into the design you have open, then move, turn and size it">Add a file to this design<input type="file" id="addToDesign" accept="image/png,image/jpeg,image/webp,image/gif,.psd,application/pdf,.pdf,.json,.sookie,.stitchly,.oxs,.xml"></label>
           </div>
@@ -1585,7 +1591,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zi";
+const APP_VERSION = "2026.12.10-zj";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -3508,12 +3514,12 @@ function stitchlyAssemble(W, H, secs, thread) {
     const [v] = [...t.entries()].sort((p, q) => q[1] - p[1])[0] || [-1]; px[Y * W + X] = v; marked.push(Y * W + X); }
   return { w: W, h: H, pal, px, stitchly: true, sections: secs.length, marked };
 }
-async function readChartPdf(buf) {
+async function readChartPdf(buf, force) {
   const lib = await loadPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
   const codes = [], seen = new Set(); let all = "";
   // Stitchly section charts: read every section page and put the whole pattern together.
-  { const texts = []; for (let n = 1; n <= doc.numPages; n++) texts.push((await (await doc.getPage(n)).getTextContent()).items.map(t => t.str).join(" "));
+  if (!force) { const texts = []; for (let n = 1; n <= doc.numPages; n++) texts.push((await (await doc.getPage(n)).getTextContent()).items.map(t => t.str).join(" "));
     if (/Pattern size:\s*\d+\s*x\s*\d+/i.test(texts[0]) && texts.some(t => /\bSection\s+\d+\b/.test(t))) { const st = await readStitchlyPdf(doc, texts); if (st && st.px.some(v => v >= 0)) return st; }
     // Pages that each state their own pattern size (one chart per page, or a bundle of charts).
     else if (texts.some(t => /Pattern Size:\s*\d+\s*x\s*\d+/i.test(t))) { const all = await readStatedCharts(doc, texts); if (all.length) { const r = { ...all[0], bundle: all, pages: doc.numPages }; return r; } }
@@ -3529,7 +3535,7 @@ async function readChartPdf(buf) {
     if (/DMC/i.test(text)) for (const m of text.matchAll(/\bD(B5200|BLANC|ECRU|\d{2,4})\b/g)) add(m[1]);
   }
   let best = null;
-  for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
+  if (!force) for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
     busy(true, `Reading chart page ${n} of ${doc.numPages}…`, 0.2 + 0.6 * n / Math.min(doc.numPages, 12)); await tick();
     const page = await doc.getPage(n), vp = page.getViewport({ scale: 200 / 72 });
     const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -3543,7 +3549,7 @@ async function readChartPdf(buf) {
   // A one-page chart that states its size ("36 × 55 stitches") but whose grid lines aren't gray: read it at that size.
   // Also when what was found doesn't match the size the chart states (a key or a corner read as the chart).
   { const st0 = chartStatedSize(all); if (best && st0 && !((Math.abs(best.w - st0.w) <= 2 && Math.abs(best.h - st0.h) <= 2) || (Math.abs(best.w - st0.h) <= 2 && Math.abs(best.h - st0.w) <= 2))) { var keepBest = best; best = null; } }
-  if (!best) { const st = chartStatedSize(all);
+  if (!best) { const st = force || chartStatedSize(all);
     // Every page is tried: a cover page's small picture of the design can pass for a chart, so the page with the most
     // stitches wins (the real chart).
     if (st) for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
@@ -3554,12 +3560,14 @@ async function readChartPdf(buf) {
       let keyCols = [...new Set([...all.matchAll(/#([0-9a-f]{6})\b/gi)].map(m => "#" + m[1].toLowerCase()))].map(unhex);
       // No color codes, but a DMC legend: snap each square to those threads (pictures of charts shade their squares).
       if (keyCols.length < 2 && codes.length >= 2) { keyCols = codes.map(k => dmcByCode(k)).filter(Boolean).map(dm => unhex("#" + dm[2])); keyCols.loose = true; }
+      if (force) { busy(true, `Reading page ${n} at ${st.w} × ${st.h} stitches…`, 0.2 + 0.7 * n / Math.min(doc.numPages, 12)); await tick(); }
       let r = null; try { r = chartFromStatedSize(c, st.w, st.h, keyCols.length > 1 ? keyCols : null); } catch (e) { r = null; } c.width = 1;
       // A read in the stated orientation (width × height as printed) beats a flipped one; then the most stitches wins.
       if (r) { r.stitched = r.px.reduce((a, v) => a + (v >= 0 ? 1 : 0), 0); r.upright = r.w === st.w && r.h === st.h ? 1 : 0;
         if (r.stitched && (!best || r.upright > (best.upright || 0) || (r.upright === (best.upright || 0) && r.stitched > best.stitched))) { best = r; best.page = n; } }
     } }
   if (!best && typeof keepBest !== "undefined") best = keepBest;
+  if (best && force && (best.w !== force.w || best.h !== force.h)) best = null; // only the size asked for
   if (best) { best.pages = doc.numPages; best.codes = codes; best.stated = chartStatedSize(all);
     const mm = all.match(/\b(\d{1,2})\s*(?:-\s*)?(?:mesh|count|ct)\b/i); if (!best.mesh && mm && +mm[1] >= 5 && +mm[1] <= 40) best.mesh = +mm[1]; }
   return best;
@@ -9789,6 +9797,18 @@ function openChartPick(list, fname) {
 }
 $("chartPickClose").onclick = () => $("chartPickDlg").close();
 setTimeout(() => { $("openChartPdf").onchange = e => $("openStitch").onchange(e); }, 0);
+// Read the last chart PDF again at the size typed in (when the chart's grid was read at the wrong size).
+$("chartFixGo").onclick = async () => {
+  const L = S.lastChartPdf, w = Math.round(+$("chartFixW").value), h = Math.round(+$("chartFixH").value);
+  if (!L) { toast("Open a chart PDF first."); return; }
+  if (!(w >= 5 && h >= 5 && w <= 500 && h <= 500)) { toast("Type the chart's size in stitches, across and down (for example 70 × 80)."); return; }
+  let d = null; busy(true, `Reading the chart at ${w} × ${h} stitches…`, 0.1);
+  try { d = await readChartPdf(L.buf.slice(0), { w, h }).catch(() => null); } finally { busy(false); }
+  if (!d) { toast(`Couldn't find a ${w} × ${h} grid in this PDF. Check the numbers along the chart's edges (the last column and row number) and try again.`, 8000); return; }
+  pushUndo(); if (d.mesh && MESHES.includes(d.mesh)) setMesh(d.mesh);
+  setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
+  toast(`Read the chart again at ${d.w} × ${d.h} stitches${d.pages > 1 ? ` (page ${d.page} of ${d.pages})` : ""}, ${d.pal.length} colors. Undo goes back to the first read.`, 8000);
+};
 $("openStitch").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   await archiveDesign("before opening " + f.name); newDesignSource();
@@ -9801,7 +9821,7 @@ $("openStitch").onchange = async e => {
     else if (/\.(oxs|xml)$/i.test(f.name)) d = parseOXS(await f.text());
     else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
       busy(true, "Reading the chart…", 0.1);
-      try { const buf = await f.arrayBuffer(); d = await readChartPdf(buf).catch(() => null); if (d) extra = { chart: d, mesh: d.mesh }; else d = stitchImageToDesign((await pdfToCanvas(buf, 200)).canvas); } finally { busy(false); }
+      try { const buf = await f.arrayBuffer(); S.lastChartPdf = { buf: buf.slice(0), name: f.name }; d = await readChartPdf(buf).catch(() => null); if (d) extra = { chart: d, mesh: d.mesh }; else d = stitchImageToDesign((await pdfToCanvas(buf, 200)).canvas); } finally { busy(false); }
     }
     else d = stitchImageToDesign(await loadImageFile(f));
     if (!d) throw new Error("No stitches were found in this file.");
@@ -9810,6 +9830,7 @@ $("openStitch").onchange = async e => {
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
     if (extra && extra.chart && extra.chart.bundle && extra.chart.bundle.length > 1) { const all = extra.chart.bundle; setTimeout(() => openChartPick(all, f.name), 50); }
     if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast((ch.bundle.length > 1 ? `Read ${ch.bundle.length} charts from this PDF. Opened ${ch.title || "the first"}` : `Read ${ch.title || "the chart"}`) + `: ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.hexKey ? "" : "DMC "}colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ch.unknown && ch.unknown.length ? ` Symbols not in the key (${ch.unknown.join(" ")}) are gray. Pick their DMC color.` : ""), 8000); return; }
+    if (S.lastChartPdf && S.lastChartPdf.name === f.name) { $("chartSizeRow").hidden = false; $("chartFixW").value = d.w; $("chartFixH").value = d.h; }
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
       if (ch.labeled) { toast(`Read the whole chart from its numbered pages (${ch.pagesUsed} sections put together): ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.dmcNamed ? "DMC colors from its key" : "colors"}` + (ch.mesh ? `, ${ch.mesh} count` : "") + ".", 8000); return; }
