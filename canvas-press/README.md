@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zk
+- After **Open a chart PDF**, a **Make it smaller** row sits right under the chart-size row: **▼ 10% smaller**, or type the longest side in inches and tap **Make it this size** (keeps the shape and small details; Undo puts it back). Fixed the chart-size row sharing an id with the older "Keep every stitch" row, which kept it hidden on some charts.
+
 ### 2026.12.10-zj
 - After **Open a chart PDF**, a "Chart size wrong?" row shows the size it read (stitches across × down). Type the right size from the chart's edge numbers and tap **Read again at this size** to re-read the same PDF at exactly that grid. Undo goes back to the first read.
 

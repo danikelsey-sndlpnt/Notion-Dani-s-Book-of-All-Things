@@ -573,11 +573,18 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <label class="btn file-btn" title="Cross stitch or needlepoint chart PDFs (Stitchly, pattern bundles, single charts)">Open a chart PDF<input type="file" id="openChartPdf" accept="application/pdf,.pdf"></label>
             <button class="btn" id="blankOpen">Blank canvas</button>
           </div>
-          <div class="row" id="chartSizeRow" hidden style="align-items:center;gap:6px;flex-wrap:wrap">
+          <div class="row" id="chartFixRow" hidden style="align-items:center;gap:6px;flex-wrap:wrap">
             <span class="muted" style="font-size:13px">Chart size wrong? Type the stitches across × down from the chart:</span>
             <input type="number" id="chartFixW" min="5" max="500" inputmode="numeric" style="width:64px" aria-label="Stitches across"> ×
             <input type="number" id="chartFixH" min="5" max="500" inputmode="numeric" style="width:64px" aria-label="Stitches down">
             <button class="btn small" id="chartFixGo">Read again at this size</button>
+          </div>
+          <div class="row" id="chartSmallRow" hidden style="align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="muted" style="font-size:13px"><b>Make it smaller</b> (keeps its shape and small details):</span>
+            <button class="btn small" id="chartShrink10">▼ 10% smaller</button>
+            <span style="font-size:13px">or longest side</span>
+            <input type="number" id="chartFitIn" min="0.5" max="40" step="0.25" inputmode="decimal" style="width:70px" aria-label="Longest side in inches"> in
+            <button class="btn small" id="chartFitGo">Make it this size</button>
           </div>
           <div class="row">
             <label class="btn file-btn" title="Put a picture, saved design, stitch file or chart into the design you have open, then move, turn and size it">Add a file to this design<input type="file" id="addToDesign" accept="image/png,image/jpeg,image/webp,image/gif,.psd,application/pdf,.pdf,.json,.sookie,.stitchly,.oxs,.xml"></label>
@@ -1642,7 +1649,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zj";
+const APP_VERSION = "2026.12.10-zk";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -9928,6 +9935,10 @@ function openChartPick(list, fname) {
 $("chartPickClose").onclick = () => $("chartPickDlg").close();
 setTimeout(() => { $("openChartPdf").onchange = e => $("openStitch").onchange(e); }, 0);
 // Read the last chart PDF again at the size typed in (when the chart's grid was read at the wrong size).
+$("chartShrink10").onclick = () => { $("shrink10").click(); if (S.design) $("chartFitIn").value = (Math.max(S.design.w, S.design.h) / S.mesh).toFixed(2); };
+$("chartFitGo").onclick = () => { const d = S.design, v = +$("chartFitIn").value; if (!d) { toast("Make or open a design first."); return; }
+  if (!(v >= 0.5 && v <= 40)) { toast("Type how long the longest side should be, in inches (for example 3.5)."); return; }
+  const f = v * S.mesh / Math.max(d.w, d.h); quickSize(d.w * f, d.h * f, `${v} in on the longest side`); };
 $("chartFixGo").onclick = async () => {
   const L = S.lastChartPdf, w = Math.round(+$("chartFixW").value), h = Math.round(+$("chartFixH").value);
   if (!L) { toast("Open a chart PDF first."); return; }
@@ -9960,7 +9971,7 @@ $("openStitch").onchange = async e => {
     setDesign(d.pal, d.px, d.w, d.h); setTab(1); fitView(); renderAll();
     if (extra && extra.chart && extra.chart.bundle && extra.chart.bundle.length > 1) { const all = extra.chart.bundle; setTimeout(() => openChartPick(all, f.name), 50); }
     if (extra && extra.chart && extra.chart.bundle) { const ch = extra.chart; toast((ch.bundle.length > 1 ? `Read ${ch.bundle.length} charts from this PDF. Opened ${ch.title || "the first"}` : `Read ${ch.title || "the chart"}`) + `: ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.hexKey ? "" : "DMC "}colors` + (ch.mesh ? `, ${ch.mesh} mesh` : "") + "." + (ch.keyMatch ? " Every color's stitch count matches the chart's key." : ch.unknown && ch.unknown.length ? ` Symbols not in the key (${ch.unknown.join(" ")}) are gray. Pick their DMC color.` : ""), 8000); return; }
-    if (S.lastChartPdf && S.lastChartPdf.name === f.name) { $("chartSizeRow").hidden = false; $("chartFixW").value = d.w; $("chartFixH").value = d.h; }
+    if (S.lastChartPdf && S.lastChartPdf.name === f.name) { $("chartFixRow").hidden = false; $("chartSmallRow").hidden = false; $("chartFitIn").value = (Math.max(d.w, d.h) / S.mesh).toFixed(2); $("chartFixW").value = d.w; $("chartFixH").value = d.h; }
     if (extra && extra.chart) {
       const ch = extra.chart; chartSizeInfo(ch);
       if (ch.labeled) { toast(`Read the whole chart from its numbered pages (${ch.pagesUsed} sections put together): ${d.w} × ${d.h} stitches, ${d.pal.length} ${ch.dmcNamed ? "DMC colors from its key" : "colors"}` + (ch.mesh ? `, ${ch.mesh} count` : "") + ".", 8000); return; }
