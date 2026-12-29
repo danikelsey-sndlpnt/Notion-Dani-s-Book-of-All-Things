@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zl
+- New **Realistic canvas mockup** next to Canvas mockup: a photo-like hand-painted canvas. The stair-step stitch edges are smoothed into rounded painted shapes, laid on soft mesh (thread shading, little square holes, fibers, light from the top left) with 2" of bare canvas around and a soft shadow on a light table. Saves the picture plus the same listing text file.
+
 ### 2026.12.10-zk
 - After **Open a chart PDF**, a **Make it smaller** row sits right under the chart-size row: **▼ 10% smaller**, or type the longest side in inches and tap **Make it this size** (keeps the shape and small details; Undo puts it back). Fixed the chart-size row sharing an id with the older "Keep every stitch" row, which kept it hidden on some charts.
 

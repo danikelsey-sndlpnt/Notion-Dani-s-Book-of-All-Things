@@ -957,6 +957,7 @@ dialog.dlg.tocDlg { width: min(460px, calc(100vw - 24px)); }
             <button class="btn small thread" id="saveOxs" title="Open Cross Stitch format, for StitchAlign, Pattern Keeper, KG-Chart and other stitch apps">OXS file (.oxs)</button>
             <button class="btn small" id="saveStitchPng">Stitch image (PNG)</button>
             <button class="btn small" id="saveMockup" title="A picture of the printed canvas with 2 inches of bare canvas around the design, plus a text file with its sizes for your listing">Canvas mockup (picture + listing text)</button>
+            <button class="btn small" id="saveMockupReal" title="A softer, photo-like picture of the painted canvas (smooth painted color on real-looking mesh), with 2 inches of bare canvas around it, plus the listing text">Realistic canvas mockup</button>
             <button class="btn small" id="saveChart">Chart (PNG)</button>
             <button class="btn small" id="saveKey">Color key (PDF)</button>
             <button class="btn small thread" id="savePattern" title="A stitchable chart: cover with sizes and color key, then chart pages with colors, symbols and numbered lines">Pattern with symbols (PDF)</button>
@@ -1649,7 +1650,7 @@ function adjustColor(c) {
 }
 
 /* ---------------- files ---------------- */
-const APP_VERSION = "2026.12.10-zk";
+const APP_VERSION = "2026.12.10-zl";
 { const v = document.getElementById("appVer2"); if (v) v.textContent = "v" + APP_VERSION; }
 let downloadsCap = null;
 (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => { downloadsCap = d; }).catch(() => {});
@@ -10022,6 +10023,71 @@ function mockupText(borderIn = 2) {
   out.push("", "Printed canvas, not stitched. Colors may vary.");
   return out.join("\n") + "\n";
 }
+// A photo-like painted canvas: the painted color is smooth (hand-painted canvases aren't blocky), soft at its edges, with
+// the mesh's threads and holes over it, thread fibers, light from the top left, and the canvas lying on a linen-white table.
+function mockupCanvasReal(borderIn = 2) {
+  const d = S.design, mesh = S.mesh || 13, B = Math.round(borderIn * mesh), N = d.w + B * 2, M = d.h + B * 2;
+  const k = Math.max(8, Math.min(26, Math.floor(2800 / Math.max(N, M)))), pad = Math.round(Math.max(N, M) * k * 0.08);
+  const CW = N * k, CH = M * k, c = document.createElement("canvas"); c.width = CW + pad * 2; c.height = CH + pad * 2;
+  const x = c.getContext("2d");
+  // Table.
+  const bg = x.createRadialGradient(c.width * 0.35, c.height * 0.3, 0, c.width * 0.5, c.height * 0.5, c.width * 0.8);
+  bg.addColorStop(0, "#faf8f4"); bg.addColorStop(1, "#e6e0d6"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  // The canvas piece, drawn on its own layer.
+  const L = document.createElement("canvas"); L.width = CW; L.height = CH; const g = L.getContext("2d");
+  g.fillStyle = "#f3efe6"; g.fillRect(0, 0, CW, CH);
+  // Paint: smooth the stair-step edges into the rounded shapes a painter would make. Each color's area is blurred at
+  // 8 px a stitch and every pixel takes the color that covers it most, then it's enlarged softly onto the threads.
+  const R = 8, rw = d.w * R, rh = d.h * R, used = [...new Set(d.px.filter(v => v >= 0))];
+  const pick = new Float32Array(rw * rh), who = new Int16Array(rw * rh).fill(-1);
+  { const bw = d.w + 2, bh = d.h + 2, mk = document.createElement("canvas"); mk.width = bw; mk.height = bh; const mx = mk.getContext("2d");
+    const big = document.createElement("canvas"); big.width = rw; big.height = rh; const bx = big.getContext("2d", { willReadFrequently: true });
+    for (const v of [-1, ...used]) { const md = mx.createImageData(bw, bh);
+      for (let yy = -1; yy <= d.h; yy++) for (let xx = -1; xx <= d.w; xx++) { const cx2 = Math.min(d.w - 1, Math.max(0, xx)), cy2 = Math.min(d.h - 1, Math.max(0, yy)); if (d.px[cy2 * d.w + cx2] === v) md.data[((yy + 1) * bw + xx + 1) * 4 + 3] = 255; }
+      mx.putImageData(md, 0, 0); bx.clearRect(0, 0, rw, rh); bx.save(); bx.filter = `blur(${R * 0.55}px)`; bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high";
+      bx.drawImage(mk, -R, -R, bw * R, bh * R); bx.restore();
+      const a2 = bx.getImageData(0, 0, rw, rh).data; for (let i = 0; i < rw * rh; i++) { const al = a2[i * 4 + 3]; if (al > pick[i]) { pick[i] = al; who[i] = v; } } } }
+  const sm = document.createElement("canvas"); sm.width = rw; sm.height = rh; const sx = sm.getContext("2d"), im = sx.createImageData(rw, rh);
+  for (let i = 0; i < rw * rh; i++) { const v = who[i]; if (v < 0) continue; const col = d.pal[v]; im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; im.data[i * 4 + 3] = 255; }
+  sx.putImageData(im, 0, 0);
+  g.save(); g.filter = `blur(${(k * 0.12).toFixed(1)}px)`; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(sm, B * k, B * k, d.w * k, d.h * k); g.restore();
+  // Mesh: one tile per stitch. Threads have a soft rounded shading; holes at the corners show the white table.
+  const T = document.createElement("canvas"); T.width = T.height = k; const q = T.getContext("2d"), hs = k * 0.36;
+  const sh1 = q.createLinearGradient(0, 0, 0, k); sh1.addColorStop(0, "rgba(0,0,0,.10)"); sh1.addColorStop(0.3, "rgba(255,255,255,.10)"); sh1.addColorStop(0.55, "rgba(255,255,255,0)"); sh1.addColorStop(1, "rgba(0,0,0,.12)");
+  q.fillStyle = sh1; q.fillRect(0, 0, k, k);
+  const sh2 = q.createLinearGradient(0, 0, k, 0); sh2.addColorStop(0, "rgba(0,0,0,.07)"); sh2.addColorStop(0.3, "rgba(255,255,255,.07)"); sh2.addColorStop(1, "rgba(0,0,0,.09)");
+  q.fillStyle = sh2; q.fillRect(0, 0, k, k);
+  // A hole: a soft little square of the white table showing through, a touch of shadow on its top-left edge.
+  const hole = (hx, hy) => { const r0 = hs * 0.5; q.save(); q.filter = `blur(${(k * 0.05).toFixed(2)}px)`;
+    q.fillStyle = "rgba(80,65,50,.16)"; q.fillRect(hx - r0 - k * 0.04, hy - r0 - k * 0.04, r0 * 2, r0 * 2);
+    q.fillStyle = "rgba(238,235,228,.92)"; q.fillRect(hx - r0, hy - r0, r0 * 2, r0 * 2); q.restore(); };
+  hole(0, 0); hole(k, 0); hole(0, k); hole(k, k);
+  g.fillStyle = g.createPattern(T, "repeat"); g.fillRect(0, 0, CW, CH);
+  // Thread fibers and a little unevenness, so it doesn't look computer-perfect.
+  const id = g.getImageData(0, 0, CW, CH), D = id.data; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < CH; y++) { const rowN = (rnd() - 0.5) * 6; for (let xx = 0; xx < CW; xx++) { const o = (y * CW + xx) * 4, n = (rnd() - 0.5) * 10 + rowN * ((xx >> 3) & 1);
+    D[o] = Math.max(0, Math.min(255, D[o] + n)); D[o + 1] = Math.max(0, Math.min(255, D[o + 1] + n)); D[o + 2] = Math.max(0, Math.min(255, D[o + 2] + n)); } }
+  g.putImageData(id, 0, 0);
+  // Light from the top left.
+  const lg = g.createLinearGradient(0, 0, CW, CH); lg.addColorStop(0, "rgba(255,255,255,.12)"); lg.addColorStop(0.6, "rgba(255,255,255,0)"); lg.addColorStop(1, "rgba(0,0,0,.08)"); g.fillStyle = lg; g.fillRect(0, 0, CW, CH);
+  // On the table, with a soft shadow.
+  x.save(); x.shadowColor = "rgba(70,55,40,.30)"; x.shadowBlur = k * 4; x.shadowOffsetX = k * 0.8; x.shadowOffsetY = k * 1.6; x.fillStyle = "#f3efe6"; x.fillRect(pad, pad, CW, CH); x.restore();
+  x.drawImage(L, pad, pad);
+  return { canvas: c, N, M, B };
+}
+async function saveMockupFiles(m, kind) {
+  const d = S.design, wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), base = (($("libName").value || "").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "canvas") + `-${wi}x${hi}in-${S.mesh}mesh`;
+  await saveFile(base + (kind ? "-" + kind : "") + "-mockup.png", await canvasBlob(m.canvas));
+  const text = mockupText(2);
+  await saveFile(base + "-listing.txt", new Blob([text], { type: "text/plain" }));
+  try { await navigator.clipboard.writeText(text); } catch (e) {}
+  toast(`Saved the ${kind ? kind + " " : ""}canvas mockup picture and its listing text (${base}-listing.txt): sizes, mesh, the 2" border, and "Printed canvas, not stitched. Colors may vary."`, 8000);
+}
+$("saveMockupReal").onclick = async () => {
+  if (!S.design) { toast("Make or open a design first."); return; }
+  busy(true, "Making the realistic mockup…", 0.3); await tick(); let m; try { m = mockupCanvasReal(2); } finally { busy(false); }
+  await saveMockupFiles(m, "realistic");
+};
 $("saveMockup").onclick = async () => {
   const d = S.design; if (!d) { toast("Make or open a design first."); return; }
   const m = mockupCanvas(2), wi = (d.w / S.mesh).toFixed(2), hi = (d.h / S.mesh).toFixed(2), base = (($("libName").value || "").trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "canvas") + `-${wi}x${hi}in-${S.mesh}mesh`;
