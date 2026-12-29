@@ -539,6 +539,9 @@ Design step → **Pattern with symbols (PDF)**: a multi-page pattern. Cover: nam
 ### 2026.12.10-n
 - The customer printouts (thread cards and the card list) say "1 stitch = 1 canvas intersection" in the footer, so customers know what the stitch counts mean.
 
+### 2026.12.10-zm
+- **Realistic canvas mockup** redone to look like a shop photo of a real painted canvas: the whole picture is canvas (design plus 2" bare border, no table or shadow), bright cool-white threads, paint on the threads with slightly soft edges, holes showing a pale tint of the paint around them (pale gray on bare canvas), fiber texture and a little camera softness.
+
 ### 2026.12.10-zl
 - New **Realistic canvas mockup** next to Canvas mockup: a photo-like hand-painted canvas. The stair-step stitch edges are smoothed into rounded painted shapes, laid on soft mesh (thread shading, little square holes, fibers, light from the top left) with 2" of bare canvas around and a soft shadow on a light table. Saves the picture plus the same listing text file.
 
